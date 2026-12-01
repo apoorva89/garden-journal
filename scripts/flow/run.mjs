@@ -12,7 +12,6 @@ import { parseArgs } from 'node:util';
 import { normalizeOutput } from './normalize.mjs';
 import { executionRoles, providerCommand } from './providers.mjs';
 
-
 function safeName(value, field) {
   if (typeof value !== 'string' || !/^[a-z][a-z0-9-]*$/.test(value)) {
     throw new TypeError(`${field} must contain lowercase letters, digits, or hyphens`);

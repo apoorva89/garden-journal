@@ -39,6 +39,9 @@ export function providerCommand({ provider, role, plan, model }) {
     // workspace-write: (deny mach-lookup (xpc-service-name-prefix "")). That rule blocks
     // browser subprocess launch (bootstrap_check_in permission denied 1100). Implementer
     // and fix-agent need to spawn browser processes for Playwright tests.
+    // The broader privilege delta vs workspace-write: unrestricted filesystem writes
+    // (no writable_roots scoping) and unrestricted outbound network (no network_access
+    // flag needed). Both are acceptable because these roles run trusted in-repo code.
     const sandboxMode = reviewRoles.has(role) ? 'read-only'
       : isImpl ? 'danger-full-access'
       : 'workspace-write';

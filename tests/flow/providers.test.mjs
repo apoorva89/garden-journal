@@ -12,8 +12,6 @@ const writingRoles = ['plan-writer', 'retro-writer'];
 const implRoles = ['implementer', 'fix-agent'];
 const roles = [...reviewRoles, ...writingRoles, ...implRoles, 'question-resolver'];
 const opus = ['plan-writer', 'question-resolver', 'pr-reviewer-a'];
-const stubRoots = ['/repo/.git'];
-
 function value(command, flag) {
   const index = command.indexOf(flag);
   assert.notEqual(index, -1, `Missing ${flag}`);
@@ -22,7 +20,7 @@ function value(command, flag) {
 
 for (const role of roles) {
   test(`claude ${role}: preserves model and explicit tool permissions`, () => {
-    const command = providerCommand({ provider: 'claude', role, plan, writableRoots: stubRoots });
+    const command = providerCommand({ provider: 'claude', role, plan });
     assert.equal(command[0], 'claude');
     assert.ok(command.includes('-p'));
     assert.equal(value(command, '--output-format'), 'json');
@@ -82,7 +80,7 @@ for (const role of roles) {
 test('supports an explicit model override', () => {
   for (const provider of ['claude', 'codex']) {
     assert.equal(value(providerCommand({
-      provider, role: 'pr-reviewer-b', model: 'chosen-model', writableRoots: stubRoots,
+      provider, role: 'pr-reviewer-b', model: 'chosen-model',
     }), '--model'), 'chosen-model');
   }
 });
