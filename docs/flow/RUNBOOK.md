@@ -4,6 +4,9 @@ All commands run from the **Garden Journal repo root**. After completing each st
 the user which step to run next before proceeding. Claude Code remains the interactive
 orchestrator; only individual execution providers change.
 
+> **Stop after every step.** The orchestrator must stop and await user confirmation before
+> proceeding to any numbered step. No step runs automatically after the previous step completes.
+
 ## Setup
 
 - Node 20 on PATH
@@ -446,6 +449,10 @@ PR first?" Proceed to Step 7 only when the user confirms.
 Run if step 5 or 6 posted blocking comments. After blocking items are addressed, a human gate
 below lets you decide whether non-blocking items should also be fixed before re-review.
 
+**Before running the fix-agent:** if any reviewer comment or human instruction includes an
+approved change to plan §1–8, commit that change to the plan file now. The fix-agent cannot
+edit §1–8 and will be blocked if a fix depends on a §3 scope update that hasn't been committed.
+
 Fetch the full PR comment thread first:
 
 ```bash
@@ -520,6 +527,9 @@ Then re-run step 7 — the fix-agent will pick up your comment and retry the unr
 
 
 ## Step 7.5 — Human signoff
+
+> **Do not solicit a merge.** Output the PR URL and the fix report and stop. Merging is the
+> human's decision.
 
 Ask the user: "What is your verdict on the PR — APPROVED or BLOCKING?"
 

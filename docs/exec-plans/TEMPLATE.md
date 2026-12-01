@@ -87,7 +87,7 @@ Questions that do not block approval. Any that survive the phase become GitHub I
 
 ## 9. Progress
 
-**Plan-writers and plan-reviewers must not pre-fill or edit this section.** It is the implementer's living checklist and must remain empty until implementation begins.
+**§9 must remain empty until implementation begins. Plan-writers and plan-reviewers must not add, pre-fill, or edit any entry. Only the implementer may add entries, starting at step 3.**
 
 Checklist, mandatory. Timestamped in UTC. Record the failing-test step as well as the passing step, so the order of work is visible.
 
