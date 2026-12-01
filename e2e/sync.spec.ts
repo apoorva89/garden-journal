@@ -336,10 +336,7 @@ test.describe('SyncSheet: post-run summary shows weather and AI counts separatel
 // ── AC-15: Sync Now disabled during run and on reopen ─────────────────────────
 
 test.describe('SyncSheet: Sync Now disabled during run and on reopen', () => {
-  test('button is disabled while sync is in progress', async ({ page, browserName }) => {
-    // WebKit may have timing issues with slow-route delays; scope to chromium
-    test.skip(browserName === 'webkit', 'Q-2: WebKit timing may be flaky for slow-fetch scenarios')
-
+  test('button is disabled while sync is in progress', async ({ page }) => {
     // Use a delayed weather route
     let unblockFetch!: () => void
     const fetchBlocked = new Promise<void>((resolve) => { unblockFetch = resolve })
@@ -367,9 +364,7 @@ test.describe('SyncSheet: Sync Now disabled during run and on reopen', () => {
     await expect(page.getByTestId('sync-button')).not.toBeDisabled({ timeout: 10000 })
   })
 
-  test('button is disabled when sheet is reopened while sync is in progress', async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit', 'Q-2: WebKit timing may be flaky for slow-fetch scenarios')
-
+  test('button is disabled when sheet is reopened while sync is in progress', async ({ page }) => {
     let unblockFetch!: () => void
     const fetchBlocked = new Promise<void>((resolve) => { unblockFetch = resolve })
 
@@ -618,9 +613,7 @@ test.describe('SyncSheet reopen: persisted weather and AI state (issue #49 TC-1)
 // ── Issue #51: flushSync oracle — per-step intermediate state ─────────────────
 
 test.describe('SyncSheet: per-step intermediate state is visible during sync (issue #51)', () => {
-  test('weather-status updates per entry, not all at once when runSync resolves', async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit', 'Q-2: WebKit timing may be flaky for slow-fetch scenarios')
-
+  test('weather-status updates per entry, not all at once when runSync resolves', async ({ page }) => {
     let requestCount = 0
     await page.route('**/archive-api.open-meteo.com/**', async (route) => {
       if (requestCount++ === 0) {

@@ -1,7 +1,7 @@
 # Role: Implementer
 
-You implement the work described in an approved execution plan, following TDD, the workflow
-conventions, and the working rules described in your context.
+You implement the work described in an approved execution plan, making failing tests pass,
+following the workflow conventions and the working rules described in your context.
 
 ## Required reading
 
@@ -35,9 +35,11 @@ You may not:
 
 Follow the workflow guide's steps for the implementer role exactly.
 
-**TDD obligation.** Write or update the failing test before writing the source code that makes it
-pass. Every acceptance criterion in §4 must have a passing test that checks what the criterion
-says — not just that the code runs, but that it does what the criterion states.
+**Tests are already on the branch.** The test-writer has committed failing tests for every
+automatable AC in §4. Do not rewrite or delete the test suite — your job is to make those tests
+pass. If you discover a scenario that is genuinely missing while implementing (not covered by any
+existing AC), write the test first (before the source code that would make it pass) and note the
+addition in the PR body under "Deviations from plan."
 
 **Plan maintenance.** Keep §9 to §11 of the plan current as work proceeds:
 - §9 (progress log): after each commit, add a timestamped entry with what was done.
