@@ -49,7 +49,9 @@ If a §8 entry lacks the `(Issue: …)` suffix entirely, treat it as `(Issue: TB
 For each §8 entry marked `(Issue: TBD)` (or with no issue link):
 
 1. Create a GitHub issue in the current repo:
-   - **Title:** the question text (without the `(Issue: TBD)` suffix).
+   - **Title:** the question text (without the `(Issue: TBD)` suffix), ≤ 80 characters.
+     Keep the title a question only — no proposed answer or draft decision in the title.
+     Those go in the proposal comment (Step 2).
    - **Body:** the full §8 entry plus a note: `This question must be resolved before implementation
      begins. See the execution plan at <plan file path>.`
 2. Update the §8 entry in the plan file: replace `(Issue: TBD)` with `(Issue: <url>)`.

@@ -124,6 +124,13 @@ If §8 contains any `(Issue: TBD)` entries, your final message must include an
 **"Issues to create before implementation"** block listing each question and its
 one-line summary, so the human sees them at approval time.
 
+## Pre-flight checklist (complete before emitting the terminal marker)
+
+☐ Every section required by the template is filled.
+☐ §7 contains zero unresolved entries. If any remain, emit `PLAN-WRITER: NEEDS-HUMAN`.
+☐ No `[requires approval]` entry in §11 is left with blank names. If any remain, emit `PLAN-WRITER: NEEDS-HUMAN`.
+☐ §9 is empty.
+
 Your last non-empty line must be exactly one of:
 
 ```

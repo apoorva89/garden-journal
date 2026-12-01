@@ -94,9 +94,13 @@ documentation produced in this PR.
 **Unsure** — anything you are uncertain about that a reviewer should look at closely. If none,
 write "None."
 
-**Manual on-device checks pending** — list every item from the plan's acceptance criteria or §6
-that requires a human to verify on a device (cannot be checked by automated tests). If none,
-write "None."
+**Manual on-device checks pending** — required for any PR that adds or changes UI. List:
+- one item per new or changed visible component,
+- one item per new or changed navigation path,
+- one item per new or changed visual state (contrast, layout, readability — one item per device type).
+
+CORS and network checks are a separate item and do not substitute for visual checks. If no UI
+was added or changed, write "None."
 
 Your last non-empty line must be exactly one of:
 
