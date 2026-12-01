@@ -15,7 +15,7 @@ export const executionRoles = Object.freeze([
   ...reviewRoles, ...writingRoles, ...implementationRoles, 'question-resolver', 'portfolio-tracker',
 ]);
 
-export function providerCommand({ provider, role, plan, model, writableRoots }) {
+export function providerCommand({ provider, role, plan, model }) {
   const knownRole = executionRoles.includes(role);
   if (!knownRole) throw new TypeError(`Unknown execution role: ${role}`);
   if (provider !== 'claude' && provider !== 'codex') {
@@ -35,24 +35,24 @@ export function providerCommand({ provider, role, plan, model, writableRoots }) 
 
   if (provider === 'codex') {
     const isImpl = implementationRoles.has(role);
-    if (isImpl && (!writableRoots || writableRoots.length === 0)) {
-      throw new TypeError(
-        'codex implementer/fix-agent: writableRoots required ' +
-        '(run: git rev-parse --path-format=absolute --git-common-dir)',
-      );
-    }
-    // network_access=true opens all outbound traffic, not just localhost.
-    // question-resolver needs it to reach api.github.com via gh, but doesn't commit.
-    // Writable .git exposes hooks that run unsandboxed post-sandbox (e.g. on checkout);
-    // limit writable_roots to roles that actually commit.
-    const needsNetwork = isImpl || role === 'question-resolver';
-    const implFlags = needsNetwork ? [
+    // danger-full-access removes the macOS Seatbelt deny-all mach-lookup rule embedded in
+    // workspace-write: (deny mach-lookup (xpc-service-name-prefix "")). That rule blocks
+    // browser subprocess launch (bootstrap_check_in permission denied 1100). Implementer
+    // and fix-agent need to spawn browser processes for Playwright tests.
+    // The broader privilege delta vs workspace-write: unrestricted filesystem writes
+    // (no writable_roots scoping) and unrestricted outbound network (no network_access
+    // flag needed). Both are acceptable because these roles run trusted in-repo code.
+    const sandboxMode = reviewRoles.has(role) ? 'read-only'
+      : isImpl ? 'danger-full-access'
+      : 'workspace-write';
+    // question-resolver needs outbound network for api.github.com via gh.
+    // sandbox_workspace_write flags do not apply to danger-full-access.
+    const implFlags = !isImpl && role === 'question-resolver' ? [
       '-c', 'sandbox_workspace_write.network_access=true',
-      ...(isImpl ? ['-c', `sandbox_workspace_write.writable_roots=${JSON.stringify(writableRoots)}`] : []),
     ] : [];
     return [
       'codex', 'exec',
-      '--sandbox', reviewRoles.has(role) ? 'read-only' : 'workspace-write',
+      '--sandbox', sandboxMode,
       '-c', 'approval_policy="never"',
       ...implFlags,
       '--ephemeral',

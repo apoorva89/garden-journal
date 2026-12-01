@@ -12,8 +12,6 @@ const writingRoles = ['plan-writer', 'retro-writer'];
 const implRoles = ['implementer', 'fix-agent'];
 const roles = [...reviewRoles, ...writingRoles, ...implRoles, 'question-resolver'];
 const opus = ['plan-writer', 'question-resolver', 'pr-reviewer-a'];
-const stubRoots = ['/repo/.git'];
-
 function value(command, flag) {
   const index = command.indexOf(flag);
   assert.notEqual(index, -1, `Missing ${flag}`);
@@ -22,7 +20,7 @@ function value(command, flag) {
 
 for (const role of roles) {
   test(`claude ${role}: preserves model and explicit tool permissions`, () => {
-    const command = providerCommand({ provider: 'claude', role, plan, writableRoots: stubRoots });
+    const command = providerCommand({ provider: 'claude', role, plan });
     assert.equal(command[0], 'claude');
     assert.ok(command.includes('-p'));
     assert.equal(value(command, '--output-format'), 'json');
@@ -52,21 +50,23 @@ for (const role of roles) {
   });
 
   test(`codex ${role}: uses the appropriate sandbox and flags`, () => {
-    const command = providerCommand({ provider: 'codex', role, plan, writableRoots: stubRoots });
+    const command = providerCommand({ provider: 'codex', role, plan });
     assert.deepEqual(command.slice(0, 2), ['codex', 'exec']);
     assert.equal(value(command, '--sandbox'),
-      reviewRoles.includes(role) ? 'read-only' : 'workspace-write');
+      reviewRoles.includes(role) ? 'read-only'
+        : implRoles.includes(role) ? 'danger-full-access'
+        : 'workspace-write');
     assert.ok(command.includes('approval_policy="never"'));
     assert.ok(!command.includes('--dangerously-bypass-approvals-and-sandbox'));
     assert.ok(!command.includes('--model'));
 
-    // Scoping guard: impl roles get network + writable_roots; question-resolver gets
-    // network only (needs gh api.github.com access but never commits); others get neither.
+    // Scoping guard: question-resolver gets network_access (needs api.github.com via gh);
+    // impl roles use danger-full-access which has unrestricted access; others get neither.
     const hasNetworkAccess = command.some((arg) => arg.includes('network_access'));
     const hasWritableRoots = command.some((arg) => arg.includes('writable_roots'));
     if (implRoles.includes(role)) {
-      assert.ok(hasNetworkAccess, 'impl role must have network_access');
-      assert.ok(hasWritableRoots, 'impl role must have writable_roots');
+      assert.ok(!hasNetworkAccess, 'impl role uses danger-full-access; no network_access flag needed');
+      assert.ok(!hasWritableRoots, 'impl role uses danger-full-access; no writable_roots flag needed');
     } else if (role === 'question-resolver') {
       assert.ok(hasNetworkAccess, 'question-resolver must have network_access for gh');
       assert.ok(!hasWritableRoots, 'question-resolver must not have writable_roots');
@@ -80,18 +80,16 @@ for (const role of roles) {
 test('supports an explicit model override', () => {
   for (const provider of ['claude', 'codex']) {
     assert.equal(value(providerCommand({
-      provider, role: 'pr-reviewer-b', model: 'chosen-model', writableRoots: stubRoots,
+      provider, role: 'pr-reviewer-b', model: 'chosen-model',
     }), '--model'), 'chosen-model');
   }
 });
 
-test('rejects unknown providers, roles, unsafe plan paths, and missing writableRoots', () => {
+test('rejects unknown providers, roles, and unsafe plan paths', () => {
   for (const options of [
     { provider: 'other', role: 'pr-reviewer-b' },
     { provider: 'codex', role: 'unknown' },
     { provider: 'claude', role: 'plan-writer' },
     { provider: 'claude', role: 'plan-writer', plan: '../outside.md' },
-    // impl role under codex without writableRoots must throw
-    { provider: 'codex', role: 'implementer', plan },
   ]) assert.throws(() => providerCommand(options));
 });
