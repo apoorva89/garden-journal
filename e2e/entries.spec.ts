@@ -13,7 +13,7 @@ test('creates a journal entry and it appears in the feed', async ({ page }) => {
   await expect(page.getByText(entryText)).toBeVisible()
 })
 
-test('tapping an entry in the feed opens the detail view', async ({ page }) => {
+test('tapping an entry opens in read mode showing static content', async ({ page }) => {
   await page.goto(`${BASE}/journal/new/`)
 
   const entryText = 'Watered the beans and checked for aphids.'
@@ -25,5 +25,102 @@ test('tapping an entry in the feed opens the detail view', async ({ page }) => {
   await page.getByText(entryText).click()
 
   await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByTestId('entry-text')).toHaveText(entryText)
+  await expect(page.getByPlaceholder('What happened in the garden today?')).not.toBeVisible()
+})
+
+test('read mode shows back and edit buttons', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  await page.getByPlaceholder('What happened in the garden today?').fill('Pruned the roses.')
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText('Pruned the roses.').click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByRole('button', { name: 'Back' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
+})
+
+test('Edit button switches to edit mode with editable textarea', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  const entryText = 'Sowed carrot seeds in row 3.'
+  await page.getByPlaceholder('What happened in the garden today?').fill(entryText)
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText(entryText).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await page.getByRole('button', { name: 'Edit' }).click()
+
   await expect(page.getByPlaceholder('What happened in the garden today?')).toHaveValue(entryText)
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
+})
+
+test('Cancel from edit mode returns to read mode, not the journal list', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  const entryText = 'Harvested first courgette of the season.'
+  await page.getByPlaceholder('What happened in the garden today?').fill(entryText)
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText(entryText).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByPlaceholder('What happened in the garden today?').fill('Changed text.')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByTestId('entry-text')).toHaveText(entryText)
+  await expect(page.getByPlaceholder('What happened in the garden today?')).not.toBeVisible()
+})
+
+test('Save from edit mode returns to read mode showing updated content', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  const originalText = 'Checked soil moisture.'
+  await page.getByPlaceholder('What happened in the garden today?').fill(originalText)
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText(originalText).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await page.getByRole('button', { name: 'Edit' }).click()
+
+  const updatedText = 'Checked soil moisture and added compost.'
+  await page.getByPlaceholder('What happened in the garden today?').fill(updatedText)
+  await page.getByRole('button', { name: 'Save changes' }).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByTestId('entry-text')).toHaveText(updatedText)
+  await expect(page.getByPlaceholder('What happened in the garden today?')).not.toBeVisible()
+})
+
+test('next-season note shown in read mode only when present', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  const entryText = 'Added mulch around strawberries.'
+  const nextNote = 'Try a different variety next year.'
+  await page.getByPlaceholder('What happened in the garden today?').fill(entryText)
+  await page.getByRole('button', { name: /Notes for next season/i }).click()
+  await page.getByPlaceholder('What would you do differently next year?').fill(nextNote)
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText(entryText).click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByTestId('next-season-note')).toHaveText(nextNote)
 })

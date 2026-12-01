@@ -27,12 +27,14 @@ export default function EntryDetail() {
 
   const [entry, setEntry] = useState<JournalEntry | null>(null)
   const [loading, setLoading] = useState(true)
+  const [mode, setMode] = useState<'read' | 'edit'>('read')
 
   const [date, setDate] = useState('')
   const [text, setText] = useState('')
   const [nextSeasonNote, setNextSeasonNote] = useState('')
   const [nextSeasonOpen, setNextSeasonOpen] = useState(false)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
+  const [savedPhotos, setSavedPhotos] = useState<PhotoItem[]>([])
   const [deletedPhotoIds, setDeletedPhotoIds] = useState<string[]>([])
   const [tagSheetIndex, setTagSheetIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -43,12 +45,14 @@ export default function EntryDetail() {
       const e = await getJournalEntryById(id!)
       if (!e) { router.replace('/journal'); return }
       const ps = await getEntryPhotosByEntry(id!)
+      const loaded = ps.map((p) => ({ id: p.id, data: p.data, cropTypeIds: p.cropTypeIds, createdAt: p.createdAt }))
       setEntry(e)
       setDate(e.date)
       setText(e.text)
       setNextSeasonNote(e.nextSeasonNote)
       setNextSeasonOpen(!!e.nextSeasonNote)
-      setPhotos(ps.map((p) => ({ id: p.id, data: p.data, cropTypeIds: p.cropTypeIds, createdAt: p.createdAt })))
+      setPhotos(loaded)
+      setSavedPhotos(loaded)
       setLoading(false)
     }
     load()
@@ -74,6 +78,17 @@ export default function EntryDetail() {
     setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, cropTypeIds } : p)))
   }, [])
 
+  function handleCancel() {
+    if (!entry) return
+    setDate(entry.date)
+    setText(entry.text)
+    setNextSeasonNote(entry.nextSeasonNote)
+    setNextSeasonOpen(!!entry.nextSeasonNote)
+    setPhotos(savedPhotos)
+    setDeletedPhotoIds([])
+    setMode('read')
+  }
+
   async function handleSave() {
     if (saving || !entry) return
     setSaving(true)
@@ -85,18 +100,26 @@ export default function EntryDetail() {
       }
 
       const photoIds: string[] = []
+      const nextSavedPhotos: PhotoItem[] = []
       for (const photo of photos) {
         if (photo.id) {
           await updateEntryPhoto({ id: photo.id, entryId: entry.id, data: photo.data, cropTypeIds: photo.cropTypeIds, createdAt: photo.createdAt ?? now, entryDate: date })
           photoIds.push(photo.id)
+          nextSavedPhotos.push(photo)
         } else {
           const ep = await createEntryPhoto({ entryId: entry.id, data: photo.data, cropTypeIds: photo.cropTypeIds, createdAt: now, entryDate: date })
           photoIds.push(ep.id)
+          nextSavedPhotos.push({ ...photo, id: ep.id })
         }
       }
 
-      await updateJournalEntryAndPhotoDates({ ...entry, date, yearMonth: date.slice(0, 7), text, nextSeasonNote, photoIds, needsSync: 1 })
-      router.back()
+      const updatedEntry = { ...entry, date, yearMonth: date.slice(0, 7), text, nextSeasonNote, photoIds, needsSync: 1 as const }
+      await updateJournalEntryAndPhotoDates(updatedEntry)
+      setEntry(updatedEntry)
+      setPhotos(nextSavedPhotos)
+      setSavedPhotos(nextSavedPhotos)
+      setDeletedPhotoIds([])
+      setMode('read')
     } finally {
       setSaving(false)
     }
@@ -115,6 +138,74 @@ export default function EntryDetail() {
   const day = d.getDate()
   const monthName = d.toLocaleDateString('en-GB', { month: 'long' })
   const year = d.getFullYear()
+  const formattedDate = `${weekday}, ${day} ${monthName} ${year}`
+
+  if (mode === 'read') {
+    return (
+      <>
+        <div className="pb-24 min-h-screen bg-cream">
+          <div className="px-4 pt-5 pb-3">
+            <p className="text-[11px] font-bold tracking-widest uppercase text-forest">{formattedDate}</p>
+          </div>
+
+          <div className="px-4">
+            <div
+              className="w-full bg-surface rounded-2xl p-4 text-base text-ink leading-relaxed"
+              style={{ minHeight: 200, boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
+            >
+              <p data-testid="entry-text" className="whitespace-pre-wrap">{text}</p>
+            </div>
+          </div>
+
+          {photos.length > 0 && (
+            <div className="px-4 mt-3">
+              <div
+                className="flex gap-2 overflow-x-auto pb-1"
+                style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
+              >
+                {photos.map((photo, i) => (
+                  <div key={i} className="flex-none">
+                    <BlobImage blob={photo.data} alt="" className="w-20 h-20 object-cover rounded-xl" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {nextSeasonNote ? (
+            <div className="px-4 mt-4">
+              <p className="text-sm font-semibold text-forest mb-1">Notes for next season</p>
+              <p
+                data-testid="next-season-note"
+                className="bg-surface rounded-2xl p-4 text-base text-ink leading-relaxed"
+                style={{ boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
+              >
+                {nextSeasonNote}
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          className="fixed bottom-0 left-0 right-0 bg-surface border-t border-bone px-4 flex items-center gap-3 z-30"
+          style={{ paddingTop: '0.75rem', paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+        >
+          <button
+            onClick={() => router.back()}
+            className="flex-1 h-11 rounded-full border border-bone text-sm font-medium text-mushroom active:opacity-70"
+          >
+            Back
+          </button>
+          <button
+            onClick={() => setMode('edit')}
+            className="flex-1 h-11 rounded-full bg-leaf text-surface font-semibold text-sm active:opacity-80"
+          >
+            Edit
+          </button>
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
@@ -122,7 +213,7 @@ export default function EntryDetail() {
         {/* Date header */}
         <div className="px-4 pt-5 pb-3">
           <div className="relative inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-forest">
-            {weekday}, {day} {monthName} {year}
+            {formattedDate}
             <span className="text-[10px] text-mushroom normal-case tracking-normal font-normal">✎</span>
             <input
               type="date"
@@ -214,7 +305,7 @@ export default function EntryDetail() {
         style={{ paddingTop: '0.75rem', paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
         <button
-          onClick={() => router.back()}
+          onClick={handleCancel}
           className="flex-1 h-11 rounded-full border border-bone text-sm font-medium text-mushroom active:opacity-70"
         >
           Cancel
