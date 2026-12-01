@@ -65,6 +65,22 @@ Once you have all three, replace every occurrence of `<phase>` with the phase va
 occurrence of `<slug>` with the slug value, and every occurrence of `<one-line description>`
 with the description value in the commands below before running any further step.
 
+Also set `<plan-slug>` to the same value as `<slug>`. `<plan-slug>` is used only in plan file
+paths (`docs/exec-plans/active/<phase>-<plan-slug>.md`) and never changes — even in multi-unit
+runs. `<slug>` is used for branch names, task descriptions, and the runs log.
+
+**Multiple PR units.** If §4 of the approved plan defines PR units (sub-headings of the form
+`### Unit N — <label>`), run Steps 0.6 through 9 once per unit in dependency order. For each
+unit run, ask: "What is the unit number and label? (e.g. `1 — data layer`)" Append `-unit-<n>`
+to `<slug>` only (e.g. `extraction-request-builder-unit-1`). Do not change `<plan-slug>` — it
+stays as the original slug throughout all unit runs. Pass the unit label in the task prompts for
+Steps 4a, 4b, and 4c. After each unit merges, return here with the next unit's number and label
+before running Step 0.6 again.
+
+For intermediate units (not the last), Step 9's `git mv`, `git add` for the plan file, and the
+`sed` build-plan updates must be skipped — the plan stays in `active/` and the build plan is not
+marked Done until the last unit completes.
+
 ---
 
 
@@ -85,7 +101,7 @@ git checkout -b feat/<phase>-<slug>
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role plan-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --role plan-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --task "Task: Write the plan for phase <phase> — <one-line description>."
 ```
 
@@ -96,7 +112,7 @@ jq -r '.result' .flow/plan-writer-run-latest.json | grep "^PLAN-WRITER:"
 ```
 
 If `PLAN-WRITER: DONE`, ask the user: "The plan draft is ready — please review
-`docs/exec-plans/active/<phase>-<slug>.md`. Confirm when you are ready to proceed to Step 2
+`docs/exec-plans/active/<phase>-<plan-slug>.md`. Confirm when you are ready to proceed to Step 2
 (plan-reviewer)." Wait for the user's confirmation before continuing. If `PLAN-WRITER:
 NEEDS-HUMAN`, stop and address the stated blocker before continuing. If neither value appears,
 log an orchestration break and stop.
@@ -109,8 +125,8 @@ log an orchestration break and stop.
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role plan-reviewer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Task: Review the plan at docs/exec-plans/active/<phase>-<slug>.md."
+  --role plan-reviewer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Task: Review the plan at docs/exec-plans/active/<phase>-<plan-slug>.md."
 ```
 
 Check the outcome:
@@ -132,9 +148,9 @@ Run only if step 2 ended with `PLAN-REVIEW: ISSUES`.
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role plan-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --role plan-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --artifact-name plan-writer-revise \
-  --task "The plan is at docs/exec-plans/active/<phase>-<slug>.md.
+  --task "The plan is at docs/exec-plans/active/<phase>-<plan-slug>.md.
 Address the following review comments:
 
 $(jq -r '.result' .flow/plan-reviewer-run-latest.json)"
@@ -165,7 +181,7 @@ question-resolver handles both formats. Check whether §8 has any open questions
 **First check** — look for unresolved questions tagged `(Issue:`:
 
 ```bash
-awk '/^## 8\. /,/^## 9\./' docs/exec-plans/active/<phase>-<slug>.md | grep "(Issue:"
+awk '/^## 8\. /,/^## 9\./' docs/exec-plans/active/<phase>-<plan-slug>.md | grep "(Issue:"
 ```
 
 If the first check has output, proceed to Pass 1 below.
@@ -173,7 +189,7 @@ If the first check has output, proceed to Pass 1 below.
 **Second check** — if the first check has no output, look for any remaining non-empty §8 content:
 
 ```bash
-awk '/^## 8\. /,/^## 9\./' docs/exec-plans/active/<phase>-<slug>.md \
+awk '/^## 8\. /,/^## 9\./' docs/exec-plans/active/<phase>-<plan-slug>.md \
   | grep -v "^$" | grep -v "^## [89]\."
 ```
 
@@ -189,9 +205,9 @@ produce no output or the human confirms all content is resolved.
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role question-resolver --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --role question-resolver --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --artifact-name question-resolver-pass1 \
-  --task "Task: Resolve all open questions in §8 of docs/exec-plans/active/<phase>-<slug>.md."
+  --task "Task: Resolve all open questions in §8 of docs/exec-plans/active/<phase>-<plan-slug>.md."
 ```
 
 Check the outcome:
@@ -216,9 +232,9 @@ issue thread.
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role question-resolver --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --role question-resolver --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --artifact-name question-resolver-pass2 \
-  --task "Task: Resolve all open questions in §8 of docs/exec-plans/active/<phase>-<slug>.md."
+  --task "Task: Resolve all open questions in §8 of docs/exec-plans/active/<phase>-<plan-slug>.md."
 ```
 
 Check the outcome:
@@ -237,21 +253,100 @@ run plan-writer once more to clear §7:
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role plan-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --role plan-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --artifact-name plan-writer-clear-s7 \
-  --task "Task: Clear §7 items now answered by decisions in §11 for docs/exec-plans/active/<phase>-<slug>.md."
+  --task "Task: Clear §7 items now answered by decisions in §11 for docs/exec-plans/active/<phase>-<plan-slug>.md."
 ```
 
 ---
 
 
 
-## Step 4 — implementer
+## Step 4a — test-writer
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role implementer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Task: Implement the approved plan at docs/exec-plans/active/<phase>-<slug>.md."
+  --role test-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Task: Write the failing tests for <phase>-<slug>."
+```
+
+If the plan defines PR units, scope the task to the current unit:
+
+```bash
+  --task "Task: Write the failing tests for Unit <UNIT_LABEL> in <phase>-<slug>."
+```
+
+Check the outcome:
+
+```bash
+jq -r '.result' .flow/test-writer-run-latest.json | grep "^TEST-WRITER:"
+```
+
+If `TEST-WRITER: DONE`, proceed to Step 4b. If `TEST-WRITER: NEEDS-HUMAN`, stop and address the
+stated blocker before returning to Step 4a. If neither value appears, log an orchestration break
+and stop.
+
+---
+
+
+
+## Step 4b — test-reviewer and human gate
+
+```bash
+(
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role test-reviewer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
+Tests diff:
+$(git diff main...HEAD)"
+)
+```
+
+Show the reviewer output to the user:
+
+```bash
+jq -r '.result' .flow/test-reviewer-run-latest.json
+```
+
+Check the marker:
+
+```bash
+jq -r '.result' .flow/test-reviewer-run-latest.json | grep "^TEST-REVIEW:"
+```
+
+Present the output to the user and ask: "Do you approve the tests, or should the test-writer
+revise them?"
+
+- If **approve**: proceed to Step 4c regardless of the marker value.
+- If **revise**: re-run the test-writer with the reviewer findings:
+
+```bash
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role test-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --artifact-name test-writer-revise \
+  --task "Task: Revise the tests based on the following review:
+
+$(jq -r '.result' .flow/test-reviewer-run-latest.json)"
+```
+
+Then return to Step 4b. Repeat until the user approves the tests.
+
+---
+
+
+
+## Step 4c — implementer
+
+```bash
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role implementer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Task: Implement the approved plan at docs/exec-plans/active/<phase>-<plan-slug>.md."
+```
+
+If the plan defines PR units, scope the task to the current unit:
+
+```bash
+  --task "Task: Implement Unit <UNIT_LABEL> of the approved plan at docs/exec-plans/active/<phase>-<plan-slug>.md."
 ```
 
 ---
@@ -300,8 +395,8 @@ that fetch fails. Re-reviews include the fix report as separate context.
 (
   PR_BODY=$(gh pr view "$PR_URL" --json body --jq .body) || exit $?
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
@@ -320,8 +415,8 @@ $PR_BODY"
 (
   PR_BODY=$(gh pr view "$PR_URL" --json body --jq .body) || exit $?
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
@@ -358,8 +453,8 @@ that fetch fails. Re-reviews include the fix report as separate context.
 (
   PR_BODY=$(gh pr view "$PR_URL" --json body --jq .body) || exit $?
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
@@ -378,8 +473,8 @@ $PR_BODY"
 (
   PR_BODY=$(gh pr view "$PR_URL" --json body --jq .body) || exit $?
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
@@ -456,8 +551,8 @@ Then run the fix-agent:
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role fix-agent --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role fix-agent --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
 PR comments (all, in chronological order):
 $(cat .flow/pr-comments.txt)"
@@ -572,8 +667,8 @@ Then run the retro-writer:
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
-  --role retro-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
-  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+  --role retro-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 Base branch: main
 Head SHA: $HEAD_SHA
 PR comment history:
@@ -613,7 +708,7 @@ claude --append-system-prompt "$(cat .flow/combined/retro-reviewer-combined.md)"
 And start the session with:
 
 ```
-Plan: docs/exec-plans/active/<phase>-<slug>.md
+Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 ```
 
 Work through the process change recommendations in §12, confirming each edit before it is
@@ -648,16 +743,21 @@ git commit -m "docs(retro): apply process changes from retrospective"
 
 ## Step 9 — commit, log run, and push
 
+**Multi-unit phases:** if this is an intermediate unit (not the last), skip the `git mv`, the
+`git add` for the plan file, and the `sed` build-plan updates below. Append the runs-log entry,
+commit, and push only. The plan stays in `active/` and the build plan is not marked Done until
+the last unit completes.
+
 Move the plan to the completed plans directory, append a run log entry, commit, and push:
 
 ```bash
-git mv docs/exec-plans/active/<phase>-<slug>.md docs/exec-plans/completed/<phase>-<slug>.md
+git mv docs/exec-plans/active/<phase>-<plan-slug>.md docs/exec-plans/completed/<phase>-<plan-slug>.md
 printf '| %s | %s |\n' \
   "$(date -u +%Y-%m-%d)" "<phase>-<slug>" >> docs/flow/runs-log.md
 sed -i '' "/| <phase> |/s/| [0-9]* |/| — |/" docs/BUILD_PLAN.md
 sed -i '' "/| <phase> |/s/| Next |/| Done |/" docs/BUILD_PLAN.md
 sed -i '' "s/\*\*Status:\*\* Next/\*\*Status:\*\* Done/" docs/BUILD_PLAN.md
-git add docs/exec-plans/completed/<phase>-<slug>.md docs/flow/runs-log.md docs/BUILD_PLAN.md
+git add docs/exec-plans/completed/<phase>-<plan-slug>.md docs/flow/runs-log.md docs/BUILD_PLAN.md
 git commit -m "docs(plan): retrospective"
 git push
 ```

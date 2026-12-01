@@ -45,6 +45,35 @@ headings that are not in the template.
 - In §3, list every file that will be created or modified. Be specific enough that a reviewer can
   check scope against the build plan entry.
 
+## PR unit grouping
+
+Before finalising §4, consider whether the phase's acceptance criteria span more than one
+conceptual area — for example, a data layer change and a UI change, a schema change and sync
+behaviour, or infrastructure and feature behaviour. If they do, group the ACs into PR units so
+each unit can be reviewed as a coherent whole.
+
+To define PR units within §4, replace the flat AC table with sub-headed groups:
+
+```
+### Unit 1 — <label>
+
+| ID   | Observable behaviour | Level | Test file and name |
+| ---- | -------------------- | ----- | ------------------ |
+| AC-1 | ...                  | unit  | ...                |
+
+### Unit 2 — <label>
+Depends on: Unit 1 merged
+
+| ID   | Observable behaviour | Level | Test file and name |
+| ---- | -------------------- | ----- | ------------------ |
+| AC-3 | ...                  | e2e   | ...                |
+```
+
+In §3, note which files belong to which unit.
+
+If the phase fits naturally in a single reviewable PR, use the flat AC table — do not force a
+split when the ACs are tightly coupled and best reviewed together.
+
 ## Addressing review comments
 
 When given review comments, address each one in order:
