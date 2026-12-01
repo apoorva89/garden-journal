@@ -49,7 +49,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8d-3 | Live extraction call | 8d-2 | Done |
 | — | 8d-4 | Extracted event resolution | 8b, 8d-2 | Done |
 | — | 8d-3b | OpenAI provider | 8d-3 | Done |
-| 2 | 8d-5 | Extraction wiring and read-only cards | 8d-1, 8d-3, 8d-4 | Not started |
+| — | 8d-5 | Extraction wiring and read-only cards | 8d-1, 8d-3, 8d-4 | Done |
 | 3 | 8e-1 | Review outcomes and event photos schema | 8b | Not started |
 | 4 | 8e-2 | Card states and Done gate | 8d-5 | Not started |
 | 5 | 8e-3 | Instance resolution | 8e-2 | Not started |
@@ -352,7 +352,7 @@ Done when:
 
 ### 8d-5: Extraction wiring and read-only cards
 
-**Status:** Not started. **Depends on:** 8d-1, 8d-3, 8d-4.
+**Status:** Done. **Depends on:** 8d-1, 8d-3, 8d-4.
 **Decisions:** `DECISIONS.md` D-086, D-055, D-067, D-072.
 **Architecture:** `ARCHITECTURE.md` §3, §4.
 
