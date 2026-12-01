@@ -59,7 +59,35 @@ a file and line reference (if applicable), the rule violated, and a clear statem
 - Do the acceptance criteria in §4 test the goals in §2?
 - Is there anything in §3 that is not traceable to a goal or acceptance criterion?
 
-### 6. Open decisions (§7)
+### 6. AC completeness (§4)
+
+The plan-reviewer is the last gate before tests are written. By the time the test-writer runs,
+§4 must be comprehensive — missing scenarios cannot be added cheaply once implementation is underway.
+
+For each goal in §2 and each file listed in §3, check whether §4 covers:
+- The **happy path**: the primary behaviour the feature is meant to deliver
+- **Failure modes**: what should happen when inputs are invalid, dependencies fail, or state is
+  unexpected
+- **Boundary conditions**: edge cases at the limits of valid input or state
+- **Invariant interactions**: any AC in §5 that this phase touches — does §4 test that the
+  invariant is preserved?
+
+Flag any scenario a reasonable reviewer would expect to be tested but has no corresponding AC.
+Do not add ACs yourself — state what is missing so the plan-writer can add them.
+
+### 7. PR unit grouping (§4)
+
+If §4 defines PR units (sub-headings of the form `### Unit N — <label>`):
+- Does each unit have a single coherent focus?
+- Is the dependency order between units stated?
+- Are the files in §3 assigned to units consistently?
+
+If §4 uses a flat AC table with no PR units: would the full set of ACs produce a PR that is
+digestible in a single review session? If the ACs clearly span multiple conceptual areas (for
+example, data layer and UI, or schema change and sync behaviour and display), flag that grouping
+into units should be considered.
+
+### 8. Open decisions (§7)
 - Are open items specific enough to act on?
 - Has any item that should have been resolved by now been left open without explanation?
 

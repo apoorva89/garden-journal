@@ -65,6 +65,14 @@ Once you have all three, replace every occurrence of `<phase>` with the phase va
 occurrence of `<slug>` with the slug value, and every occurrence of `<one-line description>`
 with the description value in the commands below before running any further step.
 
+**Multiple PR units.** If §4 of the approved plan defines PR units (sub-headings of the form
+`### Unit N — <label>`), run Steps 0.6 through 9 once per unit in dependency order. For each
+unit run, also ask: "What is the unit number and label? (e.g. `1 — data layer`)" Append
+`-unit-<n>` to the slug so each unit gets its own branch (e.g. slug becomes
+`extraction-request-builder-unit-1`). Pass the unit label in the task prompts for Steps 4a, 4b,
+and 4c. After each unit merges, return here with the next unit's number and label before
+running Step 0.6 again.
+
 ---
 
 
@@ -246,12 +254,91 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 
 
 
-## Step 4 — implementer
+## Step 4a — test-writer
+
+```bash
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role test-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --task "Task: Write the failing tests for <phase>-<slug>."
+```
+
+If the plan defines PR units, scope the task to the current unit:
+
+```bash
+  --task "Task: Write the failing tests for Unit <UNIT_LABEL> in <phase>-<slug>."
+```
+
+Check the outcome:
+
+```bash
+jq -r '.result' .flow/test-writer-run-latest.json | grep "^TEST-WRITER:"
+```
+
+If `TEST-WRITER: DONE`, proceed to Step 4b. If `TEST-WRITER: NEEDS-HUMAN`, stop and address the
+stated blocker before returning to Step 4a. If neither value appears, log an orchestration break
+and stop.
+
+---
+
+
+
+## Step 4b — test-reviewer and human gate
+
+```bash
+(
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role test-reviewer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --task "Plan: docs/exec-plans/active/<phase>-<slug>.md
+Tests diff:
+$(git diff main...HEAD)"
+)
+```
+
+Show the reviewer output to the user:
+
+```bash
+jq -r '.result' .flow/test-reviewer-run-latest.json
+```
+
+Check the marker:
+
+```bash
+jq -r '.result' .flow/test-reviewer-run-latest.json | grep "^TEST-REVIEW:"
+```
+
+Present the output to the user and ask: "Do you approve the tests, or should the test-writer
+revise them?"
+
+- If **approve**: proceed to Step 4c regardless of the marker value.
+- If **revise**: re-run the test-writer with the reviewer findings:
+
+```bash
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role test-writer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
+  --artifact-name test-writer-revise \
+  --task "Task: Revise the tests based on the following review:
+
+$(jq -r '.result' .flow/test-reviewer-run-latest.json)"
+```
+
+Then return to Step 4b. Repeat until the user approves the tests.
+
+---
+
+
+
+## Step 4c — implementer
 
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role implementer --plan "docs/exec-plans/active/<phase>-<slug>.md" \
   --task "Task: Implement the approved plan at docs/exec-plans/active/<phase>-<slug>.md."
+```
+
+If the plan defines PR units, scope the task to the current unit:
+
+```bash
+  --task "Task: Implement Unit <UNIT_LABEL> of the approved plan at docs/exec-plans/active/<phase>-<slug>.md."
 ```
 
 ---
