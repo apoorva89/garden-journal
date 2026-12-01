@@ -95,37 +95,26 @@ Where confidence matters, label inline: **VERIFIED** (directly cited artifact), 
 (reasonable interpretation, no direct statement), or **UNKNOWN** (absence is itself notable).
 Omit the label when the claim is unambiguously factual and cited.
 
-**Reviewer findings** — One bullet per distinct issue. Same issue raised by multiple reviewers
-or across rounds = one bullet; note later citations as context, not additional issues. Fields:
-first detector (reviewer A / B / both), severity (blocking / non-blocking), resolution
-(fixed / deferred / discarded), evidence link (PR comment URL or timestamp).
+**Reviewer findings** — One bullet per distinct issue with its resolution. Same issue raised by
+multiple reviewers or across rounds = one bullet; note later citations as context, not additional
+issues.
 
-**Human decisions** — One bullet per decision made at Steps 6.5 or 7.5 (overrides,
-escalations, architectural choices, scope clarifications). Fields: decision summary, rationale,
-outcome, source (PR comment URL or §11 entry date).
+**Human calls** — One bullet per decision where the human changed direction or resolved an agent
+impasse: an override of an agent recommendation, a NEEDS-HUMAN resolution, or an escalated scope
+or design question. Skip confirmations where the human approved what the agent already proposed.
+For each entry: the call, why it changed direction, and outcome.
 
-**Pre-merge manual testing** — One bullet per manual AC checked before merge. Fields: AC ID,
-outcome (passed / deferred / issue found), any finding missed by earlier stages. Manual
-testing is always pre-merge; do not record post-merge observations here.
+**Pre-merge manual testing** — One bullet per manual AC that was deferred or found an issue
+before merge. Skip ACs that passed without incident — those are in §9. For each deferred check:
+AC ID and where it is tracked.
 
-**Verification coverage** — One bullet per check gate (unit tests, e2e, typecheck, lint,
-build, integration). Fields: gate name, result (passed / failed / skipped / blocked), reason
-if not passed. Add one bullet for any gap accepted at merge.
+**Verification coverage** — One bullet per gate that did not pass (failed / skipped / blocked),
+with the reason. Add one bullet for any gap accepted at merge. Omit gates that passed — those
+are in CI results.
 
-**Workflow friction** — One bullet per event: failed run, unrecognised marker, repeated
-review/fix round beyond the first, or tooling failure. Fields: event type, impact, source
-(orchestration-break entry or fix report timestamp).
-
-**Improvements and follow-through** — One bullet per item. Fields: problem, proposed change
-(cite the §12 "Process changes" entry or orchestration-break PROCESS IMPROVEMENT entry by
-label — do not re-state the full text), status (proposed / applied / validated), and
-subsequent-run evidence if the improvement has been exercised in a later phase. Items proposed
-this phase are "proposed"; the retro-reviewer session determines application.
-
-**Feature outcomes** — Two to four bullets: (1) what shipped and evidence (commit SHA or §9
-entry); (2) any significant technical choice made during the phase (§11 entry); (3)
-verification summary (test count, CI result, integration-test reference); (4) deferred manual
-checks and where they are tracked.
+**Improvements and follow-through** — One bullet per item in §12 "Process changes." Fields:
+item number, status (proposed / applied / validated), and evidence if the improvement has been
+exercised in a later phase.
 
 ## Constraints
 
