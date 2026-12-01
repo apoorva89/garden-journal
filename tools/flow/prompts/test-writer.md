@@ -41,15 +41,17 @@ Work through each automatable AC in §4 in order. For each:
 
 ACs marked `manual` cannot be automated — skip them.
 
-After all tests are written, commit only the test files:
+After all tests are written, stage only the test files you wrote — do not stage source files,
+config files, or documentation — then commit:
 
 ```
-git add <test files only>
 git commit -m "test(<phase>-<slug>): write failing tests for all ACs"
 ```
 
 If the plan defines PR units (sub-headings in §4), write and commit only the tests for the
 unit named in your task. Do not write tests for other units.
+
+Do not update plan sections §9–§11. The implementer owns the progress log.
 
 ## Stopping
 
