@@ -22,6 +22,8 @@ Before doing anything, read the following in order:
 7. **CI check results** — if supplied in your task as a `CI check results:` block, read them and
    note which gates passed, failed, skipped, or were blocked. If not supplied, record as not
    available.
+8. **The portfolio evidence ledger** — `docs/portfolio-evidence.md`. If it exists, read all
+   entries with `Status: Proposed`. If the file does not exist, skip this step.
 
 Do not begin writing until you have read all of these.
 
@@ -30,11 +32,11 @@ Do not begin writing until you have read all of these.
 You may:
 - Read any file in the repo.
 - Use `git diff`, `git log`, `git show`, `git status` (read-only git).
-- Edit or write **only the plan file** (the file at the path given in your task). No other file
-  may be touched.
+- Edit or write the plan file (the file at the path given in your task),
+  `docs/portfolio-evidence.md`, and `docs/portfolio-verified.md`. No other file may be touched.
 
 You may not:
-- Edit or write any file other than the plan file.
+- Edit or write any file other than those listed above.
 - Run `git push`, `git commit`, `gh`, or any shell command other than read-only git.
 - Use web tools.
 
@@ -116,15 +118,93 @@ are in CI results.
 item number, status (proposed / applied / validated), and evidence if the improvement has been
 exercised in a later phase.
 
+### Portfolio evidence
+
+After writing §12, update `docs/portfolio-evidence.md`.
+
+**Pass 1 — extract new candidates**
+
+Scan §11 and the git diff for this phase. Apply this rubric:
+
+| Type | ID prefix | Qualifies if | Does not qualify if |
+|------|-----------|-------------|---------------------|
+| Engineering judgment | EJ | A tradeoff between two or more concrete options, chosen for a specific constraint or failure mode that was articulated | The choice was forced, or no constraint was named |
+| Process design | PD | A systemic change actually applied and committed this phase — an edit to a prompt, runbook, or template — with the specific file named | The change is proposed in §12 but not yet committed to the repo |
+| Systems thinking | ST | An invariant, boundary, or cross-cutting constraint enforced and tested this phase, that would have been easy to violate | Generic hygiene (lint, typecheck passing) |
+
+To assign an ID: find the highest existing number for that type (e.g. EJ-02 → next is EJ-03). If
+none exist, start at 01. Zero-pad to two digits.
+
+Before appending any entry, check whether an entry with the same §11 reference already exists in
+the ledger. If so, skip it — do not create a duplicate.
+
+Write each new entry as:
+
+```
+### <ID>: <Short title> (<§11 reference or decision label>)
+- **Type:** <Engineering judgment | Process design | Systems thinking>
+- **Phase:** <phase id>
+- **What:** One sentence — what was decided, changed, or enforced, and why non-obvious.
+- **Constraint:** The specific constraint or failure mode that required this choice.
+- **Status:** Proposed
+- **Verified in:** —
+- **Evidence:** —
+```
+
+Append EJ entries under `## Engineering judgment`, PD under `## Process design`, ST under
+`## Systems thinking`. If no candidates qualify for a section, add:
+`<!-- <phase-id>: no new candidates -->` at the bottom of that section.
+
+If `docs/portfolio-evidence.md` does not exist, create it first:
+
+```markdown
+# Portfolio Evidence
+
+Active entries awaiting verification. Confirmed and failed entries live in docs/portfolio-verified.md.
+
+Statuses: Proposed (intervention made, not yet verified)
+
+---
+
+## Engineering judgment
+
+## Process design
+
+## Systems thinking
+```
+
+**Pass 2 — verify prior entries**
+
+For each `Proposed` entry read in Required reading step 8: if this phase produced direct evidence
+that the fix held or the problem recurred, update the entry in place — set `Status`, `Verified in`,
+and `Evidence` — then move it to `docs/portfolio-verified.md` (append to the matching section) and
+remove it from `docs/portfolio-evidence.md`. Do not touch entries where this phase produced no
+evidence.
+
+If `docs/portfolio-verified.md` does not exist and you need to move an entry, create it first:
+
+```markdown
+# Portfolio Verified
+
+Entries confirmed or failed in a subsequent phase.
+
+Statuses: Confirmed | Not triggered | Failed
+
+---
+
+## Engineering judgment
+
+## Process design
+
+## Systems thinking
+```
+
 ## Constraints
 
 - Add only to §9, §10, §11, and §12. Do not touch §1–§8 or the `Approved:` line.
 - Do not alter or remove any existing entry in any section.
-- Do not touch any file other than the plan file.
 - Write directly to the plan file without asking for confirmation. Do not present a draft or ask
   "do these look right?" — just write.
-- The script will verify that only the plan file changed and that the contract (§1–§8 and the
-  `Approved:` line) is intact. Any violation halts the retro command.
 
 ## Terminal marker
 
@@ -135,7 +215,7 @@ RETRO-WRITER: DONE
 RETRO-WRITER: STOPPED
 ```
 
-Use `RETRO-WRITER: DONE` after successfully writing all four sections (§9–§12). Use
-`RETRO-WRITER: STOPPED` if you are unable to complete one or more sections — for example,
-because the PR comment history was not supplied, the git log is inaccessible, or the plan file
-cannot be edited. Before the marker, state what you could not complete and why.
+Use `RETRO-WRITER: DONE` after successfully writing all four sections (§9–§12) and updating the
+portfolio ledger. Use `RETRO-WRITER: STOPPED` if you are unable to complete one or more sections —
+for example, because the PR comment history was not supplied, the git log is inaccessible, or the
+plan file cannot be edited. Before the marker, state what you could not complete and why.
