@@ -34,7 +34,7 @@ export default function EntryDetail() {
   const [nextSeasonNote, setNextSeasonNote] = useState('')
   const [nextSeasonOpen, setNextSeasonOpen] = useState(false)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
-  const [savedPhotos, setSavedPhotos] = useState<PhotoItem[]>([])
+  const [savedState, setSavedState] = useState<{ date: string; text: string; nextSeasonNote: string; photos: PhotoItem[] }>({ date: '', text: '', nextSeasonNote: '', photos: [] })
   const [deletedPhotoIds, setDeletedPhotoIds] = useState<string[]>([])
   const [tagSheetIndex, setTagSheetIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -46,13 +46,14 @@ export default function EntryDetail() {
       if (!e) { router.replace('/journal'); return }
       const ps = await getEntryPhotosByEntry(id!)
       const loaded = ps.map((p) => ({ id: p.id, data: p.data, cropTypeIds: p.cropTypeIds, createdAt: p.createdAt }))
+      const snap = { date: e.date, text: e.text, nextSeasonNote: e.nextSeasonNote, photos: loaded }
       setEntry(e)
-      setDate(e.date)
-      setText(e.text)
-      setNextSeasonNote(e.nextSeasonNote)
-      setNextSeasonOpen(!!e.nextSeasonNote)
-      setPhotos(loaded)
-      setSavedPhotos(loaded)
+      setSavedState(snap)
+      setDate(snap.date)
+      setText(snap.text)
+      setNextSeasonNote(snap.nextSeasonNote)
+      setNextSeasonOpen(!!snap.nextSeasonNote)
+      setPhotos(snap.photos)
       setLoading(false)
     }
     load()
@@ -79,12 +80,11 @@ export default function EntryDetail() {
   }, [])
 
   function handleCancel() {
-    if (!entry) return
-    setDate(entry.date)
-    setText(entry.text)
-    setNextSeasonNote(entry.nextSeasonNote)
-    setNextSeasonOpen(!!entry.nextSeasonNote)
-    setPhotos(savedPhotos)
+    setDate(savedState.date)
+    setText(savedState.text)
+    setNextSeasonNote(savedState.nextSeasonNote)
+    setNextSeasonOpen(!!savedState.nextSeasonNote)
+    setPhotos(savedState.photos)
     setDeletedPhotoIds([])
     setMode('read')
   }
@@ -115,9 +115,10 @@ export default function EntryDetail() {
 
       const updatedEntry = { ...entry, date, yearMonth: date.slice(0, 7), text, nextSeasonNote, photoIds, needsSync: 1 as const }
       await updateJournalEntryAndPhotoDates(updatedEntry)
+      const snap = { date, text, nextSeasonNote, photos: nextSavedPhotos }
       setEntry(updatedEntry)
-      setPhotos(nextSavedPhotos)
-      setSavedPhotos(nextSavedPhotos)
+      setSavedState(snap)
+      setPhotos(snap.photos)
       setDeletedPhotoIds([])
       setMode('read')
     } finally {
@@ -164,7 +165,7 @@ export default function EntryDetail() {
                 style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
               >
                 {photos.map((photo, i) => (
-                  <div key={i} className="flex-none">
+                  <div key={photo.id ?? i} data-testid="read-photo" className="flex-none">
                     <BlobImage blob={photo.data} alt="" className="w-20 h-20 object-cover rounded-xl" />
                   </div>
                 ))}

@@ -1,6 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
+// Minimal 1×1 PNG — valid image for file input tests
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)
+
 test('creates a journal entry and it appears in the feed', async ({ page }) => {
   await page.goto(`${BASE}/journal/new/`)
 
@@ -105,6 +111,32 @@ test('Save from edit mode returns to read mode showing updated content', async (
   await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
   await expect(page.getByTestId('entry-text')).toHaveText(updatedText)
   await expect(page.getByPlaceholder('What happened in the garden today?')).not.toBeVisible()
+})
+
+test('Cancel in edit mode restores a photo removed during editing', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'garden.png',
+    mimeType: 'image/png',
+    buffer: TINY_PNG,
+  })
+  await expect(page.locator('img[alt="Photo 1"]')).toBeVisible()
+  await page.getByPlaceholder('What happened in the garden today?').fill('Entry with a photo.')
+  await page.getByRole('button', { name: 'Save entry' }).click()
+
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+  await page.getByTestId('loading').waitFor({ state: 'detached' })
+  await page.getByText('Entry with a photo.').click()
+
+  await expect(page).toHaveURL(new RegExp(BASE + '/journal/entry/'))
+  await expect(page.getByTestId('read-photo')).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Remove photo' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page.getByTestId('read-photo')).toHaveCount(1)
 })
 
 test('next-season note shown in read mode only when present', async ({ page }) => {
