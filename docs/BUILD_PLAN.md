@@ -389,7 +389,7 @@ Phase 8e is the interactive review loop. It is split into six sub-phases.
 
 Scope: the schema changes later sub-phases need, in one version bump so the database is wiped once. This phase changes the `lib/db.ts` schema and requires a database wipe (`DECISIONS.md` D-034).
 
-- A store recording the outcome of each reviewed event: confirmed as-is, confirmed after editing, dismissed, or added manually. Each record holds a snapshot of the card's `extracted` event (null for a manually added event) and its `edits`. The fields are settled in the exec plan.
+- A store recording the outcome of each reviewed event: confirmed as-is, confirmed after editing, dismissed, or added manually. Each record holds a snapshot of the card's `extracted` event (null for a manually added event) and its `edits`. Interface spec: https://github.com/apoorva89/garden-journal/issues/22
 - A way for a `CropEvent` to reference its attached photos.
 - `CropEvent.entryId`, with a single-field index, so the events committed from an entry can be found.
 - A field on `PendingExtraction` recording that the user kept an extraction after the entry was edited (8f-3).
