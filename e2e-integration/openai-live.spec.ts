@@ -25,6 +25,7 @@ const ENTRY_TEXT = [
 const EXISTING_PROBLEM_ID = 'existing-cucumber-aphids-01'
 const existingCucumberProblem: CropEvent & { cropName: string } = {
   id: EXISTING_PROBLEM_ID,
+  entryId: 'existing-cucumber-aphids-entry-01',
   cropInstanceId: 'cucumber-instance-01',
   cropName: 'Cucumber',
   date: '2026-10-30',

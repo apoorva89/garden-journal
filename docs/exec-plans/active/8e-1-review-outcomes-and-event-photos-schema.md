@@ -154,16 +154,13 @@ None.
 
 ## 10. Surprises & discoveries
 
-- Open: AC-4's strict equality check at `lib/__tests__/db.test.ts:684` fails under the
-  configured `vmForks` pool with “Compared values have no visual difference.” The
-  fake-indexeddb readback is a structured clone from a different realm. The assertion passes
-  under `forks`. Proposed follow-up: authorize cloning the expected records in the two
-  readback assertions so they can retain strict equality under the default pool.
-- Open: `npx tsc --noEmit` reports TS2322 for three fixtures missing the required
-  `CropEvent.entryId`: `lib/__tests__/requestBuilder.test.ts:12`,
-  `e2e-integration/anthropic-live.spec.ts:27`, and
-  `e2e-integration/openai-live.spec.ts:26`. Proposed follow-up: extend the approved file
-  list to include these fixture-only edits.
+- Resolved: AC-4's strict equality readback assertions failed under the configured
+  `vmForks` pool because fake-indexeddb returns structured clones from another realm.
+  The human approved the test writer's use of `toEqual` in `4508b9d`, and the targeted
+  test passed under `vmForks`.
+- Fix applied: Standalone typecheck reported TS2322 for three fixtures missing
+  `CropEvent.entryId`. The fixtures now supply it under the approved scope extension
+  in §11. Standalone typecheck verification is pending.
 - Open: Playwright reported 145 passed and two existing production-only skips. WebKit's
   `tab bar navigates between tabs` exceeded 30 seconds in both the full run and an isolated
   retry. Cause remains unverified. The production build and standalone lint passed.
@@ -216,6 +213,13 @@ None.
   trigger a wipe (D-034, D-101), and Done deletes the pending extraction (D-086). Alternatives
   considered: add the `by-entryId` index in 8e-1, or persist `eventReviewId` in 8e-1. Approved in
   [issue #113](https://github.com/apoorva89/garden-journal/issues/113).
+
+- 2026-12-02: The human approved the AC-4 readback assertion fix in `4508b9d` and
+  extended the file scope to fixture-only `entryId` additions in
+  `lib/__tests__/requestBuilder.test.ts`, `e2e-integration/anthropic-live.spec.ts`,
+  and `e2e-integration/openai-live.spec.ts`. These additions allow the fixtures to
+  satisfy the required `CropEvent.entryId` contract. Making the field optional would
+  permit events without a source entry, contrary to D-084.
 
 ## 12. Outcomes & retrospective
 
