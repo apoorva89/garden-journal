@@ -73,6 +73,7 @@ export interface JournalEntry {
 
 export interface CropEvent {
   id: string
+  entryId: string
   cropInstanceId: string
   date: string
   year: number
@@ -108,6 +109,16 @@ export interface EventReview {
   edits?: Partial<ExtractedEvent>
 }
 
+export type ReviewOutcomeValue = 'confirmed_as_is' | 'confirmed_after_edit' | 'dismissed' | 'added_manually'
+
+export interface ReviewOutcome {
+  id: string
+  entryId: string
+  outcome: ReviewOutcomeValue
+  extracted: ExtractedEvent | null
+  edits?: Partial<ExtractedEvent>
+}
+
 export interface ApiUsageLog {
   id: string
   entryId: string
@@ -124,6 +135,7 @@ export interface PendingExtraction {
   events: EventReview[]
   usage: { inputTokens: number; outputTokens: number } | null
   createdAt: string
+  acknowledged?: boolean
 }
 
 export interface GeneralNote {
@@ -169,7 +181,7 @@ interface GardenDBSchema extends DBSchema {
   cropEvents: {
     key: string
     value: CropEvent
-    indexes: { 'by-cropInstanceId': string; 'by-type': string }
+    indexes: { 'by-cropInstanceId': string; 'by-type': string; 'by-entryId': string }
   }
   careTasks: {
     key: string
@@ -188,6 +200,10 @@ interface GardenDBSchema extends DBSchema {
   pendingExtractions: {
     key: string
     value: PendingExtraction
+  }
+  reviewOutcomes: {
+    key: string
+    value: ReviewOutcome
   }
   generalNotes: {
     key: string
@@ -230,6 +246,7 @@ export const SCHEMA: Record<string, StoreSpec> = {
     indexes: {
       'by-cropInstanceId': { keyPath: 'cropInstanceId' },
       'by-type': { keyPath: 'type' },
+      'by-entryId': { keyPath: 'entryId' },
     },
   },
   careTasks: {
@@ -242,6 +259,7 @@ export const SCHEMA: Record<string, StoreSpec> = {
     indexes: { 'by-entryId': { keyPath: 'entryId' } },
   },
   pendingExtractions: { options: { keyPath: 'entryId' } },
+  reviewOutcomes: { options: { keyPath: 'id' } },
   generalNotes: {
     options: { keyPath: 'id' },
     indexes: { 'by-entryId': { keyPath: 'entryId' } },
@@ -426,6 +444,10 @@ export async function getAllCropEvents(database?: GardenDB): Promise<CropEvent[]
 
 export async function getCropEventById(id: string, database?: GardenDB): Promise<CropEvent | undefined> {
   return (await resolveDb(database)).get('cropEvents', id)
+}
+
+export async function getCropEventsByEntryId(entryId: string, database?: GardenDB): Promise<CropEvent[]> {
+  return (await resolveDb(database)).getAllFromIndex('cropEvents', 'by-entryId', entryId)
 }
 
 export async function createCropEvent(data: Omit<CropEvent, 'id' | 'year' | 'resolved'>, database?: GardenDB): Promise<CropEvent> {
@@ -649,6 +671,22 @@ export async function savePendingExtraction(
 ): Promise<PendingExtraction> {
   await (await resolveDb(database)).put('pendingExtractions', record)
   return record
+}
+
+export async function addReviewOutcome(
+  data: Omit<ReviewOutcome, 'id'>,
+  database?: GardenDB,
+): Promise<ReviewOutcome> {
+  const record: ReviewOutcome = { ...data, id: nanoid() }
+  await (await resolveDb(database)).add('reviewOutcomes', record)
+  return record
+}
+
+export async function getReviewOutcomeById(
+  id: string,
+  database?: GardenDB,
+): Promise<ReviewOutcome | undefined> {
+  return (await resolveDb(database)).get('reviewOutcomes', id)
 }
 
 export async function addApiUsageLog(

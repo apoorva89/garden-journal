@@ -1041,6 +1041,25 @@ The PR owner approved updating the Anthropic and OpenAI live integration specs t
 **Alternatives:** A dynamic path enumerated at build time, browser-history navigation, or additional query parameters (`from=sync` and `sync=open`).
 **Consequences:** IDs generated after deployment work with the static export. Fixed destinations work independently of browser history. The fragment stays in the browser, so the service worker can match the precached review and Journal pages on offline reload.
 
+### D-113 — Concrete ReviewOutcome record shape
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-01
+**Phase:** 8e-1
+**Context:** D-041 defined the outcome store's semantics but not its stored shape. 8e-5 writes
+one record per reviewed card and the eval phase reads them, so the shape is a cross-phase
+contract.
+**Decision:** The `reviewOutcomes` store holds `ReviewOutcome` records:
+`{ id: string; entryId: string; outcome: ReviewOutcomeValue; extracted: ExtractedEvent | null;
+edits?: Partial<ExtractedEvent> }`, where
+`ReviewOutcomeValue = 'confirmed_as_is' | 'confirmed_after_edit' | 'dismissed' | 'added_manually'`.
+`extracted` is null only for `added_manually`. The outcome value is derived by the writer (8e-5)
+from the card state, `extracted`, and `edits` (D-041); it is then stored, not recomputed on read.
+**Alternatives:** Storing only the card state and recomputing the outcome on read (rejected: the
+`PendingExtraction` is deleted on Done (D-086), so the card state is gone).
+**Consequences:** Dismissed and edited cards stay measurable after the `PendingExtraction` is
+deleted (D-086). A `by-entryId` index is deferred (§8 Q-1 of the 8e-1 plan).
+
 ---
 
 ## Infrastructure & testing
