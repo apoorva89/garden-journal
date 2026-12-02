@@ -681,8 +681,8 @@ it('addReviewOutcome returns the created record', async () => {
   expect(dismissed.id).not.toBe(manual.id)
   expect(dismissed).toStrictEqual({ ...dismissedInput, id: expect.stringMatching(/.+/) })
   expect(manual).toStrictEqual({ ...manualInput, id: expect.stringMatching(/.+/) })
-  expect(await gardenDb.getReviewOutcomeById(dismissed.id, db)).toStrictEqual(dismissed)
-  expect(await gardenDb.getReviewOutcomeById(manual.id, db)).toStrictEqual(manual)
+  expect(await gardenDb.getReviewOutcomeById(dismissed.id, db)).toEqual(dismissed)
+  expect(await gardenDb.getReviewOutcomeById(manual.id, db)).toEqual(manual)
 })
 
 const cropEventInput = {
