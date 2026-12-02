@@ -152,18 +152,52 @@ None.
   approved data-layer changes and drafted D-113 in the decision log. The default unit run passed
   172 of 173 tests. A diagnostic run with `npm run test -- --pool=forks` passed all 173.
 
+- 2026-12-02T14:46:30-08:00: Test-writer commit `4508b9d` resolved the AC-4
+  readback assertion failure, with the targeted test passing in `vmForks`.
+- 2026-12-02T14:50:19-08:00: Committed the three approved fixture updates in
+  `9a84588`. All 173 tests passed in the default pool. Standalone typecheck,
+  lint, and the production build including service worker generation passed.
+- 2026-12-02T14:52:10-08:00: Reproduced the WebKit dev-server navigation
+  timeout on clean `main` (`ed8645a`) with the same pointer interception.
+  Started the full E2E suite against the production export using the existing
+  CI server configuration.
+
+- 2026-12-02T14:55:20-08:00: Stopped the production confirmation run under the
+  three-failure rule after the Chromium provider selection assertion failed for
+  the third time. Recorded the diagnostic results below.
+
 ## 10. Surprises & discoveries
 
 - Resolved: AC-4's strict equality readback assertions failed under the configured
   `vmForks` pool because fake-indexeddb returns structured clones from another realm.
   The human approved the test writer's use of `toEqual` in `4508b9d`, and the targeted
   test passed under `vmForks`.
-- Fix applied: Standalone typecheck reported TS2322 for three fixtures missing
+- Resolved: Standalone typecheck reported TS2322 for three fixtures missing
   `CropEvent.entryId`. The fixtures now supply it under the approved scope extension
-  in §11. Standalone typecheck verification is pending.
-- Open: Playwright reported 145 passed and two existing production-only skips. WebKit's
-  `tab bar navigates between tabs` exceeded 30 seconds in both the full run and an isolated
-  retry. Cause remains unverified. The production build and standalone lint passed.
+  in §11. The standalone typecheck passed after the fixture updates.
+- Independent development failure, diagnosed: The previous full and isolated WebKit
+  development runs timed out in `tab bar navigates between tabs`. The resumed full run with tracing again
+  reported `Test timeout of 30000ms exceeded` (145 passed, two existing
+  production-only skips). The Settings URL assertion and `networkidle` completed.
+  The trace shows the Next.js Dev Tools portal intercepting pointer events on the
+  final Journal click. An isolated run on clean `main` (`ed8645a`) reproduced
+  the same timeout and interception.
+- Blocked: The first production-export run passed 147 of 150 tests, including
+  WebKit tab navigation and both offline reload tests. Chromium Settings tests
+  saw a missing provider selection and a blank API key after immediate reload.
+  Their traces started reload less than 1 ms after the preceding action, which
+  may interrupt the async save. The SyncSheet ordering test read zero rows
+  immediately after opening the sheet, then its failure snapshot showed all
+  three dates in order. Neither the isolated Settings run nor the full
+  75-test Chromium run against production `main` reproduced these failures.
+  In the confirmation run, the API key test passed and the SyncSheet ordering
+  test passed on retry. The provider selection failed again and on its one retry,
+  reaching three failures. At `e2e/settings.spec.ts:80`, the Chromium assertion
+  expected `/bg-forest/` after reload and received `bg-bone text-muted` after
+  5,000 ms. Stopped the confirmation run and left the provider persistence path
+  for a separately approved investigation.
+- Pending: AC-10 requires the installed home-screen app on a device with the
+  pre-8e-1 IndexedDB schema.
 
 ## 11. Decision log
 
