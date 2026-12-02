@@ -103,16 +103,16 @@ issues.
 
 **Human calls** — One bullet per decision where the human changed direction or resolved an agent
 impasse: an override of an agent recommendation, a NEEDS-HUMAN resolution, or an escalated scope
-or design question. Skip confirmations where the human approved what the agent already proposed.
+or design question. Skip approvals where the human accepted the agent's recommendation unchanged.
 For each entry: the call, why it changed direction, and outcome.
 
 **Pre-merge manual testing** — One bullet per manual AC that was deferred or found an issue
 before merge. Skip ACs that passed without incident — those are in §9. For each deferred check:
-AC ID and where it is tracked.
+AC ID and where it is tracked. If no entries apply, write "None."
 
 **Verification coverage** — One bullet per gate that did not pass (failed / skipped / blocked),
 with the reason. Add one bullet for any gap accepted at merge. Omit gates that passed — those
-are in CI results.
+are in CI results. If no entries apply, write "None."
 
 **Improvements and follow-through** — One bullet per item in §12 "Process changes." Fields:
 item number, status (proposed / applied / validated), and evidence if the improvement has been
@@ -176,10 +176,10 @@ Statuses: Proposed (intervention made, not yet verified)
 **Pass 2 — verify prior entries**
 
 For each `Proposed` entry read in Required reading step 8: if this phase produced direct evidence
-that the fix held or the problem recurred, update the entry in place — set `Status`, `Verified in`,
-and `Evidence` — then move it to `docs/portfolio-verified.md` (append to the matching section) and
-remove it from `docs/portfolio-evidence.md`. Do not touch entries where this phase produced no
-evidence.
+that the fix held or the problem recurred, update the entry in place — set `Status` to `Confirmed`,
+`Failed`, or `Not triggered`; set `Verified in` and `Evidence` — then move it to
+`docs/portfolio-verified.md` (append to the matching section) and remove it from
+`docs/portfolio-evidence.md`. Do not touch entries where this phase produced no evidence.
 
 If `docs/portfolio-verified.md` does not exist and you need to move an entry, create it first:
 
@@ -215,7 +215,9 @@ RETRO-WRITER: DONE
 RETRO-WRITER: STOPPED
 ```
 
-Use `RETRO-WRITER: DONE` after successfully writing all four sections (§9–§12) and updating the
-portfolio ledger. Use `RETRO-WRITER: STOPPED` if you are unable to complete one or more sections —
-for example, because the PR comment history was not supplied, the git log is inaccessible, or the
-plan file cannot be edited. Before the marker, state what you could not complete and why.
+Use `RETRO-WRITER: DONE` after successfully writing all four sections (§9–§12). If the portfolio
+update could not be completed, still emit `DONE` and note which passes did not complete — this lets
+the orchestrator trigger a targeted portfolio-only retry rather than a full re-run. Use
+`RETRO-WRITER: STOPPED` only if §9–§12 themselves could not be completed — for example, because
+the PR comment history was not supplied, the git log is inaccessible, or the plan file cannot be
+edited. Before the marker, state what you could not complete and why.
