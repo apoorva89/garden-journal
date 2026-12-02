@@ -662,17 +662,27 @@ it('addReviewOutcome stores an outcome with a null extracted snapshot', async ()
 
 it('addReviewOutcome returns the created record', async () => {
   const db = await freshDb()
-  const input = {
+  const dismissedInput = {
     entryId: 'entry-1',
     outcome: 'dismissed',
     extracted: extractedObservation,
   } as const
+  const manualInput = {
+    entryId: 'entry-1',
+    outcome: 'added_manually',
+    extracted: null,
+    edits: extractedObservation,
+  } as const
 
   expect(gardenDb.addReviewOutcome).toBeTypeOf('function')
-  const created = await gardenDb.addReviewOutcome(input, db)
-  expect(created.id).toBeTypeOf('string')
-  expect(created.id).not.toBe('')
-  expect(created).toStrictEqual({ ...input, id: created.id })
+  const dismissed = await gardenDb.addReviewOutcome(dismissedInput, db)
+  const manual = await gardenDb.addReviewOutcome(manualInput, db)
+
+  expect(dismissed.id).not.toBe(manual.id)
+  expect(dismissed).toStrictEqual({ ...dismissedInput, id: expect.stringMatching(/.+/) })
+  expect(manual).toStrictEqual({ ...manualInput, id: expect.stringMatching(/.+/) })
+  expect(await gardenDb.getReviewOutcomeById(dismissed.id, db)).toStrictEqual(dismissed)
+  expect(await gardenDb.getReviewOutcomeById(manual.id, db)).toStrictEqual(manual)
 })
 
 const cropEventInput = {
