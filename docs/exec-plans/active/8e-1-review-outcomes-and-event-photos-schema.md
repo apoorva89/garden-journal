@@ -166,6 +166,16 @@ None.
   three-failure rule after the Chromium provider selection assertion failed for
   the third time. Recorded the diagnostic results below.
 
+- 2026-12-02T15:46:51-08:00: Committed the approved Settings fix and persistence
+  regression in `71eb99b`. The new save-confirmation assertion first failed
+  against the old export because no status appeared. After the first fix
+  attempt, Chromium passed 20 consecutive focused runs with retries disabled.
+  The full production-export run passed the provider test in Chromium and
+  WebKit, with 148 first-pass results and two unrelated Chromium tests passing
+  on retry. Lint, standalone typecheck, all 173 unit tests, and the production
+  build including service worker generation passed locally. AC-10 remains
+  pending on-device.
+
 ## 10. Surprises & discoveries
 
 - Resolved: AC-4's strict equality readback assertions failed under the configured
@@ -182,7 +192,7 @@ None.
   The trace shows the Next.js Dev Tools portal intercepting pointer events on the
   final Journal click. An isolated run on clean `main` (`ed8645a`) reproduced
   the same timeout and interception.
-- Blocked: The first production-export run passed 147 of 150 tests, including
+- Previously blocked: The first production-export run passed 147 of 150 tests, including
   WebKit tab navigation and both offline reload tests. Chromium Settings tests
   saw a missing provider selection and a blank API key after immediate reload.
   Their traces started reload less than 1 ms after the preceding action, which
@@ -196,6 +206,19 @@ None.
   expected `/bg-forest/` after reload and received `bg-bone text-muted` after
   5,000 ms. Stopped the confirmation run and left the provider persistence path
   for a separately approved investigation.
+- Resolved under human approval: On the unchanged production export, 6 of 12
+  Chromium provider tests failed at the post-reload selection assertion. In a
+  separate browser probe, 15 of 16 fresh contexts started the Settings put but
+  did not report transaction completion before the selection was lost on reload.
+  The one retained selection reported transaction completion. The click starts
+  an asynchronous write and the selected styling is optimistic. Settings now
+  reports successful completion of the pill save before the test reloads and
+  verifies the selection from storage.
+- Independent production intermittents: Chromium's API key after blur and
+  SyncSheet oldest-first tests again failed on their initial attempt and
+  passed on the first retry. The API key assertion received an empty string
+  and the order assertion received an empty list. Both are outside the
+  approved provider-pill fix.
 - Pending: AC-10 requires the installed home-screen app on a device with the
   pre-8e-1 IndexedDB schema.
 
@@ -254,6 +277,19 @@ None.
   and `e2e-integration/openai-live.spec.ts`. These additions allow the fixtures to
   satisfy the required `CropEvent.entryId` contract. Making the field optional would
   permit events without a source entry, contrary to D-084.
+
+- 2026-12-02: The human authorized a narrow Settings and E2E scope extension for
+  the provider-selection persistence failure at `e2e/settings.spec.ts:76`.
+  Count verified fix attempts, excluding unchanged reruns. Keep AC-10 pending
+  on-device. Approved contract sections and workflow rule wording are unchanged.
+
+- 2026-12-02: Show provider-pill save progress and announce success only after
+  the existing `saveSettings` call completes. The latest pill save owns the
+  status, and typing a provider clears it. This gives the user and the
+  persistence test a transaction-backed signal while keeping model suggestions
+  responsive to the click. Alternatives considered: waiting a fixed interval
+  before reloading, which leaves the test timing-dependent, and using selected
+  styling as the signal, which currently updates before the write completes.
 
 ## 12. Outcomes & retrospective
 
