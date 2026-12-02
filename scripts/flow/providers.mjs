@@ -3,7 +3,7 @@ const gitTools = [
   'Bash(git show *)', 'Bash(git status *)',
 ];
 const reviewRoles = new Set([
-  'plan-reviewer', 'pr-reviewer-a', 'pr-reviewer-b',
+  'plan-reviewer', 'pr-reviewer-a', 'pr-reviewer-b', 'test-reviewer',
 ]);
 const writingRoles = new Set(['plan-writer', 'retro-writer']);
 const implementationRoles = new Set(['implementer', 'fix-agent']);
@@ -12,7 +12,8 @@ const opusRoles = new Set([
 ]);
 
 export const executionRoles = Object.freeze([
-  ...reviewRoles, ...writingRoles, ...implementationRoles, 'question-resolver', 'portfolio-tracker',
+  ...reviewRoles, ...writingRoles, ...implementationRoles,
+  'question-resolver', 'portfolio-tracker', 'test-writer',
 ]);
 
 export function providerCommand({ provider, role, plan, model }) {
@@ -29,7 +30,7 @@ export function providerCommand({ provider, role, plan, model }) {
        !/^docs\/exec-plans\/active\/[a-zA-Z0-9][a-zA-Z0-9-]*\.md$/.test(plan))) {
     throw new TypeError('plan must name a Markdown file in docs/exec-plans/active');
   }
-  if ((writingRoles.has(role) || role === 'question-resolver') && !plan) {
+  if ((writingRoles.has(role) || role === 'question-resolver' || role === 'test-writer') && !plan) {
     throw new TypeError(`${role} requires a plan path`);
   }
 
@@ -43,7 +44,7 @@ export function providerCommand({ provider, role, plan, model }) {
     // (no writable_roots scoping) and unrestricted outbound network (no network_access
     // flag needed). Both are acceptable because these roles run trusted in-repo code.
     const sandboxMode = reviewRoles.has(role) ? 'read-only'
-      : isImpl ? 'danger-full-access'
+      : (isImpl || role === 'test-writer') ? 'danger-full-access'
       : 'workspace-write';
     // question-resolver needs outbound network for api.github.com via gh.
     // sandbox_workspace_write flags do not apply to danger-full-access.
@@ -76,6 +77,13 @@ export function providerCommand({ provider, role, plan, model }) {
       'Bash(git add *)', 'Bash(git commit *)', ...gitTools,
       'Bash(npm run lint)', 'Bash(npm run test)',
       'Bash(npm run test:e2e)', 'Bash(npm run build)',
+      'Bash(npx tsc *)',
+    ];
+  } else if (role === 'test-writer') {
+    tools = [
+      'Read', 'Edit', 'Write',
+      'Bash(git add *)', 'Bash(git commit *)', ...gitTools,
+      'Bash(npm run test)', 'Bash(npm run test:e2e)',
       'Bash(npx tsc *)',
     ];
   } else if (role === 'portfolio-tracker') {

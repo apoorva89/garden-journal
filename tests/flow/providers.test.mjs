@@ -7,10 +7,10 @@ const gitTools = [
   'Bash(git diff *)', 'Bash(git log *)',
   'Bash(git show *)', 'Bash(git status *)',
 ];
-const reviewRoles = ['plan-reviewer', 'pr-reviewer-a', 'pr-reviewer-b'];
+const reviewRoles = ['plan-reviewer', 'pr-reviewer-a', 'pr-reviewer-b', 'test-reviewer'];
 const writingRoles = ['plan-writer', 'retro-writer'];
 const implRoles = ['implementer', 'fix-agent'];
-const roles = [...reviewRoles, ...writingRoles, ...implRoles, 'question-resolver'];
+const roles = [...reviewRoles, ...writingRoles, ...implRoles, 'question-resolver', 'test-writer'];
 const opus = ['plan-writer', 'question-resolver', 'pr-reviewer-a'];
 function value(command, flag) {
   const index = command.indexOf(flag);
@@ -41,6 +41,13 @@ for (const role of roles) {
       assert.ok(tools.includes(`Edit(${plan})`));
       assert.ok(tools.includes('WebSearch'));
       assert.ok(tools.includes('Bash(gh issue comment *)'));
+    } else if (role === 'test-writer') {
+      assert.ok(tools.includes('Edit') && tools.includes('Write'));
+      assert.ok(tools.includes('Bash(npm run test)'));
+      assert.ok(tools.includes('Bash(npm run test:e2e)'));
+      assert.ok(tools.includes('Bash(git commit *)'));
+      assert.ok(!tools.includes('Bash(npm run lint)'));
+      assert.ok(!tools.includes('Bash(npm run build)'));
     } else {
       assert.ok(tools.includes('Edit') && tools.includes('Write'));
       assert.ok(tools.includes('Bash(npm run test)'));
@@ -54,7 +61,7 @@ for (const role of roles) {
     assert.deepEqual(command.slice(0, 2), ['codex', 'exec']);
     assert.equal(value(command, '--sandbox'),
       reviewRoles.includes(role) ? 'read-only'
-        : implRoles.includes(role) ? 'danger-full-access'
+        : (implRoles.includes(role) || role === 'test-writer') ? 'danger-full-access'
         : 'workspace-write');
     assert.ok(command.includes('approval_policy="never"'));
     assert.ok(!command.includes('--dangerously-bypass-approvals-and-sandbox'));
@@ -64,9 +71,9 @@ for (const role of roles) {
     // impl roles use danger-full-access which has unrestricted access; others get neither.
     const hasNetworkAccess = command.some((arg) => arg.includes('network_access'));
     const hasWritableRoots = command.some((arg) => arg.includes('writable_roots'));
-    if (implRoles.includes(role)) {
-      assert.ok(!hasNetworkAccess, 'impl role uses danger-full-access; no network_access flag needed');
-      assert.ok(!hasWritableRoots, 'impl role uses danger-full-access; no writable_roots flag needed');
+    if (implRoles.includes(role) || role === 'test-writer') {
+      assert.ok(!hasNetworkAccess, 'impl/test-writer role uses danger-full-access; no network_access flag needed');
+      assert.ok(!hasWritableRoots, 'impl/test-writer role uses danger-full-access; no writable_roots flag needed');
     } else if (role === 'question-resolver') {
       assert.ok(hasNetworkAccess, 'question-resolver must have network_access for gh');
       assert.ok(!hasWritableRoots, 'question-resolver must not have writable_roots');
@@ -91,5 +98,6 @@ test('rejects unknown providers, roles, and unsafe plan paths', () => {
     { provider: 'codex', role: 'unknown' },
     { provider: 'claude', role: 'plan-writer' },
     { provider: 'claude', role: 'plan-writer', plan: '../outside.md' },
+    { provider: 'claude', role: 'test-writer' },
   ]) assert.throws(() => providerCommand(options));
 });
