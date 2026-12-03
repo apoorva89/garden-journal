@@ -24,6 +24,8 @@ function formatResult(r: GeoResult): string {
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings>(EMPTY)
   const [loaded, setLoaded] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'' | 'Saving…' | 'Settings saved'>('')
+  const latestSaveRef = useRef<Promise<Settings> | null>(null)
 
   // Location typeahead state
   const [suggestions, setSuggestions] = useState<GeoResult[]>([])
@@ -55,7 +57,15 @@ export default function SettingsPage() {
 
   async function persist(next: Settings) {
     updateSettings(next)
-    await saveSettings(next)
+    setSaveStatus('Saving…')
+    const p = saveSettings(next)
+    latestSaveRef.current = p
+    try {
+      await p
+      if (latestSaveRef.current === p) setSaveStatus('Settings saved')
+    } catch {
+      if (latestSaveRef.current === p) setSaveStatus('')
+    }
   }
 
   // ── Location typeahead ─────────────────────────────────────────────────────
@@ -154,6 +164,7 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-cream pb-24">
       <header className="px-4 pt-12 pb-4">
         <h1 className="text-2xl font-semibold text-ink">Settings</h1>
+        <p role="status" className="text-xs text-muted mt-1 h-4">{saveStatus}</p>
       </header>
 
       <div className="px-4 space-y-6">
