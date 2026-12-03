@@ -34,7 +34,7 @@ This file is a map. Read the documents it points to before changing code.
 2. Write an exec plan in `docs/exec-plans/active/` covering: scope, files to touch, acceptance criteria written as test cases, decisions needed, open questions. Stop and wait for approval.
 3. After approval, write the tests for the acceptance criteria first. Run them and confirm they fail for the right reason.
 4. Implement until the tests pass. Keep the exec plan's progress and decision logs current as you work.
-   - If the same test or the same error fails three times, stop. Do not attempt a fourth fix. Report: what you tried, the exact error, and your best assessment of the cause.
+   - If the same test or the same error fails after three distinct fix attempts, stop. Unchanged reruns of unfixed code do not count as fix attempts. Report: what you tried, the exact error, and your best assessment of the cause.
 5. Run the done checklist, commit, and open a PR.
 6. Review. Start a fresh session to review the PR (see Review). Do not review your own work in the implementing session.
 7. When addressing review comments, for a reported error or issue, write a failing test on a clean DB and show the output. If you can’t make one fail, stop, change no source, and report what you tried and what to check on-device.

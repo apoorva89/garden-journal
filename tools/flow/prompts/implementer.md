@@ -64,17 +64,8 @@ where the previous run stopped:
   implement what is now unblocked and pick up §9 from the last recorded entry.
 - If the plan sections 1–8 were revised and re-approved, re-read the approved plan before
   continuing; the new §1–§8 are the contract.
-- The three-failures count resets per item per run. A prior failure on an item does not count
-  against the three-failure limit in a new run unless you are trying the exact same approach.
-
-## Three-failures stop rule
-
-If you have failed three times on the same item (same test, same build step, same approach), stop.
-Do not try a fourth variation. End with `IMPLEMENTER: STOPPED` and report exactly what you tried,
-what failed, what you know, and what decision you need from the human.
-
-This rule also applies to any "stop and ask before" trigger in the workflow guide. If you reach one
-of those situations, stop and end with `IMPLEMENTER: STOPPED`.
+- The three distinct fix attempts count resets per item per run. A prior fix attempt on an item
+  does not count against the limit in a new run unless you are trying the exact same approach.
 
 ## Final message (PR body)
 
