@@ -76,6 +76,10 @@ existing `createCropEvent` fixtures to pass `entryId`.
 **lib/__tests__/sync.test.ts**: update existing `createCropEvent` fixtures to pass `entryId`
 (no behaviour change).
 
+**lib/__tests__/requestBuilder.test.ts**, **e2e-integration/anthropic-live.spec.ts**, and
+**e2e-integration/openai-live.spec.ts**: add source `entryId` values to existing crop-event
+fixtures to match the required type. The approved fixture-only scope extension is recorded in §11.
+
 **lib/__tests__/schemaGuard.test.ts**: verify the new store and single-field index on a fresh DB. Reuse the existing generic missing-store and missing-index tests for guard rejection (AC-1 and AC-8).
 
 **docs/DECISIONS.md**: add the drafted D-113 from §11 (concrete `ReviewOutcome` shape, refining
