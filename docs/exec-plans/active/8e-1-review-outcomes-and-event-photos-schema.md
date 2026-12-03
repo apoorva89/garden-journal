@@ -76,8 +76,7 @@ existing `createCropEvent` fixtures to pass `entryId`.
 **lib/__tests__/sync.test.ts**: update existing `createCropEvent` fixtures to pass `entryId`
 (no behaviour change).
 
-**lib/__tests__/schemaGuard.test.ts**: new tests for AC-1 and AC-8 (schema guard detects the
-missing `reviewOutcomes` store and the missing `cropEvents` `by-entryId` index).
+**lib/__tests__/schemaGuard.test.ts**: verify the new store and single-field index on a fresh DB. Reuse the existing generic missing-store and missing-index tests for guard rejection (AC-1 and AC-8).
 
 **docs/DECISIONS.md**: add the drafted D-113 from §11 (concrete `ReviewOutcome` shape, refining
 D-041). Kept in this PR per the Docs rule.
@@ -93,14 +92,14 @@ against `fake-indexeddb` through `openGardenDB(new IDBFactory())`, per the exist
 
 | ID    | Observable behaviour | Level  | Test file and name |
 | ----- | -------------------- | ------ | ------------------ |
-| AC-1  | A fresh DB from `SCHEMA` has the `reviewOutcomes` store and the `cropEvents` `by-entryId` index; `isSchemaValid` returns `false` on a DB whose stores omit `reviewOutcomes` (the wipe-prompt trigger a device on the old schema hits). | unit | `lib/__tests__/schemaGuard.test.ts` › `isSchemaValid returns false when the reviewOutcomes store is missing` |
+| AC-1  | A fresh DB from `SCHEMA` has the `reviewOutcomes` store and the `cropEvents` `by-entryId` index; `isSchemaValid` returns `false` on a DB whose stores omit `reviewOutcomes` (the wipe-prompt trigger a device on the old schema hits). | unit | `lib/__tests__/schemaGuard.test.ts` › fresh schema assertions and existing `returns false when a store is missing` |
 | AC-2  | `addReviewOutcome` then `getReviewOutcomeById` reads back the same record: `entryId`, `outcome`, a non-null `extracted` snapshot, and `edits`. | unit | `lib/__tests__/db.test.ts` › `addReviewOutcome stores and reads back an outcome with its extracted snapshot and edits` |
 | AC-3  | An outcome created with `outcome: 'added_manually'` and `extracted: null` reads back with `extracted` null. | unit | `lib/__tests__/db.test.ts` › `addReviewOutcome stores an outcome with a null extracted snapshot` |
 | AC-4  | `addReviewOutcome` returns the created record, including its generated `id` (invariant 11). | unit | `lib/__tests__/db.test.ts` › `addReviewOutcome returns the created record` |
 | AC-5  | `createCropEvent` with an `entryId` and photo references, read back via `getCropEventById`, retains both. | unit | `lib/__tests__/db.test.ts` › `createCropEvent stores entryId and photo references` |
 | AC-6  | `getCropEventsByEntryId` returns the events for that entry and excludes events of other entries. | unit | `lib/__tests__/db.test.ts` › `getCropEventsByEntryId returns events for the entry and excludes others` |
 | AC-7  | `savePendingExtraction` with `acknowledged: true`, read back via `getPendingExtractionByEntryId`, returns `acknowledged: true`; a record saved without it reads back without the flag. | unit | `lib/__tests__/db.test.ts` › `savePendingExtraction records and returns the acknowledged flag` |
-| AC-8  | The new `cropEvents` `by-entryId` index is single-field; `isSchemaValid` returns `false` when it is absent (invariant 10). | unit | `lib/__tests__/schemaGuard.test.ts` › `isSchemaValid returns false when the cropEvents by-entryId index is missing` |
+| AC-8  | The new `cropEvents` `by-entryId` index is single-field; `isSchemaValid` returns `false` when it is absent (invariant 10). | unit | `lib/__tests__/schemaGuard.test.ts` › fresh index key-path assertion and existing `returns false when an index is missing` |
 | AC-9  | The full existing Vitest suite passes with the schema change (existing fixtures updated for the required `entryId`). | unit | `npm run test` (whole `lib/__tests__` suite green) |
 | AC-10 | On the installed home-screen app, after pulling the branch on a device holding the pre-8e-1 schema, the schema-guard wipe prompt appears; after wiping, the app opens with no errors and normal operation resumes. | manual | On-device; listed as pending in the PR |
 | AC-11 | An outcome created with `outcome: 'confirmed_as_is'`, a non-null `extracted` snapshot, and no `edits` reads back with `edits` absent (the store does not require the optional field). | unit | `lib/__tests__/db.test.ts` › `addReviewOutcome stores an outcome with no edits` |
@@ -223,6 +222,8 @@ None.
   pre-8e-1 IndexedDB schema.
 
 ## 11. Decision log
+
+- Human-approved scope change: replace the duplicate phase-specific missing-store and missing-index tests with the existing generic guard tests, retaining checks for the new store and single-field index on a fresh database. Approved in the [human review comment](https://github.com/apoorva89/garden-journal/pull/115#issuecomment-7363237568).
 
 - 2026-12-01: `reviewOutcomes` store uses keyPath `id` and carries no index. Reason: the only 8e-1
   and 8e-5 access paths are create and read-by-id; eval-time queries can `getAll` and filter in
