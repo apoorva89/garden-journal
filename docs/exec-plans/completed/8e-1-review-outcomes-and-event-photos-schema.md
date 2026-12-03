@@ -181,6 +181,17 @@ None.
 
 - Follow-up: clean production main at `ed8645a` reproduced both pre-existing Chromium Settings failures with retries disabled (provider 11/20, API key 10/20). The human moved both fixes to [a separate issue](https://github.com/apoorva89/garden-journal/issues/116). The provider code and test change were reverted from this phase.
 
+- Review round 1 (SHA `c45df38`): Reviewer A approved — no blocking findings; three non-blocking observations (no `test(repro)` commit for the Settings defect, untested branches in `selectProvider`, and the new e2e assertion verifying the status element rather than persistence directly).
+- Review round 1 (SHA `c45df38`): Reviewer B posted one blocking finding (D-114 not promoted to `docs/DECISIONS.md`) and two non-blocking observations (plan §3 not updated for scope extensions, `empty:mt-0` Tailwind variant not matching React empty text node).
+- Human review: Directed removal of two phase-specific schema guard rejection tests (`isSchemaValid returns false when the reviewOutcomes store is missing`, `isSchemaValid returns false when the cropEvents by-entryId index is missing`); approved reuse of existing generic missing-store and missing-index tests.
+- 2026-12-02T16:31:24-08:00: Fix round — committed `d41363539` (scope update recorded), `8114f56` (phase-specific guard tests removed), and `0bb3093` (D-114 promoted to `docs/DECISIONS.md`). Lint, standalone typecheck, all 173 unit tests, and the production build passed. Playwright production-export run passed 149 of 150; `e2e/settings.spec.ts:84` failed on the initial run and both retries. Fix agent reported NEEDS-HUMAN.
+- 2026-12-02T17:30:30-08:00: Continuation — committed `04dfb11` (Settings fix reverted), `0c53da7` (separate Settings follow-up recorded in plan), and `1392980` (approved fixture scope documented).
+- Human: AC-10 partially verified — the database wipe prompt appeared. Normal operation after the wipe remains unverified.
+- Review round 2 (SHA `1392980`): Reviewer A approved — no blocking findings; two non-blocking observations (AC-8 coverage satisfied by construction rather than a surgical assertion, AC-9 assertion relied on reported run results).
+- Review round 2 (SHA `1392980`): Reviewer B approved — no blocking findings; three non-blocking observations (dangling "§8 Q-1" cross-reference in `docs/DECISIONS.md`, PR body implicit about D-113/D-114, intermittent `e2e/settings.spec.ts:84` gate failure deferred to issue #116).
+- Human FLOW-VERDICT: approved at SHA `1392980`.
+- CI: `test` gate passed (all 173 unit tests, 4m 23s); `deploy` gate passed (10s).
+
 ## 10. Surprises & discoveries
 
 - Resolved: AC-4's strict equality readback assertions failed under the configured
@@ -226,6 +237,10 @@ None.
   approved provider-pill fix.
 - Pending: AC-10 requires the installed home-screen app on a device with the
   pre-8e-1 IndexedDB schema.
+- Resolved: Reviewer B blocking — D-114 was drafted in plan §11 but not promoted to `docs/DECISIONS.md`. Added in commit `0bb3093` (2026-12-02T16:32:22-08:00).
+- Resolved: Human review — two phase-specific schema guard rejection tests duplicated the existing generic tests without adding coverage. Removed in commit `8114f56` (2026-12-02T16:32:22-08:00); SCHEMA-driven generic tests continue to cover both elements.
+- Partially verified: the human confirmed that the AC-10 wipe prompt appeared. Normal operation after the wipe remains unverified.
+- Deferred: `e2e/settings.spec.ts:84` ("last frost date, model, and API key persist after blur") failed on the initial run and both retries of the fix verification run. Reproduced on clean `main`; classified as a pre-existing intermittent outside this phase's approved scope. Deferred to issue #116 with human authorization.
 
 ## 11. Decision log
 
@@ -298,6 +313,63 @@ None.
   before reloading, which leaves the test timing-dependent, and using selected
   styling as the signal, which currently updates before the write completes.
 
+- 2026-12-02: Settings persistence fix reverted and deferred to issue #116. After `e2e/settings.spec.ts:84` failed three consecutive times in the fix verification run, the human directed reverting commits `71eb99b` (fix) and deferring the investigation to issue #116. The intermittent reproduced on clean `main`, establishing it as pre-existing. Alternative: shipping the partial fix in this PR (rejected; three consecutive failures did not meet the green-gate requirement under the phase's DoD).
+
 ## 12. Outcomes & retrospective
 
-<!-- Filled in at completion by the retro-writer. -->
+### What was delivered
+
+The `reviewOutcomes` store, `CropEvent.entryId` with its single-field `by-entryId` index, and `PendingExtraction.acknowledged` landed as approved. Data-layer functions `addReviewOutcome`, `getReviewOutcomeById`, and `getCropEventsByEntryId` are ready for 8e-5 and the eval phase. D-113 and D-114 are recorded in `docs/DECISIONS.md`. Automated tests cover AC-1 through AC-9, AC-11, and AC-12. Human review verified the AC-10 wipe prompt. Normal operation after the wipe remains unverified. Follow-up issue #116 tracks the deferred Settings provider-persistence intermittent.
+
+### What went well
+
+- Core schema and data-layer work was straightforward. TDD ordering was clear and verifiable: failing-test commits (`450b31c`, `fdff1d5`) preceded the feat commit (`718f402`), and both round-2 reviewers confirmed the ordering.
+- D-113 and D-114 were drafted in plan §11 before implementation and promoted to `docs/DECISIONS.md` without rework (after the round-1 blocking fix for D-114).
+- Reusing the SCHEMA-driven generic guard tests for rejection coverage (AC-1 and AC-8) rather than adding surgical per-element tests was validated by the human and both round-2 reviewers.
+- Human review verified that the AC-10 wipe prompt appeared.
+
+### What was harder than expected
+
+- The pre-existing Chromium Settings provider-persistence intermittent consumed a substantial portion of the phase: authorized investigation, scoped fix (`71eb99b`), and eventual revert (`04dfb11`) after three consecutive e2e failures in the fix verification run. The investigation was necessary but outside the schema scope.
+- The implementer initially stopped after counting three unchanged reruns of the failing e2e test as three fix attempts, triggering the three-failure rule prematurely. The human clarified that the limit counts distinct fix attempts, not reruns. This required resuming the phase after the interruption (orchestration-break 2026-12-02T23:43:00Z).
+- AC-4 readback assertions required changing `toStrictEqual` → `toEqual` because fake-indexeddb returns cross-realm structured clones; strict-equality checks fail even when all values match. Required an additional test-writer commit (`4508b9d`) and human approval.
+- The `empty:mt-0` Tailwind gap noted by Reviewer B (round 1) was not fixed in this PR; it is an observable layout issue deferred to a later phase.
+
+### Process changes
+
+1. **Clarify the three-failure stop rule in `AGENTS.md`.** The sentence "If the same test or the same error fails three times, stop" was read as three total runs rather than three distinct fix attempts. Proposed edit: amend to "If the same test or the same error fails after three distinct fix attempts, stop. Unchanged reruns of unfixed code do not count as fix attempts." Source: orchestration-break 2026-12-02T23:43:00Z.
+
+2. **Add separate-test-PR pattern to `docs/flow/RUNBOOK.md`.** Reviewers saw the approved-test diff a second time because tests were bundled in the same PR as the implementation. Proposed addition: a note after the TDD step describing the option of opening a "test PR" containing only the approved failing tests and merging it before the implementation PR, keeping the implementation PR diff focused on new changes. The runbook entry should also name the open question: how to keep `main` green when approved tests are designed to fail until implementation lands. Source: orchestration-break 2026-12-03T00:19:58Z.
+
+3. **Strengthen the §9 no-pre-fill rule in `docs/exec-plans/TEMPLATE.md`.** The existing note ("§9 must remain empty until implementation begins. Plan-writers and plan-reviewers must not add, pre-fill, or edit any entry.") was violated in the 2026-11-17 run. Proposed edit: add a prominent warning that any §9 entry added before the implementer step is evidence of a process violation, not normal progress tracking. Source: orchestration-break 2026-11-17T23:00:11Z.
+
+### Workflow evidence
+
+#### Reviewer findings
+
+- **D-114 missing from `docs/DECISIONS.md` (Reviewer B, round 1; SHA c45df38).** D-114 was in plan §11 with the full DECISIONS.md structure but not promoted. Resolved: commit `0bb3093`. **VERIFIED**.
+- **Duplicate phase-specific schema guard rejection tests (Human, review comment).** Two tests for the new schema elements duplicated the generic guard tests. Resolved: commit `8114f56`. **VERIFIED**.
+- **Plan §3 not updated for scope extensions (Reviewer B, round 1 non-blocking).** The three fixture files remaining after the Settings revert were added to §3 in commit `1392980`. **VERIFIED**.
+- **`empty:mt-0` Tailwind variant not matching React empty text node (Reviewer B, round 1 non-blocking).** Layout gap; not fixed in this PR. No follow-up issue created. **INFERRED** deferred.
+- **Untested branches in `selectProvider` (Reviewer A, round 1 non-blocking).** Error path and stale-save guard uncovered by automation; manual on-device check authorized. **INFERRED** acknowledged.
+- **Dangling "§8 Q-1" cross-reference in `docs/DECISIONS.md` (Reviewer B, round 2 non-blocking).** D-113 Consequences references "§8 Q-1 of the 8e-1 plan" but §8 is now "None." No action required. **VERIFIED** (confirmed: plan §8 reads "None").
+
+#### Human calls
+
+- **Removed duplicate schema guard tests.** Human directed removing two phase-specific rejection tests after review flagged overlap with existing generic tests. Outcome: `8114f56`. **VERIFIED**.
+- **Deferred Settings persistence intermittent to issue #116.** After NEEDS-HUMAN (three consecutive `e2e/settings.spec.ts:84` failures), the human authorized reverting the fix and deferring to issue #116. Direction changed from "fix in this PR" to "revert and defer." **VERIFIED** (revert commit `04dfb11`; issue #116 in plan §10).
+- **Clarified three-failure stop rule.** Human stated the limit counts distinct fix attempts, not unchanged reruns; authorized resuming after the premature stop. **VERIFIED** (orchestration-break 2026-12-02T23:43:00Z).
+
+#### Pre-merge manual testing
+
+- **AC-10** — The [human PR comment](https://github.com/apoorva89/garden-journal/pull/115#issuecomment-7364666732) confirms that the wipe prompt appeared. Normal operation after the wipe remains unverified.
+
+#### Verification coverage
+
+- **`e2e/settings.spec.ts:84` three consecutive failures in fix verification.** Failed on initial run and both retries; not a single-pass intermittent. Deferred to issue #116 with human authorization. **VERIFIED** (fix agent NEEDS-HUMAN report; plan §10; Reviewer B round 2 non-blocking).
+
+#### Improvements and follow-through
+
+1. Clarify three-failure stop rule in `AGENTS.md` — **applied during retrospective review**.
+2. Separate the approved-test diff from the implementation review — **tracked in [issue #118](https://github.com/apoorva89/garden-journal/issues/118)**.
+3. Prevent premature entries in plan §9 — **tracked in [issue #119](https://github.com/apoorva89/garden-journal/issues/119)**.

@@ -6,3 +6,4 @@ One line per completed phase run. Added by Step 9.
 |------|------------|
 | 2026-11-18 | 8d-3b-openai-provider |
 | 2026-12-01 | 8d-5-extraction-wiring-and-read-only-cards |
+| 2026-12-03 | 8e-1-review-outcomes-and-event-photos-schema |
