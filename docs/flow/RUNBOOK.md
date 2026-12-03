@@ -409,10 +409,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Approved tests (do not re-review):
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
 $(git diff main...$TEST_SHA)
 
-Implementation diff:
+Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY"
@@ -432,10 +432,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Approved tests (do not re-review):
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
 $(git diff main...$TEST_SHA)
 
-Implementation diff:
+Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY
@@ -473,10 +473,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Approved tests (do not re-review):
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
 $(git diff main...$TEST_SHA)
 
-Implementation diff:
+Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY"
@@ -496,10 +496,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Approved tests (do not re-review):
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
 $(git diff main...$TEST_SHA)
 
-Implementation diff:
+Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY
