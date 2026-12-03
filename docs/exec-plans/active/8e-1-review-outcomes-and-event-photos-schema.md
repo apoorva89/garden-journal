@@ -175,6 +175,8 @@ None.
   build including service worker generation passed locally. AC-10 remains
   pending on-device.
 
+- Follow-up: clean production main at `ed8645a` reproduced both pre-existing Chromium Settings failures with retries disabled (provider 11/20, API key 10/20). The human moved both fixes to [a separate issue](https://github.com/apoorva89/garden-journal/issues/116). The provider code and test change were reverted from this phase.
+
 ## 10. Surprises & discoveries
 
 - Resolved: AC-4's strict equality readback assertions failed under the configured
