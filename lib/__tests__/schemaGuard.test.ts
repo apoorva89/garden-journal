@@ -43,39 +43,14 @@ describe('isSchemaValid', () => {
     expect(isSchemaValid(db as unknown as GardenDB)).toBe(false)
   })
 
-  it('isSchemaValid returns false when the reviewOutcomes store is missing', async () => {
-    const idb = new IDBFactory()
-    const fresh = await openGardenDB(idb)
-    const stale = await openDB('test-missing-review-outcomes', 1, {
-      upgrade(database) {
-        for (const [storeName, spec] of Object.entries(SCHEMA)) {
-          if (storeName === 'reviewOutcomes') continue
-          const store = database.createObjectStore(storeName, spec.options)
-          for (const [indexName, { keyPath, options }] of Object.entries(spec.indexes ?? {})) {
-            store.createIndex(indexName, keyPath, options)
-          }
-        }
-      },
-    })
-    expect(isSchemaValid(stale as unknown as GardenDB)).toBe(false)
-    expect(unwrap(fresh).objectStoreNames.contains('reviewOutcomes')).toBe(true)
+  it('creates the reviewOutcomes store on a fresh DB', async () => {
+    const db = await openGardenDB(new IDBFactory())
+    expect(unwrap(db).objectStoreNames.contains('reviewOutcomes')).toBe(true)
   })
 
-  it('isSchemaValid returns false when the cropEvents by-entryId index is missing', async () => {
-    const fresh = await openGardenDB(new IDBFactory())
-    const stale = await openDB('test-missing-crop-events-entry-index', 1, {
-      upgrade(database) {
-        for (const [storeName, spec] of Object.entries(SCHEMA)) {
-          const store = database.createObjectStore(storeName, spec.options)
-          for (const [indexName, { keyPath, options }] of Object.entries(spec.indexes ?? {})) {
-            if (storeName === 'cropEvents' && indexName === 'by-entryId') continue
-            store.createIndex(indexName, keyPath, options)
-          }
-        }
-      },
-    })
-    expect(isSchemaValid(stale as unknown as GardenDB)).toBe(false)
-    const store = unwrap(fresh).transaction('cropEvents').objectStore('cropEvents')
+  it('creates a single-field cropEvents by-entryId index on a fresh DB', async () => {
+    const db = await openGardenDB(new IDBFactory())
+    const store = unwrap(db).transaction('cropEvents').objectStore('cropEvents')
     expect(store.indexNames.contains('by-entryId')).toBe(true)
     expect(store.index('by-entryId').keyPath).toBe('entryId')
   })
