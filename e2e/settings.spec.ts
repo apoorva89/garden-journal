@@ -76,6 +76,7 @@ test('wipe confirm dismiss stays on settings', async ({ page }) => {
 test('clicking a provider pill saves immediately without blur', async ({ page }) => {
   await page.goto(`${BASE}/settings/`)
   await page.getByRole('button', { name: 'Anthropic' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Settings saved' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Anthropic' })).toHaveClass(/bg-forest/)
 })
@@ -91,6 +92,7 @@ test('last frost date, model, and API key persist after blur', async ({ page }) 
 
   await page.getByPlaceholder('sk-ant-...').fill('sk-ant-test')
   await page.getByPlaceholder('sk-ant-...').press('Tab')
+  await expect(page.getByRole('status').filter({ hasText: 'Settings saved' })).toBeVisible()
 
   await page.reload()
 
