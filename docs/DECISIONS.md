@@ -1062,6 +1062,16 @@ deleted (D-086). A `by-entryId` index is deferred (§8 Q-1 of the 8e-1 plan).
 
 ---
 
+### D-114 — Defer review outcome indexing and review card linkage
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-02
+**Phase:** 8e-1
+**Context:** Phase 8e-5 writes outcomes for AI evaluation. The outcome ID, source entry ID, and snapshots support the measurements defined in D-041. Done deletes the pending extraction (D-086).
+**Decision:** Start evaluation reads through `lib/db.ts` using `getAll` and filter by `entryId` in memory. Add a single-field `by-entryId` index only if the evaluation workload demonstrates a need. Revisit `eventReviewId` only if evaluation needs to join outcomes to a separately retained record keyed by review card ID. [Approval in issue #113](https://github.com/apoorva89/garden-journal/issues/113).
+**Alternatives:** Add the `by-entryId` index in 8e-1 before the evaluation workload is known, or persist `eventReviewId` in 8e-1 before there is a retained record to join.
+**Consequences:** The initial evaluation queries scan the outcome store. Adding an index later would require a database wipe (D-034, D-101).
+
 ## Infrastructure & testing
 
 ### D-075 — next-pwa for the service worker
