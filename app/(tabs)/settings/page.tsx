@@ -24,8 +24,6 @@ function formatResult(r: GeoResult): string {
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings>(EMPTY)
   const [loaded, setLoaded] = useState(false)
-  const [providerSaveMessage, setProviderSaveMessage] = useState('')
-  const providerSaveRef = useRef<Promise<void> | null>(null)
 
   // Location typeahead state
   const [suggestions, setSuggestions] = useState<GeoResult[]>([])
@@ -58,19 +56,6 @@ export default function SettingsPage() {
   async function persist(next: Settings) {
     updateSettings(next)
     await saveSettings(next)
-  }
-
-  async function selectProvider(provider: string) {
-    setProviderSaveMessage('Saving provider…')
-    const save = persist({ ...settingsRef.current, aiProvider: provider })
-    providerSaveRef.current = save
-
-    try {
-      await save
-      if (providerSaveRef.current === save) setProviderSaveMessage('Provider saved')
-    } catch {
-      if (providerSaveRef.current === save) setProviderSaveMessage('Could not save provider')
-    }
   }
 
   // ── Location typeahead ─────────────────────────────────────────────────────
@@ -269,7 +254,7 @@ export default function SettingsPage() {
                 {PROVIDERS.map((p) => (
                   <button
                     key={p.id}
-                    onClick={() => selectProvider(p.id)}
+                    onClick={() => persist({ ...settings, aiProvider: p.id })}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                       settings.aiProvider === p.id ? 'bg-forest text-cream' : 'bg-bone text-muted'
                     }`}
@@ -281,18 +266,11 @@ export default function SettingsPage() {
               <input
                 type="text"
                 value={settings.aiProvider}
-                onChange={(e) => {
-                  providerSaveRef.current = null
-                  setProviderSaveMessage('')
-                  updateSettings({ ...settingsRef.current, aiProvider: e.target.value })
-                }}
+                onChange={(e) => updateSettings({ ...settingsRef.current, aiProvider: e.target.value })}
                 onBlur={() => persist(settingsRef.current)}
                 placeholder="or type a provider"
                 className="w-full bg-transparent text-ink text-base outline-none placeholder:text-mushroom"
               />
-              <p role="status" className="mt-1 text-xs text-muted empty:mt-0">
-                {providerSaveMessage}
-              </p>
             </div>
             <hr className="border-bone" />
             <div className="px-4 py-3">

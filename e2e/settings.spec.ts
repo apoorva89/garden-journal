@@ -76,7 +76,6 @@ test('wipe confirm dismiss stays on settings', async ({ page }) => {
 test('clicking a provider pill saves immediately without blur', async ({ page }) => {
   await page.goto(`${BASE}/settings/`)
   await page.getByRole('button', { name: 'Anthropic' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Provider saved' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Anthropic' })).toHaveClass(/bg-forest/)
 })
