@@ -62,7 +62,10 @@ export default function SettingsPage() {
     latestSaveRef.current = p
     try {
       await p
-      if (latestSaveRef.current === p) setSaveStatus('Settings saved')
+      if (latestSaveRef.current === p) {
+        setSaveStatus('Settings saved')
+        setTimeout(() => setSaveStatus((cur) => (cur === 'Settings saved' ? '' : cur)), 2000)
+      }
     } catch {
       if (latestSaveRef.current === p) setSaveStatus('')
     }
@@ -91,7 +94,7 @@ export default function SettingsPage() {
   function handleLocationBlur() {
     // Save the typed name only (no coords). Don't geocode silently.
     if (locationDirty) {
-      saveSettings(settingsRef.current)
+      persist(settingsRef.current)
     }
     // Give click time to fire on a suggestion before the dropdown closes.
     // We also use onMouseDown + preventDefault on items, so blur shouldn't
