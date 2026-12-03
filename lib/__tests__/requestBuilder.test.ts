@@ -11,6 +11,7 @@ function makeCropType(id: string, name: string): CropType {
 function makeProblem(id: string, cropInstanceId: string, date: string, notes: string, cropName = 'Test Crop'): OpenProblemInput {
   return {
     id,
+    entryId: `entry-for-${id}`,
     cropInstanceId,
     date,
     year: Number(date.slice(0, 4)),

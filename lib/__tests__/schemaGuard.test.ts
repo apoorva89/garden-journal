@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
-import { openDB } from 'idb'
+import { openDB, unwrap } from 'idb'
 import { openGardenDB, isSchemaValid, SCHEMA } from '../db'
 import type { GardenDB } from '../db'
 
@@ -41,6 +41,18 @@ describe('isSchemaValid', () => {
       },
     })
     expect(isSchemaValid(db as unknown as GardenDB)).toBe(false)
+  })
+
+  it('creates the reviewOutcomes store on a fresh DB', async () => {
+    const db = await openGardenDB(new IDBFactory())
+    expect(unwrap(db).objectStoreNames.contains('reviewOutcomes')).toBe(true)
+  })
+
+  it('creates a single-field cropEvents by-entryId index on a fresh DB', async () => {
+    const db = await openGardenDB(new IDBFactory())
+    const store = unwrap(db).transaction('cropEvents').objectStore('cropEvents')
+    expect(store.indexNames.contains('by-entryId')).toBe(true)
+    expect(store.index('by-entryId').keyPath).toBe('entryId')
   })
 
   it('returns false when the check throws', () => {

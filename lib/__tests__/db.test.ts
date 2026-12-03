@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import {
   openGardenDB,
@@ -10,6 +10,7 @@ import {
   createCropType,
   createCropInstance,
   createCropEvent,
+  getCropEventById,
   updateCropEvent,
   getEntriesByMonth,
   getUnsyncedEntries,
@@ -26,7 +27,9 @@ import {
   addApiUsageLog,
   savePendingExtraction,
 } from '../db'
-import type { PendingExtraction } from '../db'
+import * as gardenDb from '../db'
+import type { CropEvent, PendingExtraction } from '../db'
+import type { ExtractedEvent } from '../ai/extractionSpec'
 
 function freshDb() {
   return openGardenDB(new IDBFactory())
@@ -167,7 +170,7 @@ describe('getOpenProblemsByType', () => {
       db,
     )
     await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids!', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids!', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     const problems = await getOpenProblemsByType(cropType.id, db)
@@ -184,11 +187,11 @@ describe('getOpenProblemsByType', () => {
       db,
     )
     await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-01', type: 'observation', notes: 'Looking healthy', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'observation', notes: 'Looking healthy', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-02', type: 'harvest', notes: 'First tomatoes', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-02', type: 'harvest', notes: 'First tomatoes', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     const problems = await getOpenProblemsByType(cropType.id, db)
@@ -203,17 +206,17 @@ describe('getOpenProblemsByType', () => {
       db,
     )
     const problem = await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids!', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids!', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     // Open problem — no fix yet
     const openProblem = await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-02', type: 'problem', notes: 'Blight', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-02', type: 'problem', notes: 'Blight', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     // Fix linked to the first problem
     await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-05', type: 'fix', notes: 'Sprayed neem', linkedProblemId: problem.id, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-05', type: 'fix', notes: 'Sprayed neem', linkedProblemId: problem.id, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     const problems = await getOpenProblemsByType(cropType.id, db)
@@ -233,7 +236,7 @@ describe('getAllOpenProblems', () => {
       db,
     )
     await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     const problems = await getAllOpenProblems(2026, db)
@@ -251,7 +254,7 @@ describe('getAllOpenProblems', () => {
       db,
     )
     const problem = await createCropEvent(
-      { cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     await updateCropEvent({ ...problem, resolved: true }, db)
@@ -271,11 +274,11 @@ describe('getAllOpenProblems', () => {
       db,
     )
     await createCropEvent(
-      { cropInstanceId: inst25.id, date: '2025-06-01', type: 'problem', notes: 'Old blight', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: inst25.id, date: '2025-06-01', type: 'problem', notes: 'Old blight', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     await createCropEvent(
-      { cropInstanceId: inst26.id, date: '2026-06-01', type: 'problem', notes: 'Current aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
+      { entryId: 'entry-1', cropInstanceId: inst26.id, date: '2026-06-01', type: 'problem', notes: 'Current aphids', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
     const problems = await getAllOpenProblems(2026, db)
@@ -609,4 +612,154 @@ it('savePendingExtraction returns and persists the record', async () => {
   }
   expect(await savePendingExtraction(record, db)).toEqual(record)
   expect(await getPendingExtractionByEntryId(record.entryId, db)).toEqual(record)
+})
+
+const extractedObservation: ExtractedEvent = {
+  eventType: 'observation',
+  matchedRosterName: 'Tomato',
+  linkedProblemRef: null,
+  notes: 'First flowers',
+  eventDate: null,
+  nurseryName: null,
+  variety: null,
+}
+
+it('addReviewOutcome stores and reads back an outcome with its extracted snapshot and edits', async () => {
+  const db = await freshDb()
+  const input = {
+    entryId: 'entry-1',
+    outcome: 'confirmed_after_edit',
+    extracted: extractedObservation,
+    edits: { notes: 'First yellow flowers' },
+  } as const
+
+  expect(gardenDb.addReviewOutcome).toBeTypeOf('function')
+  const created = await gardenDb.addReviewOutcome(input, db)
+  expect(gardenDb.getReviewOutcomeById).toBeTypeOf('function')
+  expect(await gardenDb.getReviewOutcomeById(created.id, db)).toEqual({
+    ...input,
+    id: created.id,
+  })
+})
+
+it('addReviewOutcome stores an outcome with a null extracted snapshot', async () => {
+  const db = await freshDb()
+  const input = {
+    entryId: 'entry-1',
+    outcome: 'added_manually',
+    extracted: null,
+    edits: extractedObservation,
+  } as const
+
+  expect(gardenDb.addReviewOutcome).toBeTypeOf('function')
+  const created = await gardenDb.addReviewOutcome(input, db)
+  expect(gardenDb.getReviewOutcomeById).toBeTypeOf('function')
+  expect(await gardenDb.getReviewOutcomeById(created.id, db)).toEqual({
+    ...input,
+    id: created.id,
+  })
+})
+
+it('addReviewOutcome returns the created record', async () => {
+  const db = await freshDb()
+  const dismissedInput = {
+    entryId: 'entry-1',
+    outcome: 'dismissed',
+    extracted: extractedObservation,
+  } as const
+  const manualInput = {
+    entryId: 'entry-1',
+    outcome: 'added_manually',
+    extracted: null,
+    edits: extractedObservation,
+  } as const
+
+  expect(gardenDb.addReviewOutcome).toBeTypeOf('function')
+  const dismissed = await gardenDb.addReviewOutcome(dismissedInput, db)
+  const manual = await gardenDb.addReviewOutcome(manualInput, db)
+
+  expect(dismissed.id).not.toBe(manual.id)
+  expect(dismissed).toStrictEqual({ ...dismissedInput, id: expect.stringMatching(/.+/) })
+  expect(manual).toStrictEqual({ ...manualInput, id: expect.stringMatching(/.+/) })
+  expect(await gardenDb.getReviewOutcomeById(dismissed.id, db)).toEqual(dismissed)
+  expect(await gardenDb.getReviewOutcomeById(manual.id, db)).toEqual(manual)
+})
+
+const cropEventInput = {
+  entryId: 'entry-1',
+  cropInstanceId: 'crop-instance-1',
+  date: '2026-06-01',
+  type: 'observation' as const,
+  notes: 'First flowers',
+  linkedProblemId: null,
+  photos: [],
+  weatherC: null,
+  weatherIcon: null,
+}
+
+it('createCropEvent stores entryId and photo references', async () => {
+  expectTypeOf<CropEvent>().toHaveProperty('entryId').toEqualTypeOf<string>()
+  expectTypeOf<Parameters<typeof createCropEvent>[0]>().toHaveProperty('entryId').toEqualTypeOf<string>()
+  const db = await freshDb()
+  const photos = ['photo-1', 'photo-2']
+  const event = await createCropEvent({ ...cropEventInput, photos }, db)
+  expect(await getCropEventById(event.id, db)).toMatchObject({
+    entryId: cropEventInput.entryId,
+    photos,
+  })
+})
+
+it('getCropEventsByEntryId returns events for the entry and excludes others', async () => {
+  const db = await freshDb()
+  const first = await createCropEvent(cropEventInput, db)
+  const second = await createCropEvent({ ...cropEventInput, notes: 'More flowers' }, db)
+  await createCropEvent({ ...cropEventInput, entryId: 'entry-2' }, db)
+
+  expect(gardenDb.getCropEventsByEntryId).toBeTypeOf('function')
+  const events = await gardenDb.getCropEventsByEntryId(cropEventInput.entryId, db)
+  expect(events).toHaveLength(2)
+  expect(events).toEqual(expect.arrayContaining([first, second]))
+})
+
+it('savePendingExtraction records and returns the acknowledged flag', async () => {
+  expectTypeOf<PendingExtraction>().toHaveProperty('acknowledged').toEqualTypeOf<boolean | undefined>()
+  const db = await freshDb()
+  const unacknowledged: PendingExtraction = {
+    entryId: 'entry-1',
+    events: [],
+    usage: null,
+    createdAt: '2026-06-01T11:00:00Z',
+  }
+  const acknowledged = { ...unacknowledged, entryId: 'entry-2', acknowledged: true }
+  await savePendingExtraction(unacknowledged, db)
+  await savePendingExtraction(acknowledged, db)
+
+  expect(await getPendingExtractionByEntryId(acknowledged.entryId, db)).toHaveProperty('acknowledged', true)
+  const savedWithoutFlag = await getPendingExtractionByEntryId(unacknowledged.entryId, db)
+  expect(savedWithoutFlag).toEqual(unacknowledged)
+  expect(savedWithoutFlag).not.toHaveProperty('acknowledged')
+})
+
+it('addReviewOutcome stores an outcome with no edits', async () => {
+  const db = await freshDb()
+  const input = {
+    entryId: 'entry-1',
+    outcome: 'confirmed_as_is',
+    extracted: extractedObservation,
+  } as const
+
+  expect(gardenDb.addReviewOutcome).toBeTypeOf('function')
+  const created = await gardenDb.addReviewOutcome(input, db)
+  expect(gardenDb.getReviewOutcomeById).toBeTypeOf('function')
+  const saved = await gardenDb.getReviewOutcomeById(created.id, db)
+  expect(saved).toEqual({ ...input, id: created.id })
+  expect(saved).not.toHaveProperty('edits')
+})
+
+it('getCropEventsByEntryId returns an empty array for an entry with no events', async () => {
+  const db = await freshDb()
+  await createCropEvent(cropEventInput, db)
+
+  expect(gardenDb.getCropEventsByEntryId).toBeTypeOf('function')
+  expect(await gardenDb.getCropEventsByEntryId('entry-with-no-events', db)).toEqual([])
 })

@@ -50,7 +50,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8d-4 | Extracted event resolution | 8b, 8d-2 | Done |
 | — | 8d-3b | OpenAI provider | 8d-3 | Done |
 | — | 8d-5 | Extraction wiring and read-only cards | 8d-1, 8d-3, 8d-4 | Done |
-| 3 | 8e-1 | Review outcomes and event photos schema | 8b | Not started |
+| — | 8e-1 | Review outcomes and event photos schema | 8b | Done |
 | 4 | 8e-2 | Card states and Done gate | 8d-5 | Not started |
 | 5 | 8e-3 | Instance resolution | 8e-2 | Not started |
 | 6 | 8e-4 | Edit Event screen and Add missed event | 8e-2 | Not started |
@@ -383,7 +383,7 @@ Phase 8e is the interactive review loop. It is split into six sub-phases.
 
 ### 8e-1: Review outcomes and event photos schema
 
-**Status:** Not started. **Depends on:** 8b.
+**Status:** Done. **Depends on:** 8b.
 **Decisions:** `DECISIONS.md` D-041, D-074, D-034, D-017, D-086.
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 

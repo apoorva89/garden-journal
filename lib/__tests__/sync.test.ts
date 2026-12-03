@@ -437,7 +437,7 @@ describe('runSync: persisting extraction', () => {
       cropTypeId: crop.id, year: 2026, variety: '', source: { type: 'seed' }, createdAt: entry.createdAt,
     }, db)
     const problem = await createCropEvent({
-      cropInstanceId: instance.id, date: entry.date, type: 'problem', notes: 'Damaged leaves',
+      entryId: entry.id, cropInstanceId: instance.id, date: entry.date, type: 'problem', notes: 'Damaged leaves',
       linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
     }, db)
     extract.mockResolvedValueOnce(response)
@@ -456,7 +456,7 @@ describe('runSync: persisting extraction', () => {
   it('uses General for an open problem with a missing crop and preserves its link', async () => {
     const { db, entry, sync } = await setup()
     const problem = await createCropEvent({
-      cropInstanceId: 'missing-instance', date: entry.date, type: 'problem', notes: 'Damaged leaves',
+      entryId: entry.id, cropInstanceId: 'missing-instance', date: entry.date, type: 'problem', notes: 'Damaged leaves',
       linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
     }, db)
     extract.mockResolvedValueOnce(response)
