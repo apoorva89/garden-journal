@@ -334,6 +334,12 @@ $(jq -r '.result' .flow/test-reviewer-run-latest.json)"
 
 Then return to Step 4b. Repeat until the user approves the tests.
 
+Once the user approves the tests, capture the test SHA:
+
+```bash
+export TEST_SHA=$(git rev-parse HEAD)
+```
+
 ---
 
 
@@ -403,8 +409,11 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Diff:
-$(git diff main...$HEAD_SHA)
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
+$(git diff main...$TEST_SHA)
+
+Implementation diff (review this section):
+$(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY"
 )
@@ -423,8 +432,11 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Diff:
-$(git diff main...$HEAD_SHA)
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
+$(git diff main...$TEST_SHA)
+
+Implementation diff (review this section):
+$(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY
 
@@ -461,8 +473,11 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Diff:
-$(git diff main...$HEAD_SHA)
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
+$(git diff main...$TEST_SHA)
+
+Implementation diff (review this section):
+$(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY"
 )
@@ -481,8 +496,11 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
-Diff:
-$(git diff main...$HEAD_SHA)
+The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
+$(git diff main...$TEST_SHA)
+
+Implementation diff (review this section):
+$(git diff $TEST_SHA...$HEAD_SHA)
 PR body:
 $PR_BODY
 
