@@ -82,7 +82,7 @@ export async function runAgent(options, dependencies = {}) {
     );
     const prompt = `${combined}\n\n${task}`;
     const args = provider === 'codex'
-      ? [...command.slice(1), '--output-last-message', logs.final]
+      ? ['-C', workingRoot, ...command.slice(1), '--output-last-message', logs.final]
       : command.slice(1);
     const stdout = await open(logs.stdout, 'wx');
     let stderr;
