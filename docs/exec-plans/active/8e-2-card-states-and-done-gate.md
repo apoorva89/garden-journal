@@ -118,6 +118,7 @@ until the user confirms — and in this phase, even confirming writes nothing).
 | AC-7 | The Done button is disabled while any card is `pending` and becomes enabled once every card is `confirmed` or `dismissed`. | e2e | `e2e/sync.spec.ts` — "Done is gated on every card being decided" |
 | AC-8 | After confirming and dismissing cards, the `cropEvents`, `generalNotes` stores and every `CropType.lessons` array hold no records beyond the seeded fixtures, and no request is issued to the AI or weather endpoints. | e2e | `e2e/sync.spec.ts` — "confirming and dismissing write nothing to the timeline and make no network call" |
 | AC-9 | Opening the review view on a `PendingExtraction` seeded with an empty `events` array shows the Done button enabled on arrival, with no cards rendered. | e2e | `e2e/sync.spec.ts` — "Done is enabled on arrival for a zero-card extraction" |
+| AC-10 | When an IndexedDB write fails during a card-status change, the review displays the retry message and the card retains its prior status. | e2e | `e2e/sync.spec.ts` — "failed card status save shows a retry message and retains the prior status" |
 
 ## 5. Invariant check (ARCHITECTURE §9)
 
@@ -241,6 +242,10 @@ None.
   IndexedDB succeeds. On failure retain the last saved state and show a retry message.
   This prevents overlapping whole-record writes and avoids reverting optimistic state. A write
   queue would allow overlapping input but adds ordering and recovery logic for a short local write.
+
+- 2026-12-07 (human review): [requires approval: approved by apoorva89 in the workflow
+  conversation] Added AC-10 to verify the card-status save failure in an end-to-end test
+  with a simulated IndexedDB write failure. This replaces the corresponding manual check.
 
 Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
