@@ -1,0 +1,10 @@
+import type { EventReview } from '@/lib/db'
+
+export function canConfirm(review: EventReview): boolean {
+  const { eventType } = review.extracted
+  return eventType === 'general' || eventType === 'lesson' || review.resolvedCropTypeId !== null
+}
+
+export function isReviewComplete(events: EventReview[]): boolean {
+  return events.every((review) => review.status !== 'pending')
+}

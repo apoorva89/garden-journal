@@ -1072,6 +1072,30 @@ deleted (D-086). A `by-entryId` index is deferred (§8 Q-1 of the 8e-1 plan).
 **Alternatives:** Add the `by-entryId` index in 8e-1 before the evaluation workload is known, or persist `eventReviewId` in 8e-1 before there is a retained record to join.
 **Consequences:** The initial evaluation queries scan the outcome store. Adding an index later would require a database wipe (D-034, D-101).
 
+### D-115 — Review card-state predicates live in `lib/review/cardState.ts`
+**Type:** Technical
+**Status:** Draft for review
+**Date:** 2026-12-04
+**Phase:** 8e-2
+**Context:** Phase 8e-2 adds Confirm/Dismiss/undo and the Done gate. The Confirm-enable rule
+(D-094, D-095) and the Done gate are referenced again by 8e-3 (instance condition) and 8e-4
+(manual cards and the `edits` overlay), so the rule needs one home rather than being duplicated
+in the component across sub-phases.
+**Decision:** The rules are pure functions in `lib/review/cardState.ts`:
+- `canConfirm(review: EventReview): boolean` returns true when `review.extracted.eventType` is
+  `general` or `lesson`, or `review.resolvedCropTypeId` is non-null; false otherwise. It reads
+  only `review.extracted.eventType` and `review.resolvedCropTypeId`.
+- `isReviewComplete(events: EventReview[]): boolean` returns true when no event has status
+  `pending` (vacuously true for an empty array).
+
+  Later phases extend, never replace, these: 8e-3 adds the instance requirement for a non-`lesson`
+  event with a resolved crop; 8e-4 adds the manual-card requirement (event type and notes) and
+  reads the effective event type from `extracted` overlaid with `edits`.
+**Alternatives:** Inline the rule in `SyncReview.tsx` — rejected: not unit-testable without a DOM
+and duplicated as each sub-phase adds a condition.
+**Consequences:** The Confirm-enable and Done-gate rules have a single unit-tested source that
+successive 8e sub-phases build on.
+
 ## Infrastructure & testing
 
 ### D-075 — next-pwa for the service worker

@@ -420,7 +420,7 @@ Done when:
 
 - Each card shows pending, confirmed or dismissed, and the status survives closing and reopening the app.
 - Confirm is enabled for a `general` event, a `lesson` event with no resolved crop, or an event with a resolved crop, and disabled otherwise.
-- Tapping a confirmed or dismissed card's action again returns it to pending.
+- Each decided card shows a visible Undo control — accessible name "Undo confirmation" on a confirmed card and "Undo dismissal" on a dismissed card — that returns the card to pending; a pending card shows no Undo control.
 - Dismiss is available on every card regardless of resolution.
 - The Done button is disabled while any card is pending and enabled once every card is confirmed or dismissed.
 - Confirming or dismissing writes nothing to `cropEvents`, `generalNotes` or `CropType.lessons`.
