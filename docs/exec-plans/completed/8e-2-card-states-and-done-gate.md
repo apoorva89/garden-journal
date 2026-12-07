@@ -166,6 +166,24 @@ None.
   `72d6e8c`. Lint, typecheck, 175 unit tests, the static export and service worker build, and
   164 production Playwright tests passed locally.
 
+- 2026-12-07T20:12:53Z: PR #122 opened with head sha `d0c0eaa76a3d04e99ea102e067c07394b7d50a7a`. The exec plan was not yet committed; the human flagged the omission and a corrective commit (`d0c0eaa`) added the plan to the PR diff.
+
+- 2026-12-07: Reviewer A (round 1) reviewed sha `d0c0eaa76a3d04e99ea102e067c07394b7d50a7a`. No blocking findings. APPROVED.
+
+- 2026-12-07: Reviewer B (round 1) reviewed sha `d0c0eaa76a3d04e99ea102e067c07394b7d50a7a`. No blocking findings. APPROVED.
+
+- 2026-12-07: Human review comment: (a) requested AC-10 be promoted from a manual check to an e2e test for the failed card-status save case; (b) flagged two additional manual checks (Confirm-disabled state for a non-general/non-lesson card with no resolved crop; empty-review Done-enabled on arrival) as non-blocking; (c) confirmed completion of all manual on-device checks including those two additional cases.
+
+- 2026-12-07T21:16:44Z: Committed fix docs — approved save-failure e2e coverage (`51ef45cc`).
+
+- 2026-12-07T21:20:45Z: Committed fix — AC-10 e2e test added and D-115 status promoted from "Draft for review" to "Current" (`7ff2d2cb`). 70 e2e tests pass.
+
+- 2026-12-07: Reviewer A (round 2) reviewed sha `7ff2d2cb844e6d377e704e4c2d38f808fd95914c`. No blocking findings. APPROVED. Non-blocking: AC-10 TDD ordering retrofitted (documented and human-approved); two defensive branches not directly asserted; manual checks completed by human rather than listed as pending.
+
+- 2026-12-07: Reviewer B (round 2) reviewed sha `7ff2d2cb844e6d377e704e4c2d38f808fd95914c`. No blocking findings. APPROVED. Non-blocking: theoretical double-tap race on the `saving` guard.
+
+- 2026-12-07: Human final verdict: APPROVED at sha `7ff2d2cb844e6d377e704e4c2d38f808fd95914c`.
+
 ## 10. Surprises & discoveries
 
 - The initial lint run overlapped Playwright clearing `test-results` and failed with `ENOENT`. Resolved by rerunning lint after the directory stabilized.
@@ -174,6 +192,10 @@ None.
   existing WebKit tab-navigation test exceeded its 30-second timeout. The full development
   server run reproduced this with two workers. The production static export passed all 164 tests
   with the CI test configuration, including WebKit navigation and service worker registration.
+
+- 2026-12-07: During review, human requested that the card-status save failure (originally a manual iPhone check) be promoted to an e2e test (AC-10). A one-shot `IDBDatabase.prototype.transaction` prototype injection was used to simulate the write failure and restore the prototype before throwing, so subsequent read-only transactions were unaffected. Resolved: AC-10 test added in commit `7ff2d2cb`.
+
+- 2026-12-07: D-115 `**Status:**` field was "Draft for review" in the initial PR; both reviewer A and reviewer B flagged the inconsistency with the "Current" status used by all other non-superseded entries. Resolved: status promoted to "Current" in commit `7ff2d2cb`.
 
 ## 11. Decision log
 
@@ -247,6 +269,12 @@ None.
   conversation] Added AC-10 to verify the card-status save failure in an end-to-end test
   with a simulated IndexedDB write failure. This replaces the corresponding manual check.
 
+- 2026-12-07 (review round 1): D-115 `**Status:**` promoted from `Draft for review` to `Current`
+  after both reviewer A and reviewer B flagged the inconsistency with the "Current" status used by
+  all other non-superseded entries in `docs/DECISIONS.md`. No behaviour change. Alternatives:
+  leave as "Draft for review" (rejected — inconsistent with established convention). Resolved in
+  fix commit `7ff2d2cb`.
+
 Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 > ### D-115 — Review card-state predicates live in `lib/review/cardState.ts`
@@ -275,4 +303,80 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 ## 12. Outcomes & retrospective
 
-*(filled in at completion by the retro-writer)*
+### What was delivered
+
+Phase 8e-2 made the extraction review interactive. Confirm and Dismiss buttons appear on each review card; each action persists the updated `EventReview.status` to the `PendingExtraction` via `savePendingExtraction`. Decided cards show Undo controls ("Undo confirmation" / "Undo dismissal") that return the card to `pending`. A Done button is gated on `isReviewComplete(events)`, including vacuously for empty extractions. A save guard disables controls during the in-flight write and shows a retry message on failure. The pure-predicate module `lib/review/cardState.ts` (D-115) holds the Confirm-enable rule and Done-gate rule. 10 ACs (AC-1–AC-10) were written and pass. CI passed (test: 4m0s, deploy: 9s).
+
+### What differed from the plan
+
+- AC-10 (save-failure case) was originally a manual check; the human requested it be promoted to an e2e test during review. This extended the fix round and meant the AC-10 test was written after the feature source rather than before — a one-time TDD ordering exception documented and acknowledged by both round-2 reviewers.
+- D-115 status needed a fix commit to change from "Draft for review" to "Current" to match the convention used by other entries.
+- The PR was opened before the approved exec plan was committed, requiring a corrective commit (`d0c0eaa`) to include the plan in the PR diff.
+
+### What went well
+
+- AC-1 through AC-9 had clean TDD ordering: test commits (`34e27303`, Dec 4; `f16bd9a7`, Dec 7) both predate the feature commit (`72d6e8cc`, Dec 7).
+- Both reviewer A and reviewer B APPROVED in round 1 with zero blocking findings.
+- Round 2 (after fix) also cleared with zero blocking findings from both reviewers.
+- Human performed and confirmed all manual on-device checks, including two additional cases flagged during review (Confirm-disabled state and empty-review).
+- Pure predicate design made unit tests clean and reviewer verification straightforward: `canConfirm` and `isReviewComplete` are tested without a DOM, and both round-1 reviewers confirmed correctness against D-094/D-095.
+- CI passed on the first qualifying run (test: 4m0s, deploy: 9s).
+
+### What was harder than expected
+
+- **AC-10 prototype injection**: The save-failure e2e required a one-shot `IDBDatabase.prototype.transaction` injection to simulate an IndexedDB write failure while leaving subsequent read-only transactions unaffected. The technique is non-obvious and needed careful restoration of the prototype before throwing.
+- **Retrofitted TDD for AC-10**: The try/catch in `updateStatus` was written in the feature commit; the AC-10 test was written in the fix commit after the human requested it. Both round-2 reviewers noted this.
+- **PR opened before exec plan committed**: The implementer opened PR #122 before committing the approved exec plan (`2026-12-07T20:13:36Z`), requiring a corrective commit.
+- **Plan review marker in backticks**: During the planning loop, the reviewer wrapped the `PLAN-REVIEW: ISSUES` marker in Markdown backticks (`2026-12-05T00:54:35Z`), causing the automated check to fail and requiring human intervention to proceed.
+- **No human plan feedback procedure in runbook**: When the human commented alongside the plan reviewer output at Step 2, the runbook had no documented procedure for recording and passing that comment forward (`2026-12-05T00:19:54Z`).
+
+### Process changes
+
+The following items are proposed edits to workflow documents. Items already applied before this retrospective are noted as such and require no further action.
+
+1. **`tools/flow/prompts/plan-reviewer.md` — prohibit Markdown backticks around the terminal marker.** Add an instruction below the marker definitions: "Do not wrap the PLAN-REVIEW marker line in a Markdown code fence, backtick, or any other formatting. The marker must appear as a bare line."
+   *(Source: break 2026-12-05T00:54:35Z — the reviewer wrapped the marker in backticks, causing the automated check to miss it.)*
+
+2. **`docs/flow/RUNBOOK.md` Steps 2–3 — add human plan feedback procedure.** Between the Step 2 outcome check and the Step 3 invocation, add a note: "If the human provides comments alongside the plan review output, record them separately (e.g. `.flow/<phase>-human-plan-review.md`) and pass them to the plan-writer alongside the reviewer output in Step 3."
+   *(Source: break 2026-12-05T00:19:54Z — no procedure existed for a human comment at Step 2.)*
+
+3. **`docs/flow/RUNBOOK.md` Step 4.5 — verify exec plan committed before opening PR.** Add a checklist item before `gh pr create`: "Confirm the approved exec plan file is committed on this branch and will appear in the PR diff."
+   *(Source: break 2026-12-07T20:13:36Z — PR opened before exec plan was committed.)*
+
+4. **`docs/flow/RUNBOOK.md` Steps 5–6 — strengthen the concurrent-launch instruction.** Change the opening sentence from "Steps 5 and 6 are independent and can run simultaneously" to "Steps 5 and 6 must be launched concurrently — start both in the same step, do not wait for one to complete before starting the other."
+   *(Source: break 2026-12-07T20:27:13Z — orchestrator started A alone despite the existing "can run simultaneously" note.)*
+
+5. **`scripts/flow/providers.mjs` — grant Claude retro-writer access to both portfolio ledgers.** Keep the existing exec-plan permissions and add path-scoped `Edit` and `Write` permissions for `docs/portfolio-evidence.md` and `docs/portfolio-verified.md` to the Claude `retro-writer` role. Verify the generated allowlist so Step 8 can update the evidence ledger and create the verified ledger when needed.
+   *(Source: the Step 8 portfolio update was denied because the Claude allowlist still scoped the retro-writer to the exec plan.)*
+
+Already applied (no further action needed):
+- `tools/flow/prompts/plan-writer.md` — NEEDS-HUMAN rule for unresolved §7 (confirmed present; breaks 2026-11-17 and 2026-11-20).
+- `docs/exec-plans/TEMPLATE.md` — §9 must-not-prefill rule (confirmed present in §9 heading; break 2026-11-17).
+- `tools/flow/prompts/implementer.md` — clarification that "three distinct fix attempts" means three different changes, not reruns (confirmed present; break 2026-12-02).
+- `tools/flow/prompts/question-resolver.md` — issue title must be a concise question, not a proposal (confirmed present; break 2026-11-21).
+
+### Workflow evidence
+
+**Reviewer findings**
+- Reviewer A and B (round 1, sha `d0c0eaa`): D-115 status "Draft for review" should be "Current" (non-blocking, both reviewers). Resolved in fix commit `7ff2d2cb`. Reviewer A also noted the pre-existing WebKit tab-navigation timeout against the dev server (#123). The test passed against the production static export in CI. The Done button's click handler is deferred to 8e-5. No blocking findings from either reviewer.
+- Reviewer A (round 2, sha `7ff2d2c`): AC-10 TDD ordering retrofitted — documented and human-approved, non-blocking; two defensive branches (`saving` re-entrancy guard, `setSaveFailed(false)` on retry) not directly asserted, non-blocking; manual checks performed by human rather than listed as pending, non-blocking. APPROVED.
+- Reviewer B (round 2, sha `7ff2d2c`): theoretical double-tap race on `saving` guard (`useRef` would be immune), non-blocking. APPROVED.
+
+**Human calls**
+- Human requested AC-10 be promoted from a manual iPhone check to an e2e test with a simulated IndexedDB write failure. This added a fix round and created a one-time TDD ordering exception. Human confirmed all manual checks before the fix round, including the two additional cases (Confirm-disabled state, empty review) flagged as non-blocking suggestions. **VERIFIED** (fix report item 3; fix commit `7ff2d2cb`).
+
+**Pre-merge manual testing**
+- Confirm-disabled state (non-general/non-lesson card with no resolved crop, Dismiss still tappable): human confirmed on-device (fix report item 3, 2026-12-07). **VERIFIED**
+- Empty review (zero-card `PendingExtraction`, Done enabled on arrival): human confirmed on-device via Safari Web Inspector seed (fix report item 3, 2026-12-07). **VERIFIED**
+
+**Verification coverage**
+- CI test: **VERIFIED** passed (4m0s, job 146986898171).
+- CI deploy: **VERIFIED** passed (9s, job 146989672892).
+- WebKit dev-server tab-navigation test: times out against the dev server; passes in production static export with CI config. Pre-existing, not an AC for this phase. Tracked in issue #123. **INFERRED** not a gap for this phase's ACs.
+
+**Improvements and follow-through**
+1. `tools/flow/prompts/plan-reviewer.md` — no-backtick marker rule: **proposed**.
+2. `docs/flow/RUNBOOK.md` Steps 2–3 — human plan feedback procedure: **proposed**.
+3. `docs/flow/RUNBOOK.md` Step 4.5 — exec plan pre-PR check: **proposed**.
+4. `docs/flow/RUNBOOK.md` Steps 5–6 — concurrent-launch instruction: **proposed**.
+5. `scripts/flow/providers.mjs` — Claude retro-writer access to both portfolio ledgers: **proposed**.
