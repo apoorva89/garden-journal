@@ -1074,7 +1074,7 @@ deleted (D-086). A `by-entryId` index is deferred (§8 Q-1 of the 8e-1 plan).
 
 ### D-115 — Review card-state predicates live in `lib/review/cardState.ts`
 **Type:** Technical
-**Status:** Draft for review
+**Status:** Current
 **Date:** 2026-12-04
 **Phase:** 8e-2
 **Context:** Phase 8e-2 adds Confirm/Dismiss/undo and the Done gate. The Confirm-enable rule

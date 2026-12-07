@@ -1131,4 +1131,29 @@ test.describe('Interactive review: card states and Done gate', () => {
     await expect(page.getByRole('article')).toHaveCount(0)
     await expect(done(page)).toBeEnabled()
   })
+
+  test('failed card status save shows a retry message and retains the prior status', async ({ page }) => {
+    const card = reviewCard('General note to fail', 'general')
+    await openReview(page, [card])
+    await expect(action(page, card, 'Confirm')).toBeEnabled()
+
+    await page.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction = function (storeNames, mode, options) {
+        if (storeNames === 'pendingExtractions' && mode === 'readwrite') {
+          IDBDatabase.prototype.transaction = original
+          throw new DOMException('Injected write failure', 'UnknownError')
+        }
+        return original.call(this, storeNames, mode, options)
+      }
+    })
+
+    await action(page, card, 'Confirm').click()
+
+    const alert = page.getByRole('alert').filter({ hasText: 'Could not save' })
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText('Could not save')
+    await expectPending(page, card)
+    await expect(action(page, card, 'Confirm')).toBeEnabled()
+  })
 })
