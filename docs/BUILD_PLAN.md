@@ -51,7 +51,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8d-3b | OpenAI provider | 8d-3 | Done |
 | — | 8d-5 | Extraction wiring and read-only cards | 8d-1, 8d-3, 8d-4 | Done |
 | — | 8e-1 | Review outcomes and event photos schema | 8b | Done |
-| 4 | 8e-2 | Card states and Done gate | 8d-5 | Not started |
+| — | 8e-2 | Card states and Done gate | 8d-5 | Done |
 | 5 | 8e-3 | Instance resolution | 8e-2 | Not started |
 | 6 | 8e-4 | Edit Event screen and Add missed event | 8e-2 | Not started |
 | 7 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4 | Not started |
@@ -408,7 +408,7 @@ Done when:
 ### 8e-2: Card states and Done gate
 
 
-**Status:** Not started. **Depends on:** 8d-5.
+**Status:** Done. **Depends on:** 8d-5.
 **Decisions:** `DECISIONS.md` D-094, D-064, D-086.
 **Architecture:** `ARCHITECTURE.md` §4, §9.
 
@@ -420,7 +420,7 @@ Done when:
 
 - Each card shows pending, confirmed or dismissed, and the status survives closing and reopening the app.
 - Confirm is enabled for a `general` event, a `lesson` event with no resolved crop, or an event with a resolved crop, and disabled otherwise.
-- Tapping a confirmed or dismissed card's action again returns it to pending.
+- Each decided card shows a visible Undo control — accessible name "Undo confirmation" on a confirmed card and "Undo dismissal" on a dismissed card — that returns the card to pending; a pending card shows no Undo control.
 - Dismiss is available on every card regardless of resolution.
 - The Done button is disabled while any card is pending and enabled once every card is confirmed or dismissed.
 - Confirming or dismissing writes nothing to `cropEvents`, `generalNotes` or `CropType.lessons`.

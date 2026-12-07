@@ -9,8 +9,12 @@ import {
   getPendingExtractionByEntryId,
   getAllCropTypes,
   getCropEventById,
+  savePendingExtraction,
 } from '@/lib/db'
-import type { JournalEntry, PendingExtraction, CropType, CropEvent } from '@/lib/db'
+import type { CardStatus, JournalEntry, PendingExtraction, CropType, CropEvent } from '@/lib/db'
+import { canConfirm, isReviewComplete } from '@/lib/review/cardState'
+
+const cardButtonClass = 'min-h-11 rounded-full border border-bone px-4 text-sm font-medium disabled:opacity-50'
 
 function formatEventType(eventType: string): string {
   return eventType.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
@@ -32,6 +36,8 @@ export default function SyncReview() {
 function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean }) {
   const [data, setData] = useState<ReviewData | null>(null)
   const [empty, setEmpty] = useState(!id)
+  const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -78,6 +84,25 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const { entry, extraction, cropTypes, problemsById } = data
   const cropNameById = new Map(cropTypes.map((c) => [c.id, c.name]))
 
+  async function updateStatus(reviewId: string, status: CardStatus) {
+    if (saving) return
+    setSaving(true)
+    setSaveFailed(false)
+    try {
+      const saved = await savePendingExtraction({
+        ...extraction,
+        events: extraction.events.map((review) =>
+          review.id === reviewId ? { ...review, status } : review,
+        ),
+      })
+      setData({ entry, extraction: saved, cropTypes, problemsById })
+    } catch {
+      setSaveFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="p-4 flex flex-col gap-4 text-ink">
       <Link
@@ -102,9 +127,50 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
             </div>
             <p>{review.extracted.notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
+            <p className="capitalize text-sm text-muted">{review.status}</p>
+            <div className="flex flex-wrap gap-2">
+              {review.status === 'pending' ? (
+                <>
+                  <button
+                    type="button"
+                    className={cardButtonClass}
+                    disabled={saving || !canConfirm(review)}
+                    onClick={() => updateStatus(review.id, 'confirmed')}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className={cardButtonClass}
+                    disabled={saving}
+                    onClick={() => updateStatus(review.id, 'dismissed')}
+                  >
+                    Dismiss
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={cardButtonClass}
+                  aria-label={review.status === 'confirmed' ? 'Undo confirmation' : 'Undo dismissal'}
+                  disabled={saving}
+                  onClick={() => updateStatus(review.id, 'pending')}
+                >
+                  Undo
+                </button>
+              )}
+            </div>
           </article>
         )
       })}
+      {saveFailed && <p role="alert">Could not save the card status. Try again.</p>}
+      <button
+        type="button"
+        className="min-h-11 rounded-full bg-leaf px-4 text-sm font-semibold text-surface disabled:opacity-50"
+        disabled={saving || !isReviewComplete(extraction.events)}
+      >
+        Done
+      </button>
     </div>
   )
 }

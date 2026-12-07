@@ -141,6 +141,8 @@ jq -r '.result' .flow/plan-reviewer-run-latest.json | grep "^PLAN-REVIEW:"
 If output is `PLAN-REVIEW: CLEAN`, proceed to Step 3.5. If `PLAN-REVIEW: ISSUES`, run Step 3.
 If the output matches neither value, log an orchestration break and stop — do not proceed.
 
+If the human provides comments alongside the plan review output, record them separately in `.flow/<phase>-human-plan-review.md` and pass them to the plan-writer alongside the reviewer output in Step 3.
+
 ---
 
 
@@ -156,7 +158,8 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --task "The plan is at docs/exec-plans/active/<phase>-<plan-slug>.md.
 Address the following review comments:
 
-$(jq -r '.result' .flow/plan-reviewer-run-latest.json)"
+$(jq -r '.result' .flow/plan-reviewer-run-latest.json)
+$([ -f .flow/<phase>-human-plan-review.md ] && printf '\nHuman comments on the plan review:\n' && cat .flow/<phase>-human-plan-review.md)"
 ```
 
 Check the outcome:
@@ -376,6 +379,8 @@ orchestration break and stop.
 
 ```bash
 jq -r '.result' .flow/implementer-run-latest.json | grep -v "^IMPLEMENTER: DONE" > .flow/pr-body.md
+git diff main...HEAD --name-only | grep "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  || { echo "ERROR: exec plan not committed — commit it before opening the PR"; exit 1; }
 git push -u origin $(git branch --show-current)
 export PR_URL=$(gh pr create --title "<phase>: <slug>" --body-file .flow/pr-body.md)
 export HEAD_SHA=$(git rev-parse HEAD)
@@ -394,7 +399,7 @@ the reviewers finish, address the failure before proceeding to Step 7.
 
 ## Step 5 — pr-reviewer-a
 
-Steps 5 and 6 are independent and can run simultaneously. Each invocation fetches
+Steps 5 and 6 must be launched concurrently — start both in the same step, do not wait for one to complete before starting the other. Each invocation fetches
 the current PR description from GitHub before starting the reviewer and stops if
 that fetch fails. Re-reviews include the fix report as separate context.
 
@@ -458,7 +463,7 @@ gh pr comment $PR_URL --body-file .flow/pr-reviewer-a-output.txt
 
 ## Step 6 — pr-reviewer-b
 
-Steps 5 and 6 are independent and can run simultaneously. Each invocation fetches
+Steps 5 and 6 must be launched concurrently — start both in the same step, do not wait for one to complete before starting the other. Each invocation fetches
 the current PR description from GitHub before starting the reviewer and stops if
 that fetch fails. Re-reviews include the fix report as separate context.
 

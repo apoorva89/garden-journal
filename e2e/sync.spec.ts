@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import type { EventReview } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -75,16 +76,17 @@ async function seedPendingExtraction(
   page: Page,
   entryId: string,
   withCard = false,
+  events?: EventReview[],
 ) {
   await page.evaluate(
-    ({ entryId, withCard }) => {
+    ({ entryId, withCard, events }) => {
       return new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('garden-journal', 1)
         req.onerror = () => reject(req.error)
         req.onsuccess = () => {
           const db = req.result
           const tx = db.transaction(['pendingExtractions', 'cropTypes', 'cropEvents'], 'readwrite')
-          if (withCard) {
+          if (withCard || events?.some(event => event.resolvedCropTypeId === 'tomato')) {
             tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
             tx.objectStore('cropEvents').put({
               id: 'problem', cropInstanceId: 'tomato-instance', date: '2026-06-01',
@@ -94,14 +96,14 @@ async function seedPendingExtraction(
           }
           tx.objectStore('pendingExtractions').put({
             entryId,
-            events: withCard ? [{
+            events: events ?? (withCard ? [{
               id: 'card', status: 'pending', resolvedCropTypeId: 'tomato',
               resolvedLinkedProblemId: 'problem', resolvedInstanceId: null, resolvedDate: '2026-06-01',
               extracted: {
                 eventType: 'fix', matchedRosterName: 'Raw crop', linkedProblemRef: 'P9',
                 notes: 'Removed spotted leaves', eventDate: null, nurseryName: null, variety: null,
               },
-            }] : [],
+            }] : []),
             usage: { inputTokens: 100, outputTokens: 50 },
             createdAt: new Date().toISOString(),
           })
@@ -110,7 +112,7 @@ async function seedPendingExtraction(
         }
       })
     },
-    { entryId, withCard },
+    { entryId, withCard, events },
   )
 }
 
@@ -727,8 +729,9 @@ test.describe('Read-only extraction review', () => {
     await expect(card.getByText(/Spotted leaves/)).toBeVisible()
     await expect(card.getByText(/Raw crop|P9/)).toHaveCount(0)
     await expect(card.getByRole('link')).toHaveCount(0)
-    await expect(card.getByRole('button')).toHaveCount(0)
     await expect(page.locator('input, textarea, [contenteditable="true"]')).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Dismiss', exact: true })).toBeVisible()
   })
 
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -875,5 +878,282 @@ test.describe('Read-only extraction review', () => {
       await expect(page).toHaveURL(/\/journal\/?$/)
     }
     expect(externalRequests).toEqual([])
+  })
+})
+
+function reviewCard(
+  notes: string,
+  eventType: EventReview['extracted']['eventType'] = 'observation',
+  resolvedCropTypeId: string | null = null,
+): EventReview {
+  return {
+    id: notes,
+    status: 'pending',
+    resolvedCropTypeId,
+    resolvedInstanceId: null,
+    resolvedLinkedProblemId: null,
+    resolvedDate: '2026-06-01',
+    extracted: {
+      eventType, notes, matchedRosterName: null, linkedProblemRef: null,
+      eventDate: null, nurseryName: null, variety: null,
+    },
+  }
+}
+
+async function storedTimeline(page: Page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('garden-journal', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction(['cropEvents', 'generalNotes', 'cropTypes'])
+      const cropEvents = tx.objectStore('cropEvents').getAll()
+      const generalNotes = tx.objectStore('generalNotes').getAll()
+      const cropTypes = tx.objectStore('cropTypes').getAll()
+      tx.oncomplete = () => {
+        db.close()
+        resolve({
+          cropEvents: cropEvents.result,
+          generalNotes: generalNotes.result,
+          lessons: cropTypes.result.map(({ id, lessons }) => ({ id, lessons })),
+        })
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  }))
+}
+
+test.describe('Interactive review: card states and Done gate', () => {
+  const id = 'interactive-review'
+  const entryText = 'Garden observations to review'
+  const reviewUrl = `${BASE}/journal/sync/?id=${id}`
+
+  async function openReview(page: Page, events: EventReview[]) {
+    await seedPendingExtraction(page, id, false, events)
+    await page.goto(reviewUrl)
+    await expect(page.getByText(entryText, { exact: true })).toBeVisible()
+  }
+
+  function action(page: Page, card: EventReview, name: string) {
+    return page.getByRole('article')
+      .filter({ has: page.getByText(card.extracted.notes, { exact: true }) })
+      .getByRole('button', { name, exact: true })
+  }
+
+  function done(page: Page) {
+    return page.getByRole('button', { name: 'Done', exact: true })
+  }
+
+  async function expectPending(page: Page, card: EventReview) {
+    await expect(action(page, card, 'Dismiss')).toBeEnabled()
+    await expect(action(page, card, 'Undo confirmation')).toHaveCount(0)
+    await expect(action(page, card, 'Undo dismissal')).toHaveCount(0)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id, date: '2026-06-01', text: entryText }], {
+      latitude: 47.6062,
+      longitude: -122.3321,
+      aiProvider: 'anthropic',
+      aiModel: 'claude-sonnet-4-6',
+      apiKey: 'sk-ant-test',
+    })
+  })
+
+  test('card status persists across reload', async ({ page }) => {
+    const confirmed = reviewCard('Confirmed observation', 'observation', 'tomato')
+    const dismissed = reviewCard('Dismissed observation')
+    await openReview(page, [confirmed, dismissed])
+
+    await expect(action(page, confirmed, 'Confirm')).toBeEnabled()
+    await action(page, confirmed, 'Confirm').click()
+    await action(page, dismissed, 'Dismiss').click()
+    await expect(done(page)).toBeEnabled()
+    await expect.poll(() => storedReviewData(page)).toMatchObject({
+      extractions: [{
+        entryId: id,
+        events: expect.arrayContaining([
+          expect.objectContaining({ id: confirmed.id, status: 'confirmed' }),
+          expect.objectContaining({ id: dismissed.id, status: 'dismissed' }),
+        ]),
+      }],
+    })
+
+    await page.reload()
+    await expect(action(page, confirmed, 'Undo confirmation')).toBeVisible()
+    await expect(action(page, dismissed, 'Undo dismissal')).toBeVisible()
+
+    await action(page, confirmed, 'Undo confirmation').click()
+    await expectPending(page, confirmed)
+    await expect.poll(() => storedReviewData(page)).toMatchObject({
+      extractions: [{
+        entryId: id,
+        events: expect.arrayContaining([
+          expect.objectContaining({ id: confirmed.id, status: 'pending' }),
+          expect.objectContaining({ id: dismissed.id, status: 'dismissed' }),
+        ]),
+      }],
+    })
+    await page.reload()
+    await expectPending(page, confirmed)
+    await expect(action(page, confirmed, 'Confirm')).toBeEnabled()
+    await expect(action(page, dismissed, 'Undo dismissal')).toBeVisible()
+  })
+
+  test('Confirm is disabled for an unconfirmable card and enabled for a confirmable one', async ({ page }) => {
+    const unresolved = reviewCard('Unresolved observation')
+    const resolved = reviewCard('Tomato observation', 'observation', 'tomato')
+    const general = reviewCard('General note', 'general')
+    const lesson = reviewCard('Lesson without crop', 'lesson')
+    await openReview(page, [unresolved, resolved, general, lesson])
+
+    await expect(action(page, unresolved, 'Confirm')).toBeDisabled()
+    for (const card of [resolved, general, lesson]) {
+      await expect(action(page, card, 'Confirm')).toBeEnabled()
+    }
+  })
+
+  test('Dismiss is enabled on every card regardless of resolution', async ({ page }) => {
+    const unresolved = reviewCard('Unresolved observation')
+    const resolved = reviewCard('Tomato observation', 'observation', 'tomato')
+    const general = reviewCard('General note', 'general')
+    const lesson = reviewCard('Lesson without crop', 'lesson')
+    const cards = [unresolved, resolved, general, lesson]
+    await openReview(page, cards)
+
+    for (const card of cards) {
+      await expect(action(page, card, 'Dismiss')).toBeEnabled()
+    }
+    await expect(action(page, unresolved, 'Confirm')).toBeDisabled()
+    await action(page, unresolved, 'Dismiss').click()
+    await expect(action(page, unresolved, 'Undo dismissal')).toBeVisible()
+  })
+
+  test('Undo returns a decided card to pending and re-disables Done while others stay decided', async ({ page }) => {
+    const first = reviewCard('First general note', 'general')
+    const second = reviewCard('Dismissed observation')
+    const third = reviewCard('Last general note', 'general')
+    await openReview(page, [first, second, third])
+
+    for (const card of [first, second, third]) {
+      await expectPending(page, card)
+    }
+    await action(page, first, 'Confirm').click()
+    await action(page, second, 'Dismiss').click()
+    await action(page, third, 'Confirm').click()
+    await expect(action(page, first, 'Undo confirmation')).toBeVisible()
+    await expect(action(page, second, 'Undo dismissal')).toBeVisible()
+    await expect(done(page)).toBeEnabled()
+
+    await action(page, first, 'Undo confirmation').click()
+    await expectPending(page, first)
+    await expect(action(page, second, 'Undo dismissal')).toBeVisible()
+    await expect(action(page, third, 'Undo confirmation')).toBeVisible()
+    await expect(done(page)).toBeDisabled()
+
+    await action(page, first, 'Confirm').click()
+    await expect(done(page)).toBeEnabled()
+    await action(page, second, 'Undo dismissal').click()
+    await expectPending(page, second)
+    await expect(action(page, first, 'Undo confirmation')).toBeVisible()
+    await expect(action(page, third, 'Undo confirmation')).toBeVisible()
+    await expect(done(page)).toBeDisabled()
+  })
+
+  test('Done is gated on every card being decided', async ({ page }) => {
+    const first = reviewCard('General note', 'general')
+    const second = reviewCard('Unresolved observation')
+    await openReview(page, [first, second])
+
+    await expect(done(page)).toBeDisabled()
+    await action(page, first, 'Confirm').click()
+    await expect(action(page, first, 'Undo confirmation')).toBeVisible()
+    await expect(done(page)).toBeDisabled()
+    await action(page, second, 'Dismiss').click()
+    await expect(done(page)).toBeEnabled()
+  })
+
+  test('confirming and dismissing write nothing to the timeline and make no network call', async ({ page }) => {
+    const requests: string[] = []
+    await page.route(/^https:\/\/(api\.(openai|anthropic)\.com|archive-api\.open-meteo\.com)\//, route => {
+      requests.push(route.request().url())
+      return route.abort()
+    })
+
+    const confirmed = [
+      reviewCard('Confirmed crop observation', 'observation', 'tomato'),
+      reviewCard('Confirmed general note', 'general'),
+      reviewCard('Confirmed tomato lesson', 'lesson', 'tomato'),
+    ]
+    const dismissed = [
+      reviewCard('Dismissed crop observation', 'observation', 'tomato'),
+      reviewCard('Dismissed general note', 'general'),
+      reviewCard('Dismissed tomato lesson', 'lesson', 'tomato'),
+    ]
+    await openReview(page, [...confirmed, ...dismissed])
+    const before = await storedTimeline(page)
+    expect(before).toMatchObject({
+      cropEvents: [{ id: 'problem' }],
+      generalNotes: [],
+      lessons: [{ id: 'tomato', lessons: [] }],
+    })
+
+    for (const card of confirmed) {
+      await expect(action(page, card, 'Confirm')).toBeEnabled()
+      await action(page, card, 'Confirm').click()
+      await expect(action(page, card, 'Undo confirmation')).toBeVisible()
+    }
+    for (const card of dismissed) {
+      await action(page, card, 'Dismiss').click()
+      await expect(action(page, card, 'Undo dismissal')).toBeVisible()
+    }
+    await expect(done(page)).toBeEnabled()
+    await expect.poll(() => storedReviewData(page)).toMatchObject({
+      extractions: [{
+        entryId: id,
+        events: expect.arrayContaining([
+          ...confirmed.map(({ id }) => expect.objectContaining({ id, status: 'confirmed' })),
+          ...dismissed.map(({ id }) => expect.objectContaining({ id, status: 'dismissed' })),
+        ]),
+      }],
+    })
+    expect(await storedTimeline(page)).toEqual(before)
+    expect(requests).toEqual([])
+  })
+
+  test('Done is enabled on arrival for a zero-card extraction', async ({ page }) => {
+    await openReview(page, [])
+
+    await expect(page.getByRole('article')).toHaveCount(0)
+    await expect(done(page)).toBeEnabled()
+  })
+
+  test('failed card status save shows a retry message and retains the prior status', async ({ page }) => {
+    const card = reviewCard('General note to fail', 'general')
+    await openReview(page, [card])
+    await expect(action(page, card, 'Confirm')).toBeEnabled()
+
+    await page.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction = function (storeNames, mode, options) {
+        if (storeNames === 'pendingExtractions' && mode === 'readwrite') {
+          IDBDatabase.prototype.transaction = original
+          throw new DOMException('Injected write failure', 'UnknownError')
+        }
+        return original.call(this, storeNames, mode, options)
+      }
+    })
+
+    await action(page, card, 'Confirm').click()
+
+    const alert = page.getByRole('alert').filter({ hasText: 'Could not save' })
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText('Could not save')
+    await expectPending(page, card)
+    await expect(action(page, card, 'Confirm')).toBeEnabled()
   })
 })

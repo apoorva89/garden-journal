@@ -63,7 +63,14 @@ export function providerCommand({ provider, role, plan, model }) {
   }
 
   let tools = ['Read', ...gitTools];
-  if (writingRoles.has(role)) {
+  if (role === 'retro-writer') {
+    tools = [
+      'Read', `Edit(${plan})`, `Write(${plan})`,
+      'Edit(docs/portfolio-evidence.md)', 'Write(docs/portfolio-evidence.md)',
+      'Edit(docs/portfolio-verified.md)', 'Write(docs/portfolio-verified.md)',
+      ...gitTools,
+    ];
+  } else if (writingRoles.has(role)) {
     tools = ['Read', `Edit(${plan})`, `Write(${plan})`, ...gitTools];
   } else if (role === 'question-resolver') {
     tools = [
