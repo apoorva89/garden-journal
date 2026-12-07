@@ -973,6 +973,15 @@ test.describe('Interactive review: card states and Done gate', () => {
     await action(page, confirmed, 'Confirm').click()
     await action(page, dismissed, 'Dismiss').click()
     await expect(done(page)).toBeEnabled()
+    await expect.poll(() => storedReviewData(page)).toMatchObject({
+      extractions: [{
+        entryId: id,
+        events: expect.arrayContaining([
+          expect.objectContaining({ id: confirmed.id, status: 'confirmed' }),
+          expect.objectContaining({ id: dismissed.id, status: 'dismissed' }),
+        ]),
+      }],
+    })
 
     await page.reload()
     await expect(action(page, confirmed, 'Undo confirmation')).toBeVisible()
@@ -980,6 +989,15 @@ test.describe('Interactive review: card states and Done gate', () => {
 
     await action(page, confirmed, 'Undo confirmation').click()
     await expectPending(page, confirmed)
+    await expect.poll(() => storedReviewData(page)).toMatchObject({
+      extractions: [{
+        entryId: id,
+        events: expect.arrayContaining([
+          expect.objectContaining({ id: confirmed.id, status: 'pending' }),
+          expect.objectContaining({ id: dismissed.id, status: 'dismissed' }),
+        ]),
+      }],
+    })
     await page.reload()
     await expectPending(page, confirmed)
     await expect(action(page, confirmed, 'Confirm')).toBeEnabled()
@@ -1010,6 +1028,7 @@ test.describe('Interactive review: card states and Done gate', () => {
     for (const card of cards) {
       await expect(action(page, card, 'Dismiss')).toBeEnabled()
     }
+    await expect(action(page, unresolved, 'Confirm')).toBeDisabled()
     await action(page, unresolved, 'Dismiss').click()
     await expect(action(page, unresolved, 'Undo dismissal')).toBeVisible()
   })
