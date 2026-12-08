@@ -1098,7 +1098,7 @@ successive 8e sub-phases build on.
 
 ### D-116 — `InstanceQuickCreate` shared component contract
 **Type:** Technical
-**Status:** Draft for review
+**Status:** Current
 **Date:** 2026-12-07
 **Phase:** 8e-3
 **Context:** D-051 specified a shared `InstanceQuickCreate` component but it was not realized in

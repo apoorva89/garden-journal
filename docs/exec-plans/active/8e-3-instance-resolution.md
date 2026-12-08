@@ -189,6 +189,7 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 
 - [x] 2026-12-08 03:39 UTC — Passed lint, typecheck, 175 unit tests, the static and service-worker build, and all 182 Playwright tests against the production export.
 - [x] 2026-12-08 03:39 UTC — Committed the instance resolution, quick-create form, and architecture and decision updates in `032f6ba`.
+- [x] 2026-12-08 22:38 UTC — Added review coverage for a failed instance backfill and a retry after a failed link. Both cases passed in Chromium and WebKit. Set D-116 to Current as requested in review.
 
 ## 10. Surprises & discoveries
 

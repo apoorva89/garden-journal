@@ -1210,6 +1210,19 @@ test.describe('Interactive review: instance resolution', () => {
     }).toBe(instanceId)
   }
 
+  async function failNextReviewWrite(page: Page) {
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+        if (this.name === 'pendingExtractions') {
+          IDBObjectStore.prototype.put = put
+          throw new DOMException('Test failure writing pending extraction', 'UnknownError')
+        }
+        return put.apply(this, args)
+      }
+    })
+  }
+
   async function storedInstanceReview(page: Page) {
     return page.evaluate((entryId) => new Promise<{ events: EventReview[]; instances: CropInstance[] }>((resolve, reject) => {
       const request = indexedDB.open('garden-journal', 1)
@@ -1267,6 +1280,17 @@ test.describe('Interactive review: instance resolution', () => {
     expect((await storedInstanceReview(page)).instances).toEqual([tomatoInstance])
   })
 
+  test('a failed instance backfill shows a reload alert and leaves the review unlinked', async ({ page }) => {
+    await seedPendingExtraction(page, id, false, [card], [tomatoInstance])
+    await failNextReviewWrite(page)
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not load the review' }))
+      .toHaveText('Could not load the review. Reload to try again.')
+    await expect(confirm(page)).toHaveCount(0)
+    await expectStoredInstanceId(page, card, null)
+  })
+
   test('a card whose crop has no instance for the year shows the blocking notice and disabled Confirm', async ({ page }) => {
     await openReview(page, [card], [{ ...tomatoInstance, year: 2025 }])
 
@@ -1307,6 +1331,28 @@ test.describe('Interactive review: instance resolution', () => {
     await expectStoredInstanceId(page, card, instances[0].id)
     expect(await storedTimeline(page)).toEqual(before)
     expect(requests).toEqual([])
+  })
+
+  test('retrying a failed review link uses the already-created instance', async ({ page }) => {
+    await failNextReviewWrite(page)
+    await openReview(page, [card])
+    const form = await openQuickCreate(page)
+
+    await form.getByRole('button', { name: 'Create', exact: true }).click()
+
+    await expect(form.getByRole('alert')).toHaveText('Could not link the instance to the review. Try again.')
+    await expect(form.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await expectStoredInstanceId(page, card, null)
+    const { instances } = await storedInstanceReview(page)
+    expect(instances).toHaveLength(1)
+
+    await form.getByRole('button', { name: 'Retry', exact: true }).click()
+
+    await expect(form).toBeHidden()
+    await expect(notice(page)).toHaveCount(0)
+    await expect(confirm(page)).toBeEnabled()
+    await expectStoredInstanceId(page, card, instances[0].id)
+    expect((await storedInstanceReview(page)).instances).toEqual(instances)
   })
 
   test('general and lesson cards skip the instance check', async ({ page }) => {
