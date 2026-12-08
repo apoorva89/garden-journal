@@ -1241,7 +1241,9 @@ test.describe('Interactive review: instance resolution', () => {
 
   async function expectFixedCropAndYear(form: Awaited<ReturnType<typeof openQuickCreate>>) {
     await expect(form.getByText('Tomato', { exact: true })).toBeVisible()
-    await expect(form.getByRole('combobox', { name: /crop/i })).toHaveCount(0)
+    await expect(form.getByRole('combobox', { name: /crop|tomato/i })).toHaveCount(0)
+    await expect(form.getByRole('button', { name: /crop|tomato/i })).toHaveCount(0)
+    await expect(form.getByRole('button').filter({ hasText: /tomato/i })).toHaveCount(0)
     await expect(form.getByLabel(/year/i)).toHaveValue(String(tomatoInstance.year))
   }
 
