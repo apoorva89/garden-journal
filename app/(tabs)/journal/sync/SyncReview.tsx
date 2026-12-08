@@ -3,21 +3,51 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import InstanceQuickCreate from '@/components/crops/InstanceQuickCreate'
 import { SYNC_FRAGMENT, useSyncFragment } from '@/components/journal/syncFragment'
 import {
   getJournalEntryById,
   getPendingExtractionByEntryId,
   getAllCropTypes,
   getCropEventById,
+  getCropInstancesByType,
   savePendingExtraction,
 } from '@/lib/db'
-import type { CardStatus, JournalEntry, PendingExtraction, CropType, CropEvent } from '@/lib/db'
+import type { CardStatus, JournalEntry, PendingExtraction, CropType, CropEvent, CropInstance, EventReview } from '@/lib/db'
 import { canConfirm, isReviewComplete } from '@/lib/review/cardState'
 
 const cardButtonClass = 'min-h-11 rounded-full border border-bone px-4 text-sm font-medium disabled:opacity-50'
 
 function formatEventType(eventType: string): string {
   return eventType.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+}
+
+function missingInstanceCrop(review: EventReview): string | null {
+  const { eventType } = review.extracted
+  return eventType !== 'general' && eventType !== 'lesson' && review.resolvedInstanceId === null
+    ? review.resolvedCropTypeId
+    : null
+}
+
+function resolvedYear(review: EventReview): number {
+  return Number(review.resolvedDate.slice(0, 4))
+}
+
+function resolveInstances(extraction: PendingExtraction, instances: CropInstance[]): PendingExtraction {
+  const ordered = [...instances].sort((a, b) =>
+    Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : Number(a.id > b.id)),
+  )
+  const events = extraction.events.map((review) => {
+    const cropTypeId = missingInstanceCrop(review)
+    if (cropTypeId === null) return review
+    const match = ordered.find((instance) =>
+      instance.cropTypeId === cropTypeId && instance.year === resolvedYear(review),
+    )
+    return match ? { ...review, resolvedInstanceId: match.id } : review
+  })
+  return events.some((review, index) => review !== extraction.events[index])
+    ? { ...extraction, events }
+    : extraction
 }
 
 interface ReviewData {
@@ -36,6 +66,8 @@ export default function SyncReview() {
 function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean }) {
   const [data, setData] = useState<ReviewData | null>(null)
   const [empty, setEmpty] = useState(!id)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [quickCreateId, setQuickCreateId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
 
@@ -53,20 +85,28 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         setEmpty(true)
         return
       }
-      const cropTypes = await getAllCropTypes()
       const problemIds = Array.from(
         new Set(extraction.events.map((r) => r.resolvedLinkedProblemId).filter(Boolean) as string[])
       )
-      const problemEntries = await Promise.all(problemIds.map((pid) => getCropEventById(pid)))
+      const cropIds = new Set(extraction.events.map(missingInstanceCrop).filter((cropId) => cropId !== null))
+      const [cropTypes, problemEntries, instancesByCrop] = await Promise.all([
+        getAllCropTypes(),
+        Promise.all(problemIds.map((pid) => getCropEventById(pid))),
+        Promise.all(Array.from(cropIds, (cropId) => getCropInstancesByType(cropId))),
+      ])
       if (cancelled) return
       const problemsById = new Map<string, CropEvent>()
       for (let i = 0; i < problemIds.length; i++) {
         const p = problemEntries[i]
         if (p) problemsById.set(problemIds[i], p)
       }
-      setData({ entry, extraction, cropTypes, problemsById })
+      const resolved = resolveInstances(extraction, instancesByCrop.flat())
+      if (resolved !== extraction) await savePendingExtraction(resolved)
+      if (!cancelled) setData({ entry, extraction: resolved, cropTypes, problemsById })
     }
-    load()
+    load().catch(() => {
+      if (!cancelled) setLoadFailed(true)
+    })
     return () => { cancelled = true }
   }, [id])
 
@@ -77,6 +117,10 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         <Link href="/journal">Back to Journal</Link>
       </div>
     )
+  }
+
+  if (loadFailed) {
+    return <p role="alert" className="p-4">Could not load the review. Reload to try again.</p>
   }
 
   if (!data) return null
@@ -128,6 +172,31 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
             <p>{review.extracted.notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
             <p className="capitalize text-sm text-muted">{review.status}</p>
+            {missingInstanceCrop(review) !== null && (
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border border-bone bg-cream px-3 text-left text-sm font-medium disabled:opacity-50"
+                disabled={saving}
+                onClick={() => setQuickCreateId(review.id)}
+              >
+                No instance for {resolvedYear(review)}. Create instance
+              </button>
+            )}
+            {quickCreateId === review.id && review.resolvedCropTypeId !== null && (
+              <InstanceQuickCreate
+                cropTypeId={review.resolvedCropTypeId}
+                cropName={cropName}
+                year={resolvedYear(review)}
+                variety={review.extracted.eventType === 'nursery_pickup' ? review.extracted.variety ?? undefined : undefined}
+                nurseryName={review.extracted.eventType === 'nursery_pickup' ? review.extracted.nurseryName ?? undefined : undefined}
+                onCancel={() => setQuickCreateId(null)}
+                onCreated={async (instance) => {
+                  const saved = await savePendingExtraction(resolveInstances(extraction, [instance]))
+                  setData({ entry, extraction: saved, cropTypes, problemsById })
+                  setQuickCreateId(null)
+                }}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
               {review.status === 'pending' ? (
                 <>

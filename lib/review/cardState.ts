@@ -2,7 +2,8 @@ import type { EventReview } from '@/lib/db'
 
 export function canConfirm(review: EventReview): boolean {
   const { eventType } = review.extracted
-  return eventType === 'general' || eventType === 'lesson' || review.resolvedCropTypeId !== null
+  return eventType === 'general' || eventType === 'lesson' ||
+    (review.resolvedCropTypeId !== null && review.resolvedInstanceId !== null)
 }
 
 export function isReviewComplete(events: EventReview[]): boolean {
