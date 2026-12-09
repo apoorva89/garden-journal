@@ -1116,6 +1116,16 @@ the caller.
 **Consequences:** The review view (8e-3), the Edit Event screen's inline create (8e-4), and a future
 4c retrofit share one creation form and prefill contract.
 
+### D-117 — `general` event type is reserved for content with no crop
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-09
+**Phase:** 8e-4a
+**Context:** D-065 states "content with no crop becomes type `general`." The model was applying this rule only in one direction: crop-specific activities such as "Planted okra" were being classified as `general` rather than `observation`. D-065 defines what must become `general` but does not explicitly prohibit `general` for crop-specific content.
+**Decision:** The system instruction is tightened to state the rule in both directions: `general` is only used when the content has no specific crop; any crop-specific activity that does not fit a more specific type (`problem`, `fix`, `nursery_pickup`, `harvest`, `lesson`) uses `observation`.
+**Alternatives:** Leave D-065 as-is and treat misclassification as a model quality issue. Rejected: the ambiguity is in the prompt, not the model, and the fix is a one-line clarification.
+**Consequences:** Implementers writing the system instruction for 8e-4a must state the bidirectional rule. Existing test fixtures are unaffected; only future extractions change.
+
 ## Infrastructure & testing
 
 ### D-075 — next-pwa for the service worker
