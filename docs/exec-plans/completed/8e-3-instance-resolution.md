@@ -190,11 +190,22 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - [x] 2026-12-08 03:39 UTC — Passed lint, typecheck, 175 unit tests, the static and service-worker build, and all 182 Playwright tests against the production export.
 - [x] 2026-12-08 03:39 UTC — Committed the instance resolution, quick-create form, and architecture and decision updates in `032f6ba`.
 - [x] 2026-12-08 22:38 UTC — Added review coverage for a failed instance backfill and a retry after a failed link. Both cases passed in Chromium and WebKit. Set D-116 to Current as requested in review.
+- [x] 2026-12-08 — Reviewer A, round 1 (sha 1958e40): APPROVED. Non-blocking: `loadFailed` branch untested; retry-after-link-failure path untested.
+- [x] 2026-12-08 — Reviewer B, round 1 (sha 1958e40): APPROVED. Non-blocking: D-116 status "Draft for review" is not a valid DECISIONS.md status; correct value is "Current".
+- [x] 2026-12-08 — Reviewer A, round 2 (sha bd8ac5a): BLOCKING. Load-time backfill and quick-create callback write a full PendingExtraction from an earlier snapshot; a concurrent two-tab scenario could overwrite a confirmed or dismissed card status.
+- [x] 2026-12-08 — Reviewer B, round 2 (sha bd8ac5a): BLOCKING. (1) Concurrent two-tab submission of InstanceQuickCreate can create duplicate CropInstance records for the same crop and year. (2) Same stale-write concern as reviewer A.
+- [x] 2026-12-08 — Human decision: deferred both multi-tab concurrency findings to issue #126; no source changes in this phase. Both findings are outside the AC set and outside the single-user offline-first scope of 8e-3.
+- [x] 2026-12-08 — Reviewer A, round 3 (sha bd8ac5a): APPROVED. Deferred concurrency findings confirmed as outside the AC set. Non-blocking: `bd8ac5a` mixes D-116 status change and test coverage in one commit.
+- [x] 2026-12-08 — Reviewer B, round 3 (sha bd8ac5a): APPROVED. D-115 body now slightly stale (doesn't mention `resolvedInstanceId` requirement); forward-looking note and `ARCHITECTURE.md §2` cover intent. Multi-tab findings confirmed as not violating any §9 invariant.
+- [x] 2026-12-08 — Human APPROVED. Manual testing passed. Device and individual on-device checks were not enumerated.
+- [x] 2026-12-08 — CI passed: `test` (4m 44s, job 147877194226) and `deploy` (9s, job 147880141405).
 
 ## 10. Surprises & discoveries
 
 - 2026-12-08 03:35 UTC — ESLint hit ENOENT while Playwright recreated test-results. Resolved by rerunning lint with the results directory stable.
 - 2026-12-08 03:36 UTC — All instance-resolution browser cases passed. The full dev run had one WebKit navigation timeout on Settings. The two-worker dev rerun reproduced the timeout. Resolved for release verification by running against the production static export with the CI Playwright configuration. All 182 passed, including WebKit navigation and service worker coverage. The development-server timeout remains reproducible.
+- 2026-12-08 — Reviewer A round 2 blocking — load-time backfill and quick-create callback write a stale full extraction, potentially overwriting a confirmed or dismissed card status in a concurrent two-tab scenario. Deferred to issue #126, resolved 2026-12-08 by human decision.
+- 2026-12-08 — Reviewer B round 2 blocking — concurrent two-tab InstanceQuickCreate submission can create duplicate CropInstance records for the same crop and year. Deferred to issue #126, resolved 2026-12-08 by human decision.
 
 ## 11. Decision log
 
@@ -262,6 +273,9 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
   instance backfill is saved could show a Confirm action whose instance link is not durable.
   Alternative considered: render cards with the in-memory resolution after a failed write.
 
+- 2026-12-08: Deferred multi-tab stale-write and duplicate-instance findings to issue #126 rather than fixing in this phase. Both were raised as BLOCKING by reviewers A and B in round 2. The human approved the deferral on the basis that these are genuine concurrency edge cases outside the AC set; the app is single-user offline-first; `resolveInstances` already handles multiple instances deterministically; and no AC asserts single-tab-only behaviour. When issue #126 is picked up, regression tests should be written first.
+- 2026-12-08: Set D-116 status to `Current` in `docs/DECISIONS.md` (from non-standard "Draft for review"), prompted by Reviewer B round 1 non-blocking finding. The component is built and shipped; `Current` is the correct status per the DECISIONS.md status vocabulary. Applied in fix commit `bd8ac5a`.
+
 Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 > ### D-116 — `InstanceQuickCreate` shared component contract
@@ -286,6 +300,68 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+All nine acceptance criteria (AC-1 through AC-9) are implemented, tested, and passing in CI. `canConfirm` now requires `resolvedInstanceId !== null` for a non-general/non-lesson event with a resolved crop (AC-1). The review view resolves and persists the instance id on load (AC-2, AC-3, AC-8), renders a blocking notice with disabled Confirm when no instance exists (AC-3, AC-9), applies the earliest-instance tie-break (AC-8), skips the check for `general` and `lesson` cards (AC-6), and opens `InstanceQuickCreate` prefilled with crop, year, and optionally variety and nursery name (AC-4, AC-7). Creating an instance clears the notice, enables Confirm, and stores the id with no network call (AC-5); cancelling leaves the card blocked and creates no instance (AC-9). Two additional browser tests added in the fix round cover the `loadFailed` path and the retry-after-link-failure path. D-116 added to `docs/DECISIONS.md` (Status: Current). `ARCHITECTURE.md §2` and §4 updated for instance resolution and the new shared component.
+
+Nothing in the approved scope was deferred or dropped.
+
+### What differed from the plan
+
+Two browser tests (backfill failure, retry-link failure) were added beyond the original nine AC tests. These cover implementation decisions recorded in §11 and are classified as gap coverage, not scope changes.
+
+Multi-tab concurrency findings (stale-state overwrites, duplicate instances on concurrent submit) were raised as BLOCKING in review round 2 and deferred to issue #126 with human approval. No AC or delivered behaviour in the single-tab case was affected.
+
+### What went well
+
+- TDD was clean: test commits `2dcb819` and `8794e04` precede the source commit `032f6ba`; a failing baseline was confirmed before implementation began.
+- AC coverage was sufficient for review round 1 to find only gap-coverage issues (error handling paths), not AC failures.
+- Each AC had a test asserting observable state (stored `resolvedInstanceId`, UI visibility, Confirm enablement), not just function execution.
+- The fix round addressed all three non-blocking round-1 findings in a single commit.
+- Lint, typecheck, 175 unit tests, and production build passed on the first implementation attempt.
+- The multi-tab concurrency concern was identified, triaged, and deferred cleanly without requiring source changes.
+- CI `test` and `deploy` gates both passed on HEAD.
+
+### What was harder than expected
+
+- Two full review rounds were required because both reviewers independently raised a multi-tab concurrency concern in round 2 that was outside the AC set. Human triage was needed to close the BLOCKING verdict.
+- The first retro-writer attempt (2026-12-07T21:43:00Z) could not write to the portfolio files due to a Claude provider allowlist restriction, requiring an orchestrator-level correction and a re-run.
+- Multiple orchestration retries were required due to sandbox permission issues: branch creation denied (succeeded on retry with escalation), Chromium e2e launch failures, Claude session limit hit before a verdict, and an empty retro result rejected by the runner.
+
+### Process changes
+
+No `PROCESS IMPROVEMENT` entries were found in the orchestration-breaks log. The following improvements are proposed based on observations from this phase's runs:
+
+1. **`docs/flow/RUNBOOK.md`, Step 4.5** — The exec-plan commit check is already in the runbook text, but was not run before `gh pr create` in this phase, requiring a correction commit after the PR was opened (2026-12-07T20:13:36Z). Make the check a named sub-step ("4.5a — Verify exec plan is committed") with the shell command on its own line so it reads as a discrete gate rather than embedded prose.
+
+2. **`.flow/` Claude provider configuration for the retro-writer role** — The retro-writer prompt grants both `docs/portfolio-evidence.md` and `docs/portfolio-verified.md`, but the Claude provider allowlist for the retro-writer role permits writes only to the plan file. This caused the first retro-writer attempt to fail on portfolio writes and required an orchestrator-level correction (2026-12-07T21:43:00Z, 21:45:07Z, and the current re-run). Add `docs/portfolio-evidence.md` and `docs/portfolio-verified.md` to the allowed write paths in the retro-writer's Claude provider configuration.
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- Reviewer A, round 1 (sha 1958e40): two non-blocking gap findings — `loadFailed` path untested, retry-after-link-failure path untested. Both resolved in fix commit `bd8ac5a`. **VERIFIED** (fix report in PR comment history.)
+- Reviewer B, round 1 (sha 1958e40): one non-blocking finding — D-116 status "Draft for review" is non-standard; correct value is "Current". Resolved in `bd8ac5a`. **VERIFIED**
+- Reviewer A, round 2 (sha bd8ac5a): one BLOCKING finding — stale-state backfill could overwrite user decisions in a multi-tab scenario. Deferred to issue #126 by human decision. **VERIFIED** (human APPROVED verdict in PR comment history.)
+- Reviewer B, round 2 (sha bd8ac5a): two BLOCKING findings — (1) duplicate CropInstance on concurrent two-tab submit; (2) same stale-write concern. Both deferred to issue #126. **VERIFIED**
+- Reviewer A, round 3 non-blocking: `bd8ac5a` mixes D-116 status change and test coverage in one commit. Not addressed (commit already pushed). **INFERRED**
+- Reviewer B, round 3 non-blocking: D-115 body now slightly stale re: `resolvedInstanceId`. Not addressed in this PR; forward-looking note in D-115 and `ARCHITECTURE.md §2` cover intent. **INFERRED**
+
+**Human calls**
+
+- Human deferred multi-tab stale-write and duplicate-instance findings to issue #126 rather than requiring a source fix. This changed the round-2 BLOCKING verdict to APPROVED; rationale was that the findings are outside the phase's AC set and outside the offline-first single-user scope of 8e-3. **VERIFIED** (PR comment history.)
+
+**Pre-merge manual testing**
+
+- Four on-device checks listed in the PR body remained pending at review. The human reported manual testing passed (device and individual checks not enumerated). Device-specific verification remains unconfirmed. **INFERRED** (PR comment: "The project owner reports that manual testing passed"; no device or check list was supplied.)
+
+**Verification coverage**
+
+- None. All CI gates passed: `test` (4m 44s, job 147877194226) and `deploy` (9s, job 147880141405).
+
+**Improvements and follow-through**
+
+1. Runbook Step 4.5 exec-plan check (item 1 above) — **proposed**; not yet applied.
+2. Retro-writer Claude allowlist (item 2 above) — **proposed**; not yet applied. This gap caused the current re-run.
 </content>
 </invoke>
