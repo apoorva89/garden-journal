@@ -1096,6 +1096,26 @@ and duplicated as each sub-phase adds a condition.
 **Consequences:** The Confirm-enable and Done-gate rules have a single unit-tested source that
 successive 8e sub-phases build on.
 
+### D-116 — `InstanceQuickCreate` shared component contract
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-07
+**Phase:** 8e-3
+**Context:** D-051 specified a shared `InstanceQuickCreate` component but it was not realized in
+code. Phase 8e-3 needs it in the review view to create a crop's instance for the entry's year, and
+8e-4 ("create a new crop inline") and a future phase-4c nudge retrofit will reuse it.
+**Decision:** `components/crops/InstanceQuickCreate.tsx` is the shared instance-creation form. Its
+props are a required `cropTypeId: string`, a display `cropName: string`, and a prefilled
+`year: number`; optional `variety?: string` and `nurseryName?: string` prefill (source defaults to
+Nursery when a nursery name is supplied and Seed otherwise); and callbacks `onCreated(instance: CropInstance): void | Promise<void>` and
+`onCancel()`. It creates exactly one `CropInstance` via `createCropInstance` and never updates an
+existing one. It performs no crop-type search or crop-type creation; the `cropTypeId` is fixed by
+the caller.
+**Alternatives:** Inline the instance form per consumer (duplicates logic across the review view,
+8e-4, and 4c); extend `NewCropForm` (couples a quick-create to a full screen with crop-type search).
+**Consequences:** The review view (8e-3), the Edit Event screen's inline create (8e-4), and a future
+4c retrofit share one creation form and prefill contract.
+
 ## Infrastructure & testing
 
 ### D-075 — next-pwa for the service worker

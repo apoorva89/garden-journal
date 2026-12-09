@@ -52,7 +52,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8d-5 | Extraction wiring and read-only cards | 8d-1, 8d-3, 8d-4 | Done |
 | — | 8e-1 | Review outcomes and event photos schema | 8b | Done |
 | — | 8e-2 | Card states and Done gate | 8d-5 | Done |
-| 5 | 8e-3 | Instance resolution | 8e-2 | Not started |
+| — | 8e-3 | Instance resolution | 8e-2 | Done |
 | 6 | 8e-4 | Edit Event screen and Add missed event | 8e-2 | Not started |
 | 7 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4 | Not started |
 | 8 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
@@ -428,7 +428,7 @@ Done when:
 ### 8e-3: Instance resolution
 
 
-**Status:** Not started. **Depends on:** 8e-2.
+**Status:** Done. **Depends on:** 8e-2.
 **Decisions:** `DECISIONS.md` D-095, D-051, D-050.
 **Architecture:** `ARCHITECTURE.md` §9.
 

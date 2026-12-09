@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import type { EventReview } from '../lib/db'
+import type { CropInstance, EventReview, PendingExtraction } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -77,15 +77,17 @@ async function seedPendingExtraction(
   entryId: string,
   withCard = false,
   events?: EventReview[],
+  instances: CropInstance[] = [],
 ) {
   await page.evaluate(
-    ({ entryId, withCard, events }) => {
+    ({ entryId, withCard, events, instances }) => {
       return new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('garden-journal', 1)
         req.onerror = () => reject(req.error)
         req.onsuccess = () => {
           const db = req.result
-          const tx = db.transaction(['pendingExtractions', 'cropTypes', 'cropEvents'], 'readwrite')
+          const tx = db.transaction(['pendingExtractions', 'cropTypes', 'cropEvents', 'cropInstances'], 'readwrite')
+          for (const instance of instances) tx.objectStore('cropInstances').put(instance)
           if (withCard || events?.some(event => event.resolvedCropTypeId === 'tomato')) {
             tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
             tx.objectStore('cropEvents').put({
@@ -112,7 +114,7 @@ async function seedPendingExtraction(
         }
       })
     },
-    { entryId, withCard, events },
+    { entryId, withCard, events, instances },
   )
 }
 
@@ -881,6 +883,15 @@ test.describe('Read-only extraction review', () => {
   })
 })
 
+const tomatoInstance: CropInstance = {
+  id: 'tomato-instance',
+  cropTypeId: 'tomato',
+  year: 2026,
+  variety: 'Roma',
+  source: { type: 'nursery', name: 'Existing nursery' },
+  createdAt: '2026-05-01T12:00:00Z',
+}
+
 function reviewCard(
   notes: string,
   eventType: EventReview['extracted']['eventType'] = 'observation',
@@ -932,7 +943,7 @@ test.describe('Interactive review: card states and Done gate', () => {
   const reviewUrl = `${BASE}/journal/sync/?id=${id}`
 
   async function openReview(page: Page, events: EventReview[]) {
-    await seedPendingExtraction(page, id, false, events)
+    await seedPendingExtraction(page, id, false, events, [tomatoInstance])
     await page.goto(reviewUrl)
     await expect(page.getByText(entryText, { exact: true })).toBeVisible()
   }
@@ -1155,5 +1166,257 @@ test.describe('Interactive review: card states and Done gate', () => {
     await expect(alert).toContainText('Could not save')
     await expectPending(page, card)
     await expect(action(page, card, 'Confirm')).toBeEnabled()
+  })
+})
+
+test.describe('Interactive review: instance resolution', () => {
+  const id = 'instance-resolution'
+  const entryText = 'Garden observations about tomato plants'
+  const card = reviewCard('Checked the tomato plants', 'observation', 'tomato')
+  const pickup = {
+    ...card,
+    extracted: {
+      ...card.extracted,
+      eventType: 'nursery_pickup' as const,
+      variety: 'Sungold',
+      nurseryName: 'New nursery',
+    },
+  }
+
+  async function openReview(page: Page, events: EventReview[], instances: CropInstance[] = []) {
+    await seedPendingExtraction(page, id, false, events, instances)
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+    await expect(page.getByText(entryText, { exact: true })).toBeVisible()
+  }
+
+  function article(page: Page, event: EventReview = card) {
+    return page.getByRole('article').filter({
+      hasText: event.extracted.notes,
+    })
+  }
+
+  function confirm(page: Page, event: EventReview = card) {
+    return article(page, event).getByRole('button', { name: 'Confirm', exact: true })
+  }
+
+  function notice(page: Page, event: EventReview = card) {
+    return article(page, event).getByRole('button', { name: /instance/i })
+  }
+
+  async function expectStoredInstanceId(page: Page, event: EventReview, instanceId: string | null) {
+    await expect.poll(async () => {
+      const { events } = await storedInstanceReview(page)
+      return events.find(({ id }) => id === event.id)?.resolvedInstanceId
+    }).toBe(instanceId)
+  }
+
+  async function failNextReviewWrite(page: Page) {
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+        if (this.name === 'pendingExtractions') {
+          IDBObjectStore.prototype.put = put
+          throw new DOMException('Test failure writing pending extraction', 'UnknownError')
+        }
+        return put.apply(this, args)
+      }
+    })
+  }
+
+  async function storedInstanceReview(page: Page) {
+    return page.evaluate((entryId) => new Promise<{ events: EventReview[]; instances: CropInstance[] }>((resolve, reject) => {
+      const request = indexedDB.open('garden-journal', 1)
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction(['pendingExtractions', 'cropInstances'])
+        const extraction: IDBRequest<PendingExtraction> = tx.objectStore('pendingExtractions').get(entryId)
+        const instances: IDBRequest<CropInstance[]> = tx.objectStore('cropInstances').getAll()
+        tx.oncomplete = () => {
+          db.close()
+          resolve({ events: extraction.result.events, instances: instances.result })
+        }
+        tx.onabort = () => {
+          db.close()
+          reject(tx.error)
+        }
+      }
+    }), id)
+  }
+
+  async function openQuickCreate(page: Page, event: EventReview = card) {
+    await expect(notice(page, event)).toBeVisible()
+    await notice(page, event).click()
+    const form = page.getByRole('dialog')
+    await expect(form).toBeVisible()
+    return form
+  }
+
+  async function expectFixedCropAndYear(form: Awaited<ReturnType<typeof openQuickCreate>>) {
+    await expect(form.getByText('Tomato', { exact: true })).toBeVisible()
+    await expect(form.getByRole('combobox', { name: /crop|tomato/i })).toHaveCount(0)
+    await expect(form.getByRole('button', { name: /crop|tomato/i })).toHaveCount(0)
+    await expect(form.getByRole('button').filter({ hasText: /tomato/i })).toHaveCount(0)
+    await expect(form.getByLabel(/year/i)).toHaveValue(String(tomatoInstance.year))
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id, date: '2026-06-01', text: entryText }], {
+      latitude: 47.6062,
+      longitude: -122.3321,
+      aiProvider: 'anthropic',
+      aiModel: 'claude-sonnet-4-6',
+      apiKey: 'sk-ant-test',
+    })
+  })
+
+  test('a card whose crop has an instance for the year resolves it and shows no notice', async ({ page }) => {
+    await openReview(page, [pickup], [tomatoInstance])
+
+    await expectStoredInstanceId(page, pickup, tomatoInstance.id)
+    await expect(notice(page, pickup)).toHaveCount(0)
+    await expect(confirm(page, pickup)).toBeEnabled()
+    expect((await storedInstanceReview(page)).instances).toEqual([tomatoInstance])
+  })
+
+  test('a failed instance backfill shows a reload alert and leaves the review unlinked', async ({ page }) => {
+    await seedPendingExtraction(page, id, false, [card], [tomatoInstance])
+    await failNextReviewWrite(page)
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not load the review' }))
+      .toHaveText('Could not load the review. Reload to try again.')
+    await expect(confirm(page)).toHaveCount(0)
+    await expectStoredInstanceId(page, card, null)
+  })
+
+  test('a card whose crop has no instance for the year shows the blocking notice and disabled Confirm', async ({ page }) => {
+    await openReview(page, [card], [{ ...tomatoInstance, year: 2025 }])
+
+    await expect(notice(page)).toBeVisible()
+    await expect(confirm(page)).toBeDisabled()
+    await expectStoredInstanceId(page, card, null)
+  })
+
+  test('the notice opens InstanceQuickCreate prefilled with crop and year, and with nursery name and variety for a nursery pickup', async ({ page }) => {
+    await openReview(page, [pickup])
+
+    const form = await openQuickCreate(page, pickup)
+    await expectFixedCropAndYear(form)
+    await expect(form.getByLabel(/variety/i)).toHaveValue('Sungold')
+    await expect(form.getByRole('button', { name: 'Nursery', exact: true, pressed: true })).toBeVisible()
+    await expect(form.getByLabel(/nursery name/i)).toHaveValue('New nursery')
+  })
+
+  test('creating the instance clears the notice, enables Confirm, and stores resolvedInstanceId with no network call', async ({ page }) => {
+    await openReview(page, [card])
+    const form = await openQuickCreate(page)
+    const requests: string[] = []
+    await page.route(/^https:\/\/(api\.(openai|anthropic)\.com|[\w-]+\.open-meteo\.com)\//, route => {
+      requests.push(route.request().url())
+      return route.abort()
+    })
+    const before = await storedTimeline(page)
+
+    await form.getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
+
+    await expect(form).toBeHidden()
+    await expect(notice(page)).toHaveCount(0)
+    await expect(confirm(page)).toBeEnabled()
+    const { instances } = await storedInstanceReview(page)
+    expect(instances).toEqual([
+      expect.objectContaining({ cropTypeId: 'tomato', year: 2026, id: expect.any(String) }),
+    ])
+    await expectStoredInstanceId(page, card, instances[0].id)
+    expect(await storedTimeline(page)).toEqual(before)
+    expect(requests).toEqual([])
+  })
+
+  test('retrying a failed review link uses the already-created instance', async ({ page }) => {
+    await failNextReviewWrite(page)
+    await openReview(page, [card])
+    const form = await openQuickCreate(page)
+
+    await form.getByRole('button', { name: 'Create', exact: true }).click()
+
+    await expect(form.getByRole('alert')).toHaveText('Could not link the instance to the review. Try again.')
+    await expect(form.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await expectStoredInstanceId(page, card, null)
+    const { instances } = await storedInstanceReview(page)
+    expect(instances).toHaveLength(1)
+
+    await form.getByRole('button', { name: 'Retry', exact: true }).click()
+
+    await expect(form).toBeHidden()
+    await expect(notice(page)).toHaveCount(0)
+    await expect(confirm(page)).toBeEnabled()
+    await expectStoredInstanceId(page, card, instances[0].id)
+    expect((await storedInstanceReview(page)).instances).toEqual(instances)
+  })
+
+  test('general and lesson cards skip the instance check', async ({ page }) => {
+    const general = reviewCard('General note about the garden', 'general')
+    const lesson = reviewCard('Tomato lesson', 'lesson', 'tomato')
+    await openReview(page, [general, lesson])
+
+    for (const event of [general, lesson]) {
+      await expect(notice(page, event)).toHaveCount(0)
+      await expect(confirm(page, event)).toBeEnabled()
+      await expectStoredInstanceId(page, event, null)
+    }
+
+    // A matching instance must resolve an eligible card but still leave the lesson alone.
+    await openReview(page, [general, lesson, card], [tomatoInstance])
+    await expectStoredInstanceId(page, card, tomatoInstance.id)
+    for (const event of [general, lesson]) {
+      await expect(notice(page, event)).toHaveCount(0)
+      await expect(confirm(page, event)).toBeEnabled()
+      await expectStoredInstanceId(page, event, null)
+    }
+  })
+
+  test('the notice opens InstanceQuickCreate with blank variety and Seed source when no nursery name or variety was extracted', async ({ page }) => {
+    const emptyPickup = reviewCard('Picked up tomato plants', 'nursery_pickup', 'tomato')
+    await openReview(page, [card, emptyPickup])
+
+    for (const event of [card, emptyPickup]) {
+      const form = await openQuickCreate(page, event)
+      await expectFixedCropAndYear(form)
+      await expect(form.getByLabel(/variety/i)).toHaveValue('')
+      await expect(form.getByRole('button', { name: /seed/i, pressed: true })).toBeVisible()
+      await form.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(form).toBeHidden()
+    }
+  })
+
+  test('a crop with multiple instances for the year resolves deterministically to the earliest', async ({ page }) => {
+    const earliest = { ...tomatoInstance, id: 'b-earliest' }
+    const tied = { ...earliest, id: 'c-tied' }
+    const later = { ...earliest, id: 'a-later', createdAt: '2026-05-02T12:00:00Z' }
+    const instances = [tied, later, earliest]
+
+    await openReview(page, [card], instances)
+    await expectStoredInstanceId(page, card, earliest.id)
+    await page.reload()
+    await expect(confirm(page)).toBeEnabled()
+    await expectStoredInstanceId(page, card, earliest.id)
+
+    // Resolve again from a clean extraction to verify the persisted value did not mask a different choice.
+    await openReview(page, [card], instances)
+    await expectStoredInstanceId(page, card, earliest.id)
+  })
+
+  test('cancelling InstanceQuickCreate leaves the notice and disabled Confirm and creates no instance', async ({ page }) => {
+    await openReview(page, [card])
+
+    const form = await openQuickCreate(page)
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await expect(form).toBeHidden()
+    await expect(notice(page)).toBeVisible()
+    await expect(confirm(page)).toBeDisabled()
+    expect((await storedInstanceReview(page)).instances).toEqual([])
+    await expectStoredInstanceId(page, card, null)
   })
 })
