@@ -19,6 +19,9 @@ test('tab bar navigates between tabs', async ({ page }) => {
   await expect(page).toHaveURL(`${BASE}/settings/`)
   await page.waitForLoadState('networkidle')
 
+  // nextjs-portal intercepts pointer events in WebKit on the dev server; remove it before clicking
+  await page.evaluate(() => document.querySelector('nextjs-portal')?.remove())
+
   await page.getByRole('link', { name: 'Journal' }).click()
   await expect(page).toHaveURL(`${BASE}/journal/`)
 })
