@@ -448,7 +448,7 @@ Done when:
 ### 8e-4a: Edit Event screen
 
 **Status:** Not started. **Depends on:** 8e-2.
-**Decisions:** `DECISIONS.md` D-094, D-051, D-033, D-041, D-093.
+**Decisions:** `DECISIONS.md` D-094, D-051, D-033, D-041, D-093, D-117.
 **Architecture:** `ARCHITECTURE.md` §9.
 
 Scope: the Edit Event screen. No crop picker (8e-4b).
@@ -457,7 +457,7 @@ Scope: the Edit Event screen. No crop picker (8e-4b).
 - Problem linkage, shown only for Fix events; required — Confirm is disabled until a problem is linked. Lists committed open problems only; linking to in-session problem cards from the current review is 8e-4d. Shows an empty state when no open problems exist for the entry's year. Lesson filing, shown only for Lesson events.
 - Edits are stored beside the extraction and never overwrite it, so a confirmed-as-is event can be told apart from a confirmed-after-edit one (`DECISIONS.md` D-041). Saving returns the card to pending.
 - `EventReview.extracted` becomes nullable. A card's values are `extracted` overlaid with `edits`.
-- The extraction prompt's rule distinguishing `general` from `observation` is tightened: `general` is for notes with no specific crop; a crop-specific activity that fits no other type uses `observation` (`DECISIONS.md` D-093).
+- The extraction prompt's rule distinguishing `general` from `observation` is tightened: `general` is for notes with no specific crop; a crop-specific activity that fits no other type uses `observation` (`DECISIONS.md` D-117).
 
 Done when:
 
@@ -492,6 +492,7 @@ Scope: a manual way to add an event the AI missed, and the Confirm gate for manu
 
 - "Add missed event" adds a pending card with nothing pre-filled and opens the Edit screen. Leaving the screen without saving removes the new card. A manually added event takes the entry date, because the screen has no date field.
 - A manually added card has `extracted` null, and its values come from `edits`, which must hold at least an event type and notes.
+- Instance resolution (8e-3) applies to manually added cards once a crop is set via 8e-4b; no new instance-check logic is added in this phase.
 
 Done when:
 
