@@ -1578,12 +1578,13 @@ test.describe('Interactive review: Edit Event screen', () => {
   })
 
   test("Fix card shows the linked problem's notes after linking", async ({ page }) => {
-    await openReview(page, fix)
+    await openReview(page, fix, [otherProblem, problem])
     await expect(article(page).getByText(problem.notes, { exact: true })).toHaveCount(0)
     await openEdit(page)
     await linkage(page).selectOption(problem.id)
     await saveEdit(page)
     await expect(article(page).getByText(problem.notes, { exact: true })).toBeVisible()
+    await expect(article(page).getByText(otherProblem.notes, { exact: true })).toHaveCount(0)
   })
 
   test('Fix card with no open problems shows the empty state and keeps Confirm disabled', async ({ page }) => {
@@ -1758,10 +1759,11 @@ test.describe('Interactive review: Edit Event screen', () => {
   })
 
   test('Edit re-opens a Fix card with its linked problem pre-selected', async ({ page }) => {
-    await openReview(page, linkedFix)
+    await openReview(page, linkedFix, [otherProblem, problem])
     await openEdit(page)
     await cancelEdit(page)
     await openEdit(page)
+    await expect(linkage(page).getByRole('option', { name: otherProblem.notes, exact: true })).toHaveCount(1)
     await expect(linkage(page)).toHaveValue(problem.id)
   })
 
