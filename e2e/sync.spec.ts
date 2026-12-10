@@ -1502,6 +1502,20 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(dialog(page)).toHaveCount(0)
   }
 
+  test('Edit Event can scroll to Save on a short viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 300 })
+    await openReview(page, linkedFix, [problem, otherProblem])
+    await openEdit(page)
+    await expect(linkage(page)).toBeEnabled()
+    await notes(page).fill(editedNotes)
+    await expect(save(page)).not.toBeInViewport()
+
+    await dialog(page).evaluate((element) => { element.scrollTop = element.scrollHeight })
+    await expect(save(page)).toBeInViewport()
+    await saveEdit(page)
+    expect((await storedCard(page))?.edits?.notes).toBe(editedNotes)
+  })
+
   test('Edit shows the effective event type, notes, and read-only crop', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
