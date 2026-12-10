@@ -287,6 +287,13 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 
 ## 10. Surprises & discoveries
 
+- 2026-12-10 19:15 UTC — For 8e-5 planning, route commit writes by effective event type. A
+  card changed to `general` or `lesson` can still carry a `resolvedInstanceId` from its old
+  type. General and lesson filing should follow their own rules regardless of that id.
+- 2026-12-10 19:15 UTC — For 8e-5 planning, derive D-041's outcome by comparing saved edit
+  values with `extracted`. An edit can restore the extracted type after a prior save, leaving
+  an `edits` entry even when the effective type equals the extraction.
+
 - 2026-12-10 18:42 UTC — Resolved. ESLint reported ENOENT while Playwright recreated
   `test-results` during concurrent startup. The same lint command passed once the directory
   was stable.

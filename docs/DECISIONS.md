@@ -1126,7 +1126,7 @@ the caller.
 
 ### D-118 — Edit model: nullable `extracted`, the edits overlay, and the Fix Confirm gate
 **Type:** Technical
-**Status:** Draft for review
+**Status:** Current
 **Date:** 2026-12-09
 **Phase:** 8e-4a
 **Context:** The Edit Event screen lets the user change a reviewed event. Edits must be stored
