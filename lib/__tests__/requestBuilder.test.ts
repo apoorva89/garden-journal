@@ -160,17 +160,9 @@ describe('buildExtractionRequest', () => {
     expect(request.system).toContain('Fix')
     expect(request.system).toContain('Problem')
     expect(request.system).toContain('Routine care')
-    const rules = request.system.split('\n')
-    const generalRule = rules.find(line =>
-      /\bgeneral\b/i.test(line) && /\b(?:only|reserved)\b/i.test(line) &&
-      /\b(?:no|without)\s+(?:a\s+)?specific crop\b/i.test(line),
-    )
-    const observationRule = rules.find(line =>
-      /\bobservation\b/i.test(line) && /\bcrop-specific\b/i.test(line) &&
-      /(?:no (?:more specific|other)|(?:does not|doesn't) fit|fits none)/i.test(line),
-    )
-    expect.soft(generalRule, 'general is reserved for content with no specific crop').toBeDefined()
-    expect.soft(observationRule, 'crop-specific activity with no more specific type uses observation').toBeDefined()
+    const rules = request.system.replace(/["'`]/g, '').replace(/\s+/g, ' ')
+    expect.soft(rules).toMatch(/(?:^|[.!?] | - )Use general only (?:for content with|when there is) no specific crop\./i)
+    expect.soft(rules).toMatch(/(?:^|[.!?] | - )Use observation for crop-specific activit(?:y|ies) that fits? no (?:more specific|other) (?:event )?type\./i)
     expect(request.system).toContain('near-verbatim')
     expect(request.system).toContain('nurseryName')
     expect(request.system).toContain('variety')

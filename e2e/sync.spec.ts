@@ -1458,7 +1458,8 @@ test.describe('Interactive review: Edit Event screen', () => {
   const eventType = (page: Page) => dialog(page).getByLabel(/event type/i)
   const notes = (page: Page) => dialog(page).getByRole('textbox', { name: /notes/i })
   const linkage = (page: Page) => dialog(page).getByRole('combobox', { name: /problem/i })
-  const lessonFiling = (page: Page) => dialog(page).getByText(/lesson (?:filing|destination)|fil(?:e|ed|ing) (?:this lesson|under|as)/i)
+  const cropLessonDestination = (page: Page) => dialog(page).getByText(/^Filed under Tomato\.?$/i)
+  const generalLessonDestination = (page: Page) => dialog(page).getByText(/^Filed as a general lesson\.?$/i)
   const save = (page: Page) => dialog(page).getByRole('button', { name: 'Save', exact: true })
 
   async function openReview(
@@ -1510,6 +1511,7 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(dialog(page).getByRole('textbox', { name: /crop/i })).toHaveCount(0)
     await expect(dialog(page).getByRole('searchbox')).toHaveCount(0)
     await expect(dialog(page).getByRole('combobox', { name: /crop/i })).toHaveCount(0)
+    await expect(dialog(page).getByRole('button', { name: /^(?!(?:Save|Cancel|Close)$).*/i })).toHaveCount(0)
   })
 
   test('Edit re-opens with the previously saved effective values', async ({ page }) => {
@@ -1596,12 +1598,20 @@ test.describe('Interactive review: Edit Event screen', () => {
   test('lesson-filing control appears only for lesson events', async ({ page }) => {
     await openReview(page, { ...observation, edits: { eventType: 'lesson' } })
     await openEdit(page)
-    await expect(lessonFiling(page)).toBeVisible()
+    await expect(cropLessonDestination(page)).toBeVisible()
+    await expect(generalLessonDestination(page)).toHaveCount(0)
     await cancelEdit(page)
 
-    await openReview(page)
+    await openReview(page, { ...reviewCard(originalNotes), edits: { eventType: 'lesson' } })
     await openEdit(page)
-    await expect(lessonFiling(page)).toHaveCount(0)
+    await expect(generalLessonDestination(page)).toBeVisible()
+    await expect(cropLessonDestination(page)).toHaveCount(0)
+    await cancelEdit(page)
+
+    await openReview(page, { ...observation, extracted: { ...observation.extracted, eventType: 'lesson' }, edits: { eventType: 'observation' } })
+    await openEdit(page)
+    await expect(cropLessonDestination(page)).toHaveCount(0)
+    await expect(generalLessonDestination(page)).toHaveCount(0)
   })
 
   test('instance-resolution notice follows the effective event type', async ({ page }) => {
@@ -1643,6 +1653,31 @@ test.describe('Interactive review: Edit Event screen', () => {
   test('editing and saving a card leaves cropEvents, generalNotes, and CropType.lessons unchanged', async ({ page }) => {
     await openReview(page)
     const before = await storedTimeline(page)
+    const writtenStores = await page.evaluateHandle(() => {
+      const stores = new Set<string>()
+      function recordWrite(store: IDBObjectStore) {
+        if (store.transaction.db.name === 'garden-journal') {
+          stores.add(store.name)
+        }
+      }
+
+      for (const method of ['add', 'put', 'delete', 'clear'] as const) {
+        const original = IDBObjectStore.prototype[method]
+        IDBObjectStore.prototype[method] = function (this: IDBObjectStore, ...args: unknown[]) {
+          recordWrite(this)
+          return Reflect.apply(original, this, args)
+        }
+      }
+      for (const method of ['update', 'delete'] as const) {
+        const original = IDBCursor.prototype[method]
+        IDBCursor.prototype[method] = function (this: IDBCursor, ...args: unknown[]) {
+          const source = this.source
+          recordWrite(source instanceof IDBIndex ? source.objectStore : source)
+          return Reflect.apply(original, this, args)
+        }
+      }
+      return stores
+    })
     const externalRequests: string[] = []
     await page.route('**/*', route => {
       if (new URL(route.request().url()).origin === new URL(page.url()).origin) return route.continue()
@@ -1659,6 +1694,7 @@ test.describe('Interactive review: Edit Event screen', () => {
       status: 'pending',
     })
     expect(await storedTimeline(page)).toEqual(before)
+    expect(await writtenStores.evaluate(stores => [...stores])).toEqual(['pendingExtractions'])
     expect(externalRequests).toEqual([])
   })
 
@@ -1712,11 +1748,13 @@ test.describe('Interactive review: Edit Event screen', () => {
   test('lesson-filing control appears and disappears as the type picker changes within one Edit session', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
-    await expect(lessonFiling(page)).toHaveCount(0)
+    await expect(cropLessonDestination(page)).toHaveCount(0)
+    await expect(generalLessonDestination(page)).toHaveCount(0)
     await eventType(page).selectOption('lesson')
-    await expect(lessonFiling(page)).toBeVisible()
+    await expect(cropLessonDestination(page)).toBeVisible()
     await eventType(page).selectOption('observation')
-    await expect(lessonFiling(page)).toHaveCount(0)
+    await expect(cropLessonDestination(page)).toHaveCount(0)
+    await expect(generalLessonDestination(page)).toHaveCount(0)
   })
 
   test('Edit re-opens a Fix card with its linked problem pre-selected', async ({ page }) => {
