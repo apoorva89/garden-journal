@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import EditEvent from '@/components/journal/EditEvent'
 import InstanceQuickCreate from '@/components/crops/InstanceQuickCreate'
 import { SYNC_FRAGMENT, useSyncFragment } from '@/components/journal/syncFragment'
 import {
@@ -14,7 +15,7 @@ import {
   savePendingExtraction,
 } from '@/lib/db'
 import type { CardStatus, JournalEntry, PendingExtraction, CropType, CropEvent, CropInstance, EventReview } from '@/lib/db'
-import { canConfirm, isReviewComplete } from '@/lib/review/cardState'
+import { canConfirm, effectiveEvent, isReviewComplete } from '@/lib/review/cardState'
 
 const cardButtonClass = 'min-h-11 rounded-full border border-bone px-4 text-sm font-medium disabled:opacity-50'
 
@@ -23,8 +24,8 @@ function formatEventType(eventType: string): string {
 }
 
 function missingInstanceCrop(review: EventReview): string | null {
-  const { eventType } = review.extracted
-  return eventType !== 'general' && eventType !== 'lesson' && review.resolvedInstanceId === null
+  const { eventType } = effectiveEvent(review)
+  return eventType && eventType !== 'general' && eventType !== 'lesson' && review.resolvedInstanceId === null
     ? review.resolvedCropTypeId
     : null
 }
@@ -67,6 +68,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const [data, setData] = useState<ReviewData | null>(null)
   const [empty, setEmpty] = useState(!id)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
   const [quickCreateId, setQuickCreateId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -147,6 +149,22 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     }
   }
 
+  async function saveEdit(previous: EventReview, edited: EventReview, problem?: CropEvent) {
+    const updated = {
+      ...extraction,
+      events: extraction.events.map((review) => review.id === edited.id ? edited : review),
+    }
+    const cropId = missingInstanceCrop(edited)
+    const resolved = cropId !== null && missingInstanceCrop(previous) === null
+      ? resolveInstances(updated, await getCropInstancesByType(cropId))
+      : updated
+    const saved = await savePendingExtraction(resolved)
+    const updatedProblems = new Map(problemsById)
+    if (problem) updatedProblems.set(problem.id, problem)
+    setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems })
+    setEditId(null)
+  }
+
   return (
     <div className="p-4 flex flex-col gap-4 text-ink">
       <Link
@@ -157,9 +175,11 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       </Link>
       <p className="whitespace-pre-wrap">{entry.text}</p>
       {extraction.events.map((review) => {
-        const cropName = review.resolvedCropTypeId
-          ? (cropNameById.get(review.resolvedCropTypeId) ?? 'General')
-          : 'General'
+        const { eventType, notes, variety, nurseryName } = effectiveEvent(review)
+        const resolvedCropName = review.resolvedCropTypeId === null
+          ? undefined
+          : cropNameById.get(review.resolvedCropTypeId)
+        const cropName = resolvedCropName ?? 'General'
         const problem = review.resolvedLinkedProblemId
           ? problemsById.get(review.resolvedLinkedProblemId)
           : undefined
@@ -167,9 +187,9 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           <article key={review.id} className="border border-bone rounded bg-surface p-3 flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <span>{cropName}</span>
-              <span className="rounded px-1 text-xs bg-weather text-forest">{formatEventType(review.extracted.eventType)}</span>
+              <span className="rounded px-1 text-xs bg-weather text-forest">{eventType && formatEventType(eventType)}</span>
             </div>
-            <p>{review.extracted.notes}</p>
+            <p>{notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
             <p className="capitalize text-sm text-muted">{review.status}</p>
             {missingInstanceCrop(review) !== null && (
@@ -187,8 +207,8 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 cropTypeId={review.resolvedCropTypeId}
                 cropName={cropName}
                 year={resolvedYear(review)}
-                variety={review.extracted.eventType === 'nursery_pickup' ? review.extracted.variety ?? undefined : undefined}
-                nurseryName={review.extracted.eventType === 'nursery_pickup' ? review.extracted.nurseryName ?? undefined : undefined}
+                variety={eventType === 'nursery_pickup' ? variety ?? undefined : undefined}
+                nurseryName={eventType === 'nursery_pickup' ? nurseryName ?? undefined : undefined}
                 onCancel={() => setQuickCreateId(null)}
                 onCreated={async (instance) => {
                   const saved = await savePendingExtraction(resolveInstances(extraction, [instance]))
@@ -197,7 +217,20 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 }}
               />
             )}
+            {editId === review.id && (
+              <EditEvent
+                review={review}
+                cropName={review.resolvedCropTypeId === null ? undefined : resolvedCropName ?? 'Unknown crop'}
+                linkedProblem={problem}
+                year={Number(entry.date.slice(0, 4))}
+                onSave={(edited, linkedProblem) => saveEdit(review, edited, linkedProblem)}
+                onCancel={() => setEditId(null)}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
+              <button type="button" className={cardButtonClass} disabled={saving} onClick={() => setEditId(review.id)}>
+                Edit
+              </button>
               {review.status === 'pending' ? (
                 <>
                   <button

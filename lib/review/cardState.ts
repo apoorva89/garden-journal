@@ -1,7 +1,12 @@
 import type { EventReview } from '@/lib/db'
 
+export function effectiveEvent({ extracted, edits }: EventReview) {
+  return { ...extracted, ...edits }
+}
+
 export function canConfirm(review: EventReview): boolean {
-  const { eventType } = review.extracted
+  const { eventType } = effectiveEvent(review)
+  if (!eventType || (eventType === 'fix' && review.resolvedLinkedProblemId === null)) return false
   return eventType === 'general' || eventType === 'lesson' ||
     (review.resolvedCropTypeId !== null && review.resolvedInstanceId !== null)
 }

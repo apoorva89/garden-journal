@@ -101,7 +101,7 @@ export type CardStatus = 'pending' | 'confirmed' | 'dismissed'
 export interface EventReview {
   id: string
   status: CardStatus
-  extracted: ExtractedEvent
+  extracted: ExtractedEvent | null
   resolvedCropTypeId: string | null
   resolvedInstanceId: string | null
   resolvedLinkedProblemId: string | null

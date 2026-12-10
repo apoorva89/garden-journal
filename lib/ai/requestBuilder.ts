@@ -36,7 +36,7 @@ Extraction rules:
 - A Fix event requires a previously identified Problem. Do not create a Fix without a linked open Problem.
 - Routine care (watering, scheduled fertilizing, staking) is not extracted unless otherwise noteworthy.
 - Extract at most one event per crop per sentence.
-- Content that does not concern any specific crop becomes type "general".
+- Content that does not concern any specific crop becomes type "general". Use "general" only for content with no specific crop. Use "observation" for crop-specific activity that fits no more specific type. The more specific types are "problem", "fix", "nursery_pickup", "harvest", and "lesson".
 - Notes must be near-verbatim excerpts from the entry text. Do not paraphrase or invent detail.
 - Set nurseryName and variety only when the text explicitly states them; otherwise set both to null.`
 
