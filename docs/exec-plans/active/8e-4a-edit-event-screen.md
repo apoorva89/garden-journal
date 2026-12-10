@@ -284,6 +284,14 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - [x] 2026-12-10 18:46 UTC — The production-export Playwright run passed all 226 tests across
   Chromium and WebKit, including both service-worker registration checks. Recorded local evidence
   and pending installed-app checks for the PR.
+- [x] 2026-12-10 19:15 UTC — PR review: the prompt test failed because the standalone observation
+  rule was missing (`01efa06`) and passed after the rule was split out (`c6bc785`). The short
+  viewport test reached Save and persisted an edit on Chromium and WebKit before any dialog
+  changes. The reported clipping remains pending installed-app verification.
+- [x] 2026-12-10 19:18 UTC — Lint, standalone TypeScript, all 178 unit tests, and the production
+  build passed. Production Playwright reported 227 passed and one flaky WebKit test. The
+  offline reload test timed out waiting for the service-worker controller on its first two
+  attempts, passed on retry, and passed on a standalone run with retries disabled.
 
 ## 10. Surprises & discoveries
 
