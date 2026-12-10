@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import type { CropInstance, EventReview, PendingExtraction } from '../lib/db'
+import type { CropEvent, CropInstance, EventReview, PendingExtraction } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -78,9 +78,10 @@ async function seedPendingExtraction(
   withCard = false,
   events?: EventReview[],
   instances: CropInstance[] = [],
+  problems?: CropEvent[],
 ) {
   await page.evaluate(
-    ({ entryId, withCard, events, instances }) => {
+    ({ entryId, withCard, events, instances, problems }) => {
       return new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('garden-journal', 1)
         req.onerror = () => reject(req.error)
@@ -90,12 +91,13 @@ async function seedPendingExtraction(
           for (const instance of instances) tx.objectStore('cropInstances').put(instance)
           if (withCard || events?.some(event => event.resolvedCropTypeId === 'tomato')) {
             tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
-            tx.objectStore('cropEvents').put({
+            if (problems === undefined) tx.objectStore('cropEvents').put({
               id: 'problem', cropInstanceId: 'tomato-instance', date: '2026-06-01',
               year: 2026, type: 'problem', notes: 'Spotted leaves', resolved: false,
               linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
             })
           }
+          for (const problem of problems ?? []) tx.objectStore('cropEvents').put(problem)
           tx.objectStore('pendingExtractions').put({
             entryId,
             events: events ?? (withCard ? [{
@@ -114,7 +116,7 @@ async function seedPendingExtraction(
         }
       })
     },
-    { entryId, withCard, events, instances },
+    { entryId, withCard, events, instances, problems },
   )
 }
 
@@ -691,7 +693,7 @@ test.describe('SyncSheet re-run: synced weather stays synced (issue #49 TC-2)', 
 })
 
 async function storedReviewData(page: Page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+  return page.evaluate(() => new Promise<{ entries: unknown[]; logs: unknown[]; extractions: PendingExtraction[] }>((resolve, reject) => {
     const request = indexedDB.open('garden-journal', 1)
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
@@ -892,11 +894,13 @@ const tomatoInstance: CropInstance = {
   createdAt: '2026-05-01T12:00:00Z',
 }
 
+type ExtractedReviewCard = EventReview & { extracted: NonNullable<EventReview['extracted']> }
+
 function reviewCard(
   notes: string,
-  eventType: EventReview['extracted']['eventType'] = 'observation',
+  eventType: NonNullable<EventReview['extracted']>['eventType'] = 'observation',
   resolvedCropTypeId: string | null = null,
-): EventReview {
+): ExtractedReviewCard {
   return {
     id: notes,
     status: 'pending',
@@ -948,7 +952,7 @@ test.describe('Interactive review: card states and Done gate', () => {
     await expect(page.getByText(entryText, { exact: true })).toBeVisible()
   }
 
-  function action(page: Page, card: EventReview, name: string) {
+  function action(page: Page, card: ExtractedReviewCard, name: string) {
     return page.getByRole('article')
       .filter({ has: page.getByText(card.extracted.notes, { exact: true }) })
       .getByRole('button', { name, exact: true })
@@ -958,7 +962,7 @@ test.describe('Interactive review: card states and Done gate', () => {
     return page.getByRole('button', { name: 'Done', exact: true })
   }
 
-  async function expectPending(page: Page, card: EventReview) {
+  async function expectPending(page: Page, card: ExtractedReviewCard) {
     await expect(action(page, card, 'Dismiss')).toBeEnabled()
     await expect(action(page, card, 'Undo confirmation')).toHaveCount(0)
     await expect(action(page, card, 'Undo dismissal')).toHaveCount(0)
@@ -1189,17 +1193,17 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(page.getByText(entryText, { exact: true })).toBeVisible()
   }
 
-  function article(page: Page, event: EventReview = card) {
+  function article(page: Page, event: ExtractedReviewCard = card) {
     return page.getByRole('article').filter({
       hasText: event.extracted.notes,
     })
   }
 
-  function confirm(page: Page, event: EventReview = card) {
+  function confirm(page: Page, event: ExtractedReviewCard = card) {
     return article(page, event).getByRole('button', { name: 'Confirm', exact: true })
   }
 
-  function notice(page: Page, event: EventReview = card) {
+  function notice(page: Page, event: ExtractedReviewCard = card) {
     return article(page, event).getByRole('button', { name: /instance/i })
   }
 
@@ -1244,7 +1248,7 @@ test.describe('Interactive review: instance resolution', () => {
     }), id)
   }
 
-  async function openQuickCreate(page: Page, event: EventReview = card) {
+  async function openQuickCreate(page: Page, event: ExtractedReviewCard = card) {
     await expect(notice(page, event)).toBeVisible()
     await notice(page, event).click()
     const form = page.getByRole('dialog')
@@ -1418,5 +1422,331 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(confirm(page)).toBeDisabled()
     expect((await storedInstanceReview(page)).instances).toEqual([])
     await expectStoredInstanceId(page, card, null)
+  })
+})
+
+test.describe('Interactive review: Edit Event screen', () => {
+  const id = 'edit-event'
+  const entryText = 'Garden notes to edit'
+  const originalNotes = 'Checked the tomato leaves'
+  const editedNotes = 'Prune the lower tomato leaves sooner'
+  const observation = {
+    ...reviewCard(originalNotes, 'observation', 'tomato'),
+    resolvedInstanceId: tomatoInstance.id,
+  }
+  const fix = { ...reviewCard('Removed damaged leaves', 'fix', 'tomato'), resolvedInstanceId: tomatoInstance.id }
+  const problem: CropEvent = {
+    id: 'leaf-spots',
+    entryId: 'earlier-entry',
+    cropInstanceId: tomatoInstance.id,
+    date: '2026-05-25',
+    year: 2026,
+    type: 'problem',
+    notes: 'Spotted leaves on the lower branches',
+    resolved: false,
+    linkedProblemId: null,
+    photos: [],
+    weatherC: null,
+    weatherIcon: null,
+  }
+  const otherProblem = { ...problem, id: 'leaf-curl', notes: 'Curling leaves near the stem' }
+  const linkedFix = { ...fix, resolvedLinkedProblemId: problem.id }
+
+  const article = (page: Page) => page.getByRole('article')
+  const confirm = (page: Page) => article(page).getByRole('button', { name: 'Confirm', exact: true })
+  const dialog = (page: Page) => page.getByRole('dialog')
+  const eventType = (page: Page) => dialog(page).getByLabel(/event type/i)
+  const notes = (page: Page) => dialog(page).getByRole('textbox', { name: /notes/i })
+  const linkage = (page: Page) => dialog(page).getByRole('combobox', { name: /problem/i })
+  const lessonFiling = (page: Page) => dialog(page).getByText(/lesson (?:filing|destination)|fil(?:e|ed|ing) (?:this lesson|under|as)/i)
+  const save = (page: Page) => dialog(page).getByRole('button', { name: 'Save', exact: true })
+
+  async function openReview(
+    page: Page,
+    card: EventReview = observation,
+    problems: CropEvent[] = [problem],
+    instances: CropInstance[] = [tomatoInstance],
+  ) {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id, date: '2026-06-01', text: entryText }], {
+      latitude: 47.6062,
+      longitude: -122.3321,
+      aiProvider: 'anthropic',
+      aiModel: 'claude-sonnet-4-6',
+      apiKey: 'sk-ant-test',
+    })
+    await seedPendingExtraction(page, id, false, [card], instances, problems)
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+    await expect(page.getByText(entryText, { exact: true })).toBeVisible()
+  }
+
+  async function storedCard(page: Page) {
+    const { extractions } = await storedReviewData(page)
+    return extractions.find(extraction => extraction.entryId === id)?.events[0]
+  }
+
+  async function openEdit(page: Page) {
+    await expect(article(page).getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
+    await article(page).getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(dialog(page)).toBeVisible()
+  }
+
+  async function saveEdit(page: Page) {
+    await save(page).click()
+    await expect(dialog(page)).toHaveCount(0)
+  }
+
+  async function cancelEdit(page: Page) {
+    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog(page)).toHaveCount(0)
+  }
+
+  test('Edit shows the effective event type, notes, and read-only crop', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(eventType(page)).toHaveValue('observation')
+    await expect(notes(page)).toHaveValue(originalNotes)
+    await expect(dialog(page).getByText('Tomato', { exact: true })).toBeVisible()
+    await expect(dialog(page).getByRole('textbox', { name: /crop/i })).toHaveCount(0)
+    await expect(dialog(page).getByRole('searchbox')).toHaveCount(0)
+    await expect(dialog(page).getByRole('combobox', { name: /crop/i })).toHaveCount(0)
+  })
+
+  test('Edit re-opens with the previously saved effective values', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+
+    await openEdit(page)
+    await expect(eventType(page)).toHaveValue('lesson')
+    await expect(notes(page)).toHaveValue(editedNotes)
+  })
+
+  for (const status of ['confirmed', 'dismissed'] as const) {
+    test(`saving stores edits beside extracted and returns a confirmed or dismissed card to pending (${status})`, async ({ page }) => {
+      await openReview(page, { ...observation, status })
+      const undo = status === 'confirmed' ? 'Undo confirmation' : 'Undo dismissal'
+      await expect(article(page).getByRole('button', { name: undo })).toBeVisible()
+      await openEdit(page)
+      await eventType(page).selectOption('lesson')
+      await notes(page).fill(editedNotes)
+      await saveEdit(page)
+      await expect.poll(() => storedCard(page)).toMatchObject({
+        extracted: observation.extracted,
+        edits: { eventType: 'lesson', notes: editedNotes },
+        status: 'pending',
+      })
+      expect((await storedCard(page))?.extracted).toEqual(observation.extracted)
+      await expect(confirm(page)).toBeEnabled()
+    })
+  }
+
+  test('Cancel discards unsaved changes and leaves the card unchanged', async ({ page }) => {
+    const card: EventReview = { ...observation, status: 'confirmed', edits: { notes: 'Previously edited notes' } }
+    await openReview(page, card)
+    await openEdit(page)
+    await eventType(page).selectOption('fix')
+    await notes(page).fill(editedNotes)
+    await linkage(page).selectOption(problem.id)
+    await cancelEdit(page)
+    expect(await storedCard(page)).toEqual(card)
+    await expect(article(page).getByText('Previously edited notes', { exact: true })).toBeVisible()
+    await expect(article(page).getByRole('button', { name: 'Undo confirmation' })).toBeVisible()
+  })
+
+  test('Fix card: problem linkage lists open problems, gates Confirm, and stores the linked id', async ({ page }) => {
+    await openReview(page, fix, [
+      problem,
+      otherProblem,
+      { ...problem, id: 'old-problem', year: 2025, date: '2025-05-25', notes: 'Last year leaf spots' },
+      { ...problem, id: 'resolved-problem', resolved: true, notes: 'Resolved leaf spots' },
+    ])
+    await expect(confirm(page)).toBeDisabled()
+    await openEdit(page)
+    for (const openProblem of [problem, otherProblem]) {
+      await expect(linkage(page).getByRole('option', { name: openProblem.notes })).toHaveCount(1)
+    }
+    await expect(linkage(page).getByRole('option', { name: /last year leaf spots|resolved leaf spots/i })).toHaveCount(0)
+    await linkage(page).selectOption(problem.id)
+    await saveEdit(page)
+    await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(problem.id)
+    await expect(confirm(page)).toBeEnabled()
+  })
+
+  test("Fix card shows the linked problem's notes after linking", async ({ page }) => {
+    await openReview(page, fix)
+    await expect(article(page).getByText(problem.notes, { exact: true })).toHaveCount(0)
+    await openEdit(page)
+    await linkage(page).selectOption(problem.id)
+    await saveEdit(page)
+    await expect(article(page).getByText(problem.notes, { exact: true })).toBeVisible()
+  })
+
+  test('Fix card with no open problems shows the empty state and keeps Confirm disabled', async ({ page }) => {
+    await openReview(page, fix, [{ ...problem, year: 2025, date: '2025-05-25' }])
+    await openEdit(page)
+    await expect(dialog(page).getByText(/no (committed )?open problems/i)).toBeVisible()
+    await cancelEdit(page)
+    await expect(confirm(page)).toBeDisabled()
+    expect((await storedCard(page))?.resolvedLinkedProblemId).toBeNull()
+  })
+
+  test('lesson-filing control appears only for lesson events', async ({ page }) => {
+    await openReview(page, { ...observation, edits: { eventType: 'lesson' } })
+    await openEdit(page)
+    await expect(lessonFiling(page)).toBeVisible()
+    await cancelEdit(page)
+
+    await openReview(page)
+    await openEdit(page)
+    await expect(lessonFiling(page)).toHaveCount(0)
+  })
+
+  test('instance-resolution notice follows the effective event type', async ({ page }) => {
+    await openReview(page, { ...observation, resolvedInstanceId: null }, [], [])
+    const notice = article(page).getByRole('button', { name: /no instance.*create instance/i })
+    await expect(notice).toBeVisible()
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await saveEdit(page)
+    await expect(notice).toHaveCount(0)
+  })
+
+  test('review card shows the edited effective type and notes after save', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect(article(page).getByText('Lesson', { exact: true })).toBeVisible()
+    await expect(article(page).getByText(editedNotes, { exact: true })).toBeVisible()
+    await expect(article(page).getByText('Observation', { exact: true })).toHaveCount(0)
+    await expect(article(page).getByText(originalNotes, { exact: true })).toHaveCount(0)
+  })
+
+  test("changing a card's type to fix in the Edit screen gates Confirm on the review card until a problem is linked", async ({ page }) => {
+    await openReview(page)
+    await expect(confirm(page)).toBeEnabled()
+    await openEdit(page)
+    await eventType(page).selectOption('fix')
+    await saveEdit(page)
+    await expect(confirm(page)).toBeDisabled()
+
+    await openEdit(page)
+    await linkage(page).selectOption(problem.id)
+    await saveEdit(page)
+    await expect(confirm(page)).toBeEnabled()
+  })
+
+  test('editing and saving a card leaves cropEvents, generalNotes, and CropType.lessons unchanged', async ({ page }) => {
+    await openReview(page)
+    const before = await storedTimeline(page)
+    const externalRequests: string[] = []
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === new URL(page.url()).origin) return route.continue()
+      externalRequests.push(route.request().url())
+      return route.abort()
+    })
+
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      edits: { eventType: 'lesson', notes: editedNotes },
+      status: 'pending',
+    })
+    expect(await storedTimeline(page)).toEqual(before)
+    expect(externalRequests).toEqual([])
+  })
+
+  test("changing a fix card's type to a non-fix type and saving clears resolvedLinkedProblemId", async ({ page }) => {
+    await openReview(page, linkedFix)
+    await openEdit(page)
+    await eventType(page).selectOption('observation')
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedLinkedProblemId: null,
+      edits: { eventType: 'observation' },
+    })
+  })
+
+  test('Save is disabled until a value changes and a no-change Edit leaves the card unchanged', async ({ page }) => {
+    const card: EventReview = { ...linkedFix, status: 'confirmed', edits: { notes: editedNotes } }
+    await openReview(page, card, [problem, otherProblem])
+    await openEdit(page)
+    await expect(save(page)).toBeDisabled()
+
+    await eventType(page).selectOption('lesson')
+    await expect(save(page)).toBeEnabled()
+    await eventType(page).selectOption('fix')
+    await expect(save(page)).toBeDisabled()
+
+    await notes(page).fill('Temporary change')
+    await expect(save(page)).toBeEnabled()
+    await notes(page).fill(editedNotes)
+    await expect(save(page)).toBeDisabled()
+
+    await linkage(page).selectOption(otherProblem.id)
+    await expect(save(page)).toBeEnabled()
+    await linkage(page).selectOption(problem.id)
+    await expect(save(page)).toBeDisabled()
+
+    await cancelEdit(page)
+    expect(await storedCard(page)).toEqual(card)
+    await expect(article(page).getByRole('button', { name: 'Undo confirmation' })).toBeVisible()
+  })
+
+  test('problem-linkage control appears and disappears as the type picker changes within one Edit session', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(linkage(page)).toHaveCount(0)
+    await eventType(page).selectOption('fix')
+    await expect(linkage(page)).toBeVisible()
+    await eventType(page).selectOption('observation')
+    await expect(linkage(page)).toHaveCount(0)
+  })
+
+  test('lesson-filing control appears and disappears as the type picker changes within one Edit session', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(lessonFiling(page)).toHaveCount(0)
+    await eventType(page).selectOption('lesson')
+    await expect(lessonFiling(page)).toBeVisible()
+    await eventType(page).selectOption('observation')
+    await expect(lessonFiling(page)).toHaveCount(0)
+  })
+
+  test('Edit re-opens a Fix card with its linked problem pre-selected', async ({ page }) => {
+    await openReview(page, linkedFix)
+    await openEdit(page)
+    await cancelEdit(page)
+    await openEdit(page)
+    await expect(linkage(page)).toHaveValue(problem.id)
+  })
+
+  test('notes-only save on a Fix card preserves resolvedLinkedProblemId', async ({ page }) => {
+    await openReview(page, linkedFix)
+    await openEdit(page)
+    await expect(eventType(page)).toHaveValue('fix')
+    await expect(linkage(page)).toHaveValue(problem.id)
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedLinkedProblemId: problem.id,
+      edits: { notes: editedNotes },
+    })
+    await expect(confirm(page)).toBeEnabled()
+  })
+
+  test("re-linking a Fix card to a different open problem stores the new problem's id", async ({ page }) => {
+    await openReview(page, linkedFix, [problem, otherProblem])
+    await openEdit(page)
+    await expect(linkage(page)).toHaveValue(problem.id)
+    await linkage(page).selectOption(otherProblem.id)
+    await saveEdit(page)
+    await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(otherProblem.id)
   })
 })
