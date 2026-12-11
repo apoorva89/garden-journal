@@ -53,7 +53,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-1 | Review outcomes and event photos schema | 8b | Done |
 | — | 8e-2 | Card states and Done gate | 8d-5 | Done |
 | — | 8e-3 | Instance resolution | 8e-2 | Done |
-| 6 | 8e-4a | Edit Event screen | 8e-2 | Not started |
+| — | 8e-4a | Edit Event screen | 8e-2 | Done |
 | 7 | 8e-4b | Crop picker for Edit screen | 8e-4a | Not started |
 | 8 | 8e-4c | Add missed event and manual Confirm gate | 8e-4a | Not started |
 | 9 | 8e-4d | Cross-card problem linkage | 8e-4c | Not started |
@@ -447,7 +447,7 @@ Done when:
 
 ### 8e-4a: Edit Event screen
 
-**Status:** Not started. **Depends on:** 8e-2.
+**Status:** Done. **Depends on:** 8e-2.
 **Decisions:** `DECISIONS.md` D-094, D-051, D-033, D-041, D-093, D-117.
 **Architecture:** `ARCHITECTURE.md` §9.
 
