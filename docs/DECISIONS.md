@@ -1082,15 +1082,13 @@ deleted (D-086). A `by-entryId` index is deferred (§8 Q-1 of the 8e-1 plan).
 (manual cards and the `edits` overlay), so the rule needs one home rather than being duplicated
 in the component across sub-phases.
 **Decision:** The rules are pure functions in `lib/review/cardState.ts`:
-- `canConfirm(review: EventReview): boolean` returns true when `review.extracted.eventType` is
-  `general` or `lesson`, or `review.resolvedCropTypeId` is non-null; false otherwise. It reads
-  only `review.extracted.eventType` and `review.resolvedCropTypeId`.
+- `canConfirm(review: EventReview): boolean` reads the effective event type from the extraction
+  overlaid with edits. General and lesson cards can be confirmed directly. Other types require a
+  resolved crop and instance, and Fix cards also require a linked problem (see D-118).
 - `isReviewComplete(events: EventReview[]): boolean` returns true when no event has status
   `pending` (vacuously true for an empty array).
 
-  Later phases extend, never replace, these: 8e-3 adds the instance requirement for a non-`lesson`
-  event with a resolved crop; 8e-4 adds the manual-card requirement (event type and notes) and
-  reads the effective event type from `extracted` overlaid with `edits`.
+  Later phases extend these predicates. Phase 8e-4c adds requirements for manual cards.
 **Alternatives:** Inline the rule in `SyncReview.tsx` — rejected: not unit-testable without a DOM
 and duplicated as each sub-phase adds a condition.
 **Consequences:** The Confirm-enable and Done-gate rules have a single unit-tested source that
@@ -1125,6 +1123,36 @@ the caller.
 **Decision:** The system instruction is tightened to state the rule in both directions: `general` is only used when the content has no specific crop; any crop-specific activity that does not fit a more specific type (`problem`, `fix`, `nursery_pickup`, `harvest`, `lesson`) uses `observation`.
 **Alternatives:** Leave D-065 as-is and treat misclassification as a model quality issue. Rejected: the ambiguity is in the prompt, not the model, and the fix is a one-line clarification.
 **Consequences:** Implementers writing the system instruction for 8e-4a must state the bidirectional rule. Existing test fixtures are unaffected; only future extractions change.
+
+### D-118 — Edit model: nullable `extracted`, the edits overlay, and the Fix Confirm gate
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-09
+**Phase:** 8e-4a
+**Context:** The Edit Event screen lets the user change a reviewed event. Edits must be stored
+beside the AI's extraction, never overwriting it, so a confirmed-as-is card can be distinguished
+from a confirmed-after-edit one (D-041), and 8e-4c needs cards with no AI extraction at all.
+**Decision:** `EventReview.extracted` is `ExtractedEvent | null`. A card's effective values are
+`extracted` overlaid with `edits` (a `Partial<ExtractedEvent>`); an edited field wins, and when
+`extracted` is null the values come from `edits`. The effective-value helper and the Confirm-enable
+predicate live in `lib/review/cardState.ts`. `canConfirm` reads the effective event type; an
+effective `fix` event is not confirmable until it links a committed open problem
+(`resolvedLinkedProblemId !== null`), in addition to the existing crop+instance requirement.
+Problem linkage is stored in `resolvedLinkedProblemId` (a resolved `CropEvent` id), not in `edits`.
+When an edit changes the effective type away from `fix`, Save clears `resolvedLinkedProblemId` to
+null so no stale problem link is left on a non-fix card; when the type stays `fix` with the linked
+problem unchanged, Save preserves `resolvedLinkedProblemId`, and when the user selects a different
+open problem Save stores the new id (the link can be corrected). This extends the `canConfirm` contract of
+D-115 (which anticipated that later phases would extend, not replace, the predicates); D-115 stays
+Current for the predicate-location decision. Making `extracted` nullable adds/removes no store or
+index and needs no DB wipe (existing records are non-null and stay valid).
+**Alternatives:** Overwrite `extracted` on edit (rejected — loses the as-is vs. edited distinction,
+D-041); store the problem link as a label in `edits` (rejected — places a resolved id where a model
+label belongs, I-15); keep `extracted` non-null and model manual cards differently (rejected —
+duplicates the card shape for 8e-4c).
+**Consequences:** 8e-4c sets `extracted` null for manually added cards; 8e-5 derives the outcome
+value and the committed event from `extracted` + `edits`; 8e-4b adds crop editing that feeds the
+same overlay.
 
 ## Infrastructure & testing
 

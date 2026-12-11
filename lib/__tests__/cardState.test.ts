@@ -4,16 +4,19 @@ import { expect, it } from 'vitest'
 import type { EventReview } from '../db'
 
 interface CardStatePredicates {
+  effectiveEvent(
+    review: Omit<EventReview, 'extracted'> & { extracted: EventReview['extracted'] | null },
+  ): Partial<NonNullable<EventReview['extracted']>>
   canConfirm(review: EventReview): boolean
   isReviewComplete(events: EventReview[]): boolean
 }
 
 // Allow the assertions to run before the planned module exists.
 const modules = import.meta.glob<CardStatePredicates>('../review/cardState.ts', { eager: true })
-const { canConfirm, isReviewComplete } = modules['../review/cardState.ts'] ?? {}
+const { canConfirm, effectiveEvent, isReviewComplete } = modules['../review/cardState.ts'] ?? {}
 
 function review(
-  eventType: EventReview['extracted']['eventType'] = 'observation',
+  eventType: NonNullable<EventReview['extracted']>['eventType'] = 'observation',
   resolvedCropTypeId: string | null = null,
   status: EventReview['status'] = 'pending',
 ): EventReview {
@@ -54,4 +57,37 @@ it('isReviewComplete is false with any pending card and true when all are decide
   expect(isReviewComplete?.([dismissed])).toBe(true)
   expect(isReviewComplete?.([confirmed, dismissed])).toBe(true)
   expect(isReviewComplete?.([])).toBe(true)
+})
+
+it('effectiveEvent overlays edits over extracted and handles a null extracted', () => {
+  const card = review()
+  const eventType = { eventType: 'lesson' } as const
+  const notes = { notes: 'A lesson from the garden' }
+
+  expect(effectiveEvent?.(card)).toEqual(card.extracted)
+  expect(effectiveEvent?.({ ...card, edits: eventType })).toEqual({ ...card.extracted, ...eventType })
+  expect(effectiveEvent?.({ ...card, edits: notes })).toEqual({ ...card.extracted, ...notes })
+  expect(effectiveEvent?.({ ...card, edits: { ...eventType, ...notes } }))
+    .toEqual({ ...card.extracted, ...eventType, ...notes })
+  expect(effectiveEvent?.({ ...card, extracted: null, edits: { ...eventType, ...notes } }))
+    .toEqual({ ...eventType, ...notes })
+})
+
+it('canConfirm uses the effective event type', () => {
+  expect(canConfirm?.({ ...review('general'), edits: { eventType: 'observation' } })).toBe(false)
+  expect(canConfirm?.({ ...review('observation', 'tomato'), edits: { eventType: 'general' } })).toBe(true)
+})
+
+it('canConfirm requires both a resolved crop/instance and a linked problem for a fix event', () => {
+  const card: EventReview = {
+    ...review('observation', 'tomato'),
+    edits: { eventType: 'fix' },
+    resolvedInstanceId: 'tomato-instance',
+  }
+  const linked = { ...card, resolvedLinkedProblemId: 'problem' }
+
+  expect(canConfirm?.(card)).toBe(false)
+  expect(canConfirm?.({ ...linked, resolvedCropTypeId: null })).toBe(false)
+  expect(canConfirm?.({ ...linked, resolvedInstanceId: null })).toBe(false)
+  expect(canConfirm?.(linked)).toBe(true)
 })

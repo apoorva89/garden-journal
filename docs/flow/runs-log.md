@@ -9,3 +9,4 @@ One line per completed phase run. Added by Step 9.
 | 2026-12-03 | 8e-1-review-outcomes-and-event-photos-schema |
 | 2026-12-07 | 8e-2-card-states-and-done-gate |
 | 2026-12-09 | 8e-3-instance-resolution |
+| 2026-12-11 | 8e-4a-edit-event-screen |

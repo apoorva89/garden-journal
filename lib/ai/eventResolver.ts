@@ -17,7 +17,7 @@ export function resolveExtractedEvents(
   roster: CropType[],
   labelMap: Record<string, string>,
   entryDate: string,
-): EventReview[] {
+): (EventReview & { extracted: ExtractedEvent })[] {
   return events.map(extracted => ({
     id: nanoid(),
     status: 'pending',
