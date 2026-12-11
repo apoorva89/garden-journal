@@ -293,6 +293,53 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
   offline reload test timed out waiting for the service-worker controller on its first two
   attempts, passed on retry, and passed on a standalone run with retries disabled.
 
+- [x] 2026-12-10 ~19:00 UTC — Reviewer A round 1 reviewed at `a44f6ba`. APPROVED. No blocking
+  findings. Non-blocking: confirmed AC coverage and test integrity; confirmed null-safety of
+  nullable `extracted` widening; confirmed I-14 / I-5 / I-13 assertion via AC-17; confirmed no
+  test was skipped, weakened, or deleted.
+
+- [x] 2026-12-10 ~19:00 UTC — Reviewer B round 1 reviewed at `a44f6ba`. APPROVED. No blocking
+  findings. Non-blocking: (1) stale `resolvedInstanceId` on a card changed to `general`/`lesson`
+  — gap for 8e-5 planning; (2) `edits` can accumulate entries equal to `extracted` values —
+  gap for 8e-5 D-041 derivation; (3) D-118 status Draft→Current — documentation fix;
+  (4) `<dialog>` has `max-h-[90dvh]` with no `overflow-y-auto` on `<form>` or `<fieldset>` —
+  pending on-device verification.
+
+- [x] 2026-12-10 19:15 UTC — Fix round 1: repro commit `01efa06` reproduced the prompt test
+  failure (standalone observation rule was merged into the general bullet, `findIndex → -1`).
+  Fix commit `c6bc785` separated the observation rule into its own bullet. `9e964cb` promoted
+  D-118 to Current and recorded the two 8e-5 carry-forward notes. `610dda0` added the
+  short-viewport scroll test confirming Save is reachable by scrolling at 390×300 in Chromium
+  and WebKit. The dialog clipping concern (Reviewer B #4) could not be reproduced in headless
+  browsers; left pending iPhone verification. FIX-RESULT: NEEDS-HUMAN.
+
+- [x] 2026-12-10 19:17 UTC — Post-fix verification: lint, typecheck, 178 unit tests, build, and
+  227 Playwright tests passed. One WebKit offline-reload flake (service-worker controller
+  timeout) passed on retry and on a standalone run with retries disabled. Commit `7b9f54b`.
+
+- [x] 2026-12-10 ~23:00 UTC — Human performed installed-iPhone testing against the manual
+  checklist. Found two touch defects tracked in issue #131: overlay swipe scroll-through and
+  instance-creation dialog touch offset before a source button is tapped. Confirmed that Save and
+  Cancel were both reachable with the software keyboard open — Reviewer B #4 resolved.
+  Confirmed AC-14: "Planted okra" extracted as an `observation` linked to Okra, not `general`.
+
+- [x] 2026-12-10 23:41 UTC — `1b41fb6` committed the iPhone verification checklist recording the
+  button-reachability result and remaining pending checks.
+
+- [x] 2026-12-10 ~23:30 UTC — Reviewer B round 2 reviewed at `1b41fb6`. APPROVED. Non-blocking:
+  (1) manual checklist file not listed in §3 — future plan improvement; (2) PR body still
+  describes D-118 as draft (no action needed); (3) button-reachability concern resolved by
+  iPhone result.
+
+- [x] 2026-12-10 ~23:30 UTC — Reviewer A round 2 reviewed at `1b41fb6`. APPROVED. Non-blocking:
+  (1) short-viewport test does not exercise software keyboard — iPhone checklist closes it;
+  (2) AC-14 pending live extraction — confirmed by human on installed iPhone.
+
+- [x] 2026-12-10 — Fix round 2: no code or test changes needed. All round-2 non-blocking items
+  addressed by prior commits or accepted as-is. FIX-RESULT: DONE.
+
+- [x] 2026-12-10 — Human verdict: APPROVED (`sha=1b41fb6c420d70b197aff0c1f556de9037c68e56`).
+
 ## 10. Surprises & discoveries
 
 - 2026-12-10 19:15 UTC — For 8e-5 planning, route commit writes by effective event type. A
@@ -314,6 +361,17 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
   existing guarantee. The resolver logic and existing test assertions can then stay intact.
   Resolved 2026-12-10 18:43 UTC after the human approved the resolver signature change.
   Both standalone TypeScript and the production build passed.
+
+- 2026-12-10 ~19:00 UTC — Reviewer B #4: `<dialog>` has `max-h-[90dvh]` with no
+  `overflow-y-auto` on `<form>` or `<fieldset>`, risking clipping of Save/Cancel on small
+  viewports with the software keyboard open. Could not reproduce at 390×300 in headless
+  Chromium/WebKit; `610dda0` added a scroll test confirming Save is reachable by scrolling.
+  Resolved ~23:00 UTC: human iPhone testing confirmed Save and Cancel were both reachable with
+  the keyboard open (recorded in `1b41fb6`).
+
+- 2026-12-10 ~19:00 UTC — AC-14 manual check (live "Planted okra" → `observation`): required
+  the installed iPhone app. Pending through both review rounds. Resolved ~23:00 UTC: human
+  confirmed extraction on installed iPhone produced an observation linked to Okra.
 
 ## 11. Decision log
 
@@ -435,6 +493,14 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
   them, and the split would add review overhead without a coherence gain). Resolved by human direction
   while addressing plan-review Finding 2. Within the build-plan scope for 8e-4a.
 
+- 2026-12-10: **AC-14 confirmed on installed iPhone.** "Planted okra" extracted as an
+  `observation` linked to Okra (not `general`). Confirmed by human during installed-app testing
+  and recorded in the fix round 2 report and human verdict comment.
+
+- 2026-12-10: **Two iPhone touch defects found and deferred.** Human testing found: (1) overlay
+  swipe can scroll the screen underneath; (2) instance-creation dialog touch offset until a
+  source button is tapped. Neither blocked merge. Tracked in issue #131 for a future fix phase.
+
 Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 > ### D-118 — Edit model: nullable `extracted`, the edits overlay, and the Fix Confirm gate
@@ -469,4 +535,54 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+All 24 acceptance criteria are covered and passing. The EditEvent modal (`components/journal/EditEvent.tsx`) delivers an event-type picker, notes editor, fix problem-linkage control (with empty state and pre-fill), lesson-filing indicator, Save (disabled until a change), and Cancel. `EventReview.extracted` is nullable; the effective-value overlay helper and the extended `canConfirm` (Fix link gate) live in `lib/review/cardState.ts`. The extraction system prompt now states the bidirectional observation/general rule. AC-14 (live extraction of "Planted okra") was confirmed on the installed iPhone. No deviations from the approved plan.
+
+### What went well
+
+- **TDD ordering was clean.** Three test commits (`1311bde`, `40c4486`, `c342d82`) preceded the feat commit (`665154d`); the repro (`01efa06`) preceded its fix (`c6bc785`). Reviewer A confirmed this explicitly in both review rounds.
+- **No blocking review findings in either round.** Both reviewer A and reviewer B returned APPROVED without blocking items; the fix round addressed documentation and a one-line prompt bug only.
+- **The §11 decision log was thorough before implementation.** Edge cases (notes-only save preserving the link; re-link replacing the link; type-change clearing the link; Save disabled until a change) were written into the plan and covered by ACs before coding started. This meant no scope creep during review.
+- **CI passed on first push** (deploy in 13 s, test suite in 4 m 24 s).
+
+### What was harder than expected
+
+- **The prompt test required a repro/fix cycle.** The observation rule was merged into the general bullet in the initial implementation, so the standalone-rule assertion (`findIndex → -1`) failed. The fix (`c6bc785`) was a one-line extraction, but it added a full repro commit (`01efa06`) to the branch as required by AGENTS.md step 7.
+- **The dialog-scroll concern (Reviewer B #4) could not be resolved by automated testing alone.** The headless 390×300 test (`610dda0`) confirmed that Save is *scrollable-to*, but Reviewer A round 2 correctly noted that this does not cover the software keyboard. Only the iPhone checklist entry — Save and Cancel reachable with the keyboard open — closed the finding.
+- **AC-14 required the installed iPhone.** The unit test (AC-13) verifies the prompt wording but cannot guarantee actual model behaviour. The live extraction on-device was the only way to close AC-14.
+
+### Process changes
+
+1. **`tools/flow/prompts/fix-agent.md`** — Add a rule requiring that any human findings (e.g. installed-device test results) be posted to the PR record *before* being passed to the fix agent. The 2026-12-10T23:33:49Z orchestration break shows the fix agent received the iPhone findings directly without a PR post; the user had to flag the gap. Proposed edit: add a paragraph under the "Human comments" section stating "If the human has posted findings outside the PR (e.g. via direct message or as an orchestrator input), post them as a PR comment before passing them to this agent, so the PR record is complete."
+
+2. **`docs/flow/RUNBOOK.md`** — Add a note at the top of Step 3 (plan revision) stating that the orchestrator must pass the reviewer output verbatim and must not add unrequested instructions or substitute a custom command for the standard runbook command. The 2026-12-10T17:29:29Z break shows the orchestrator added a compatibility-testing instruction and wrapped the runbook command; the user interrupted and clarified. Proposed edit: add one bullet under the Step 3 description: "Pass the reviewer output exactly as returned. Do not add, remove, or reframe it. Use the runbook command verbatim — do not substitute a custom wrapper."
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- Reviewer B #4 (dialog scroll/overflow): flagged round 1 at `a44f6ba`; could not reproduce in headless at 390×300 (`610dda0`); resolved by iPhone result recorded in `1b41fb6` and confirmed by Reviewer B round 2. **VERIFIED** (`1b41fb6`).
+- Reviewer B #3 (D-118 Draft→Current): flagged round 1; fixed in `9e964cb`; confirmed Current in round 2 non-blocking note. **VERIFIED** (`9e964cb`).
+- Reviewer B #1/#2 (8e-5 carry-forward gaps): flagged round 1; recorded as §10 notes in `9e964cb`; acknowledged in fix report. **VERIFIED** (`9e964cb`).
+- Prompt standalone-rule defect: human flagged during review; reproduced in `01efa06`; fixed in `c6bc785`; all 10 request-builder tests passed. **VERIFIED** (`c6bc785`).
+
+**Human calls**
+
+- AC-14 confirmation: human tested "Planted okra" on the installed iPhone and confirmed `observation` linked to Okra. The fix agent noted the result; the orchestrator's clarification note added it to the fix report. **VERIFIED** (fix round 2 report, human verdict comment).
+- Two touch defects (issue #131): human found overlay scroll-through and instance-dialog touch offset on iPhone. Neither was blocking; human decided to defer both to issue #131 rather than hold the PR. **VERIFIED** (human review comment).
+
+**Pre-merge manual testing**
+
+- AC-14 (live extraction of "Planted okra" → observation): deferred through both review rounds; confirmed on installed iPhone by human. **VERIFIED**.
+- Remaining iPhone checklist items (overlay swipe, instance-dialog touch): deferred; tracked in issue #131.
+
+**Verification coverage**
+
+- One WebKit offline-reload flaky test: timed out waiting for the service-worker controller on the first two attempts; passed on retry and on a standalone run. Accepted at merge as a known flake (**INFERRED** infrastructure flake, not a new regression).
+- AC-14 has no automated equivalent; behavioural guarantee rests on the manual iPhone check (Reviewer A round 2 non-blocking #2). **VERIFIED** (human confirmed on-device).
+
+**Improvements and follow-through**
+
+- Item 1 (`tools/flow/prompts/fix-agent.md` — post human findings to PR before forwarding): **proposed**. Not yet applied or validated in a subsequent phase.
+- Item 2 (`docs/flow/RUNBOOK.md` — Step 3 verbatim-pass rule): **proposed**. Not yet applied or validated in a subsequent phase.

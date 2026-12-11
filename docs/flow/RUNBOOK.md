@@ -151,6 +151,10 @@ If the human provides comments alongside the plan review output, record them sep
 
 Run only if step 2 ended with `PLAN-REVIEW: ISSUES`.
 
+**Passing the reviewer output:** pass the reviewer output exactly as returned by
+`jq -r '.result' …`. Do not add, remove, or reframe it. Use the runbook command
+verbatim — do not substitute a custom wrapper.
+
 ```bash
 node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role plan-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
@@ -570,6 +574,9 @@ below lets you decide whether non-blocking items should also be fixed before re-
 **Before running the fix-agent:** if any reviewer comment or human instruction includes an
 approved change to plan §1–8, commit that change to the plan file now. The fix-agent cannot
 edit §1–8 and will be blocked if a fix depends on a §3 scope update that hasn't been committed.
+Also, if the human has provided findings outside the PR (e.g. device test results, direct
+messages), post them as a PR comment before proceeding, so the fix-agent’s input and the PR
+record are in sync.
 
 Fetch the full PR comment thread first:
 
