@@ -66,6 +66,7 @@ export default function InstanceQuickCreate({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
+      onTouchStart={(e) => e.stopPropagation()}
       onCancel={(event) => {
         event.preventDefault()
         if (!saving && !created) onCancel()

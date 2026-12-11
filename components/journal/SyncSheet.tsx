@@ -72,6 +72,11 @@ export default function SyncSheet({ onClose, onSynced }: Props) {
 
   const syncing = syncingHere || waitingForExistingRun
 
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
+
   // A run started by a previous mount cannot update this sheet's rows.
   useEffect(() => {
     if (!waitingForExistingRun || !loaded) return
@@ -256,7 +261,7 @@ export default function SyncSheet({ onClose, onSynced }: Props) {
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
               <p className="text-xs text-muted mb-3 uppercase tracking-wide font-semibold">
                 {totalEntries} {totalEntries === 1 ? 'entry' : 'entries'} awaiting sync
               </p>
