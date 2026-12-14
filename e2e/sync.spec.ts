@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import type { CropEvent, CropInstance, EventReview, PendingExtraction } from '../lib/db'
+import type { CropEvent, CropInstance, CropType, EventReview, PendingExtraction } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -79,9 +79,10 @@ async function seedPendingExtraction(
   events?: EventReview[],
   instances: CropInstance[] = [],
   problems?: CropEvent[],
+  cropTypes: CropType[] = [],
 ) {
   await page.evaluate(
-    ({ entryId, withCard, events, instances, problems }) => {
+    ({ entryId, withCard, events, instances, problems, cropTypes }) => {
       return new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('garden-journal', 1)
         req.onerror = () => reject(req.error)
@@ -97,6 +98,7 @@ async function seedPendingExtraction(
               linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
             })
           }
+          for (const cropType of cropTypes) tx.objectStore('cropTypes').put(cropType)
           for (const problem of problems ?? []) tx.objectStore('cropEvents').put(problem)
           tx.objectStore('pendingExtractions').put({
             entryId,
@@ -116,7 +118,7 @@ async function seedPendingExtraction(
         }
       })
     },
-    { entryId, withCard, events, instances, problems },
+    { entryId, withCard, events, instances, problems, cropTypes },
   )
 }
 
@@ -916,7 +918,11 @@ function reviewCard(
 }
 
 async function storedTimeline(page: Page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+  return page.evaluate(() => new Promise<{
+    cropEvents: CropEvent[]
+    generalNotes: unknown[]
+    lessons: Pick<CropType, 'id' | 'lessons'>[]
+  }>((resolve, reject) => {
     const request = indexedDB.open('garden-journal', 1)
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
@@ -1425,6 +1431,34 @@ test.describe('Interactive review: instance resolution', () => {
   })
 })
 
+async function observeReviewWrites(page: Page) {
+  return page.evaluateHandle(() => {
+    const stores = new Set<string>()
+    function recordWrite(store: IDBObjectStore) {
+      if (store.transaction.db.name === 'garden-journal') {
+        stores.add(store.name)
+      }
+    }
+
+    for (const method of ['add', 'put', 'delete', 'clear'] as const) {
+      const original = IDBObjectStore.prototype[method]
+      IDBObjectStore.prototype[method] = function (this: IDBObjectStore, ...args: unknown[]) {
+        recordWrite(this)
+        return Reflect.apply(original, this, args)
+      }
+    }
+    for (const method of ['update', 'delete'] as const) {
+      const original = IDBCursor.prototype[method]
+      IDBCursor.prototype[method] = function (this: IDBCursor, ...args: unknown[]) {
+        const source = this.source
+        recordWrite(source instanceof IDBIndex ? source.objectStore : source)
+        return Reflect.apply(original, this, args)
+      }
+    }
+    return stores
+  })
+}
+
 test.describe('Interactive review: Edit Event screen', () => {
   const id = 'edit-event'
   const entryText = 'Garden notes to edit'
@@ -1516,16 +1550,11 @@ test.describe('Interactive review: Edit Event screen', () => {
     expect((await storedCard(page))?.edits?.notes).toBe(editedNotes)
   })
 
-  test('Edit shows the effective event type, notes, and read-only crop', async ({ page }) => {
+  test('Edit shows the effective event type and notes', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
     await expect(eventType(page)).toHaveValue('observation')
     await expect(notes(page)).toHaveValue(originalNotes)
-    await expect(dialog(page).getByText('Tomato', { exact: true })).toBeVisible()
-    await expect(dialog(page).getByRole('textbox', { name: /crop/i })).toHaveCount(0)
-    await expect(dialog(page).getByRole('searchbox')).toHaveCount(0)
-    await expect(dialog(page).getByRole('combobox', { name: /crop/i })).toHaveCount(0)
-    await expect(dialog(page).getByRole('button', { name: /^(?!(?:Save|Cancel|Close)$).*/i })).toHaveCount(0)
   })
 
   test('Edit re-opens with the previously saved effective values', async ({ page }) => {
@@ -1668,31 +1697,7 @@ test.describe('Interactive review: Edit Event screen', () => {
   test('editing and saving a card leaves cropEvents, generalNotes, and CropType.lessons unchanged', async ({ page }) => {
     await openReview(page)
     const before = await storedTimeline(page)
-    const writtenStores = await page.evaluateHandle(() => {
-      const stores = new Set<string>()
-      function recordWrite(store: IDBObjectStore) {
-        if (store.transaction.db.name === 'garden-journal') {
-          stores.add(store.name)
-        }
-      }
-
-      for (const method of ['add', 'put', 'delete', 'clear'] as const) {
-        const original = IDBObjectStore.prototype[method]
-        IDBObjectStore.prototype[method] = function (this: IDBObjectStore, ...args: unknown[]) {
-          recordWrite(this)
-          return Reflect.apply(original, this, args)
-        }
-      }
-      for (const method of ['update', 'delete'] as const) {
-        const original = IDBCursor.prototype[method]
-        IDBCursor.prototype[method] = function (this: IDBCursor, ...args: unknown[]) {
-          const source = this.source
-          recordWrite(source instanceof IDBIndex ? source.objectStore : source)
-          return Reflect.apply(original, this, args)
-        }
-      }
-      return stores
-    })
+    const writtenStores = await observeReviewWrites(page)
     const externalRequests: string[] = []
     await page.route('**/*', route => {
       if (new URL(route.request().url()).origin === new URL(page.url()).origin) return route.continue()
@@ -1802,5 +1807,341 @@ test.describe('Interactive review: Edit Event screen', () => {
     await linkage(page).selectOption(otherProblem.id)
     await saveEdit(page)
     await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(otherProblem.id)
+  })
+})
+
+test.describe('Interactive review: crop picker', () => {
+  const id = 'crop-picker'
+  const entryText = 'Garden notes with crops to review'
+  const tomato: CropType = {
+    id: 'tomato',
+    name: 'Tomato',
+    lessons: [{ id: 'tomato-lesson', text: 'Stake tomatoes early', createdAt: '2026-05-01T12:00:00Z' }],
+  }
+  const cherry: CropType = { id: 'cherry', name: 'Cherry Tomato', lessons: [] }
+  const basil: CropType = { id: 'basil', name: 'Basil', lessons: [] }
+  const cherryInstance = { ...tomatoInstance, id: 'cherry-instance', cropTypeId: cherry.id }
+  const oldBasilInstance = { ...tomatoInstance, id: 'old-basil-instance', cropTypeId: basil.id, year: 2025 }
+  const observation = reviewCard('Checked the leaves', 'observation', tomato.id)
+  const resolvedCard: ExtractedReviewCard = {
+    ...observation,
+    extracted: { ...observation.extracted, matchedRosterName: tomato.name },
+    resolvedInstanceId: tomatoInstance.id,
+  }
+  const unresolvedCard = reviewCard('Watered the plants')
+  const anotherUnresolvedCard = reviewCard('Checked for pests')
+
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Edit Event' })
+  const search = (page: Page) => dialog(page).getByPlaceholder('Search crops…')
+  const eventType = (page: Page) => dialog(page).getByLabel(/event type/i)
+  const save = (page: Page) => dialog(page).getByRole('button', { name: 'Save', exact: true })
+  const article = (page: Page, card = resolvedCard) => page.getByRole('article').filter({ hasText: card.extracted.notes })
+  const confirm = (page: Page, card = resolvedCard) => article(page, card).getByRole('button', { name: 'Confirm', exact: true })
+  const notice = (page: Page, card = resolvedCard) => article(page, card).getByRole('button', { name: /no instance for 2026.*create instance/i })
+  const cropOption = (page: Page, name: string) => dialog(page).getByRole('option', { name, exact: true })
+    .or(dialog(page).getByRole('radio', { name, exact: true }))
+    .or(dialog(page).getByRole('button', { name, exact: true }))
+  const selectedCrop = (page: Page) => dialog(page).locator('[role="option"][aria-selected="true"], [role="radio"][aria-checked="true"], input[type="radio"]:checked, button[aria-pressed="true"]')
+
+  async function openReview(page: Page, cards = [resolvedCard]) {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id, date: '2026-06-01', text: entryText }], {
+      latitude: 47.6062,
+      longitude: -122.3321,
+      aiProvider: 'anthropic',
+      aiModel: 'claude-sonnet-4-6',
+      apiKey: 'sk-ant-test',
+    })
+    await seedPendingExtraction(page, id, false, cards, [tomatoInstance, cherryInstance, oldBasilInstance], [], [tomato, cherry, basil])
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+    await expect(page.getByText(entryText, { exact: true })).toBeVisible()
+  }
+
+  async function openEdit(page: Page, card = resolvedCard) {
+    await article(page, card).getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(dialog(page)).toBeVisible()
+  }
+
+  async function saveEdit(page: Page) {
+    await save(page).click()
+    await expect(dialog(page)).toHaveCount(0)
+  }
+
+  async function storedCard(page: Page, card = resolvedCard) {
+    const { extractions } = await storedReviewData(page)
+    return extractions.find(extraction => extraction.entryId === id)?.events.find(event => event.id === card.id)
+  }
+
+  async function chooseCrop(page: Page, crop: CropType) {
+    await expect(search(page)).toBeVisible()
+    await search(page).fill(crop.name)
+    await cropOption(page, crop.name).click()
+  }
+
+  async function createCrop(page: Page, name: string) {
+    const create = dialog(page).getByRole('button', { name: 'Create new crop', exact: true })
+    await expect(create).toBeVisible()
+    await create.click()
+    await dialog(page).getByPlaceholder('Crop name…').fill(name)
+    await dialog(page).getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog(page)).toBeVisible()
+  }
+
+  async function storedCrops(page: Page) {
+    return page.evaluate(() => new Promise<CropType[]>((resolve, reject) => {
+      const request = indexedDB.open('garden-journal', 1)
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('cropTypes')
+        const crops: IDBRequest<CropType[]> = tx.objectStore('cropTypes').getAll()
+        tx.oncomplete = () => {
+          db.close()
+          resolve(crops.result)
+        }
+        tx.onabort = () => {
+          db.close()
+          reject(tx.error)
+        }
+      }
+    }))
+  }
+
+  test('crop picker is shown for every event type except general', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    for (const type of ['observation', 'problem', 'fix', 'nursery_pickup', 'harvest', 'lesson']) {
+      await eventType(page).selectOption(type)
+      await expect(search(page), `crop search for ${type}`).toBeVisible()
+    }
+    await eventType(page).selectOption('general')
+    await expect(search(page)).toBeHidden()
+    await expect(dialog(page).getByRole('button', { name: 'Create new crop' })).toBeHidden()
+  })
+
+  test('changing the type to general clears and hides the crop picker; changing away shows it', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(selectedCrop(page).and(cropOption(page, tomato.name))).toBeVisible()
+    await chooseCrop(page, cherry)
+    await expect(selectedCrop(page).and(cropOption(page, cherry.name))).toBeVisible()
+    await eventType(page).selectOption('general')
+    await expect(search(page)).toBeHidden()
+    await eventType(page).selectOption('observation')
+    await expect(search(page)).toBeVisible()
+    await expect(selectedCrop(page)).toHaveCount(0)
+    await search(page).fill('')
+    await expect(cropOption(page, tomato.name)).toBeVisible()
+    await expect(save(page)).toBeEnabled()
+  })
+
+  test('saving a card changed to general clears the stored crop and instance', async ({ page }) => {
+    await openReview(page)
+    await expect(article(page).getByText(tomato.name, { exact: true })).toBeVisible()
+    await openEdit(page)
+    await eventType(page).selectOption('general')
+    await expect(save(page)).toBeEnabled()
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      edits: { eventType: 'general' },
+      resolvedCropTypeId: null,
+      resolvedInstanceId: null,
+    })
+    await expect(article(page).getByText(tomato.name, { exact: true })).toHaveCount(0)
+  })
+
+  test('crop picker search filters existing crops only', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(search(page)).toBeVisible()
+    const choices = dialog(page).getByRole('option').and(dialog(page).locator('[role="option"]'))
+      .or(dialog(page).getByRole('radio'))
+      .or(dialog(page).getByRole('button', { name: /^(?!(?:Create new crop|Save|Cancel|Close)$)/i }))
+    await expect(choices).toHaveCount(3)
+    for (const crop of [tomato, cherry, basil]) {
+      await expect(cropOption(page, crop.name)).toBeVisible()
+    }
+    await search(page).fill('oMa')
+    await expect(choices).toHaveCount(2)
+    await expect(cropOption(page, tomato.name)).toBeVisible()
+    await expect(cropOption(page, cherry.name)).toBeVisible()
+    await expect(cropOption(page, basil.name)).toBeHidden()
+    await search(page).fill('Unstored crop')
+    await expect(choices).toHaveCount(0)
+    expect(await storedCrops(page)).toHaveLength(3)
+  })
+
+  test('choosing an existing crop stores resolvedCropTypeId and shows the crop name', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedCropTypeId: cherry.id,
+      extracted: resolvedCard.extracted,
+    })
+    await expect(article(page).getByText(cherry.name, { exact: true })).toBeVisible()
+    await expect(article(page).getByText(tomato.name, { exact: true })).toHaveCount(0)
+  })
+
+  test('inline create adds a crop type, selects it, and stores its id on save', async ({ page }) => {
+    await openReview(page)
+    const before = await storedCrops(page)
+    const name = 'Calendula'
+    await openEdit(page)
+    await createCrop(page, name)
+    await expect(selectedCrop(page).and(cropOption(page, name))).toBeVisible()
+    const after = await storedCrops(page)
+    const created = after.find(crop => crop.name === name)
+    expect(after).toHaveLength(before.length + 1)
+    expect(after).toEqual(expect.arrayContaining(before))
+    expect(created).toMatchObject({ name, lessons: [] })
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedCropTypeId: created?.id,
+      resolvedInstanceId: null,
+      extracted: resolvedCard.extracted,
+    })
+    await expect(article(page).getByText(name, { exact: true })).toBeVisible()
+    await expect(notice(page)).toBeVisible()
+    await expect(confirm(page)).toBeDisabled()
+  })
+
+  test('changing the crop re-resolves the instance and never keeps a stale one', async ({ page }) => {
+    await openReview(page)
+    expect((await storedCard(page))?.resolvedInstanceId).toBe(tomatoInstance.id)
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedCropTypeId: cherry.id,
+      resolvedInstanceId: cherryInstance.id,
+    })
+    await expect(confirm(page)).toBeEnabled()
+
+    await openEdit(page)
+    await chooseCrop(page, basil)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      resolvedCropTypeId: basil.id,
+      resolvedInstanceId: null,
+    })
+    await expect(notice(page)).toBeVisible()
+    await expect(confirm(page)).toBeDisabled()
+  })
+
+  test('Edit opens with the resolved crop selected in the picker', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(search(page)).toBeVisible()
+    await expect(selectedCrop(page).and(cropOption(page, tomato.name))).toBeVisible()
+    await expect(selectedCrop(page)).toHaveCount(1)
+    await expect(dialog(page).getByRole('paragraph').and(dialog(page).getByText(tomato.name, { exact: true }))).toHaveCount(0)
+  })
+
+  test('a crop change enables Save and reverting it disables Save', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await expect(save(page)).toBeDisabled()
+    await chooseCrop(page, cherry)
+    await expect(save(page)).toBeEnabled()
+    await chooseCrop(page, tomato)
+    await expect(save(page)).toBeDisabled()
+  })
+
+  test('lesson-filing indicator follows the selected crop', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await expect(dialog(page).getByText(/^Filed under Tomato\.?$/)).toBeVisible()
+    await eventType(page).selectOption('general')
+    await eventType(page).selectOption('lesson')
+    await expect(dialog(page).getByText(/^Filed as a general lesson\.?$/)).toBeVisible()
+    await chooseCrop(page, cherry)
+    await expect(dialog(page).getByText(/^Filed under Cherry Tomato\.?$/)).toBeVisible()
+    await expect(dialog(page).getByText(/^Filed as a general lesson\.?$/)).toHaveCount(0)
+  })
+
+  test('editing the crop leaves cropEvents, generalNotes, and lessons unchanged', async ({ page }) => {
+    await openReview(page)
+    const before = await storedTimeline(page)
+    const writtenStores = await observeReviewWrites(page)
+    const externalRequests: string[] = []
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === new URL(page.url()).origin) return route.continue()
+      externalRequests.push(route.request().url())
+      return route.abort()
+    })
+
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({ resolvedCropTypeId: cherry.id })
+    expect(await storedTimeline(page)).toEqual(before)
+    expect(await writtenStores.evaluate(stores => [...stores])).toEqual(['pendingExtractions'])
+
+    await writtenStores.evaluate(stores => stores.clear())
+    await openEdit(page)
+    const name = 'Calendula'
+    await createCrop(page, name)
+    const created = (await storedCrops(page)).find(crop => crop.name === name)
+    expect(created).toBeDefined()
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({ resolvedCropTypeId: created?.id })
+    const after = await storedTimeline(page)
+    const priorCropIds = new Set(before.lessons.map(crop => crop.id))
+    expect(after.lessons.filter(crop => priorCropIds.has(crop.id))).toEqual(before.lessons)
+    expect(after.lessons.filter(crop => !priorCropIds.has(crop.id))).toEqual([{ id: created?.id, lessons: [] }])
+    expect(after.cropEvents).toEqual(before.cropEvents)
+    expect(after.generalNotes).toEqual(before.generalNotes)
+    expect(await writtenStores.evaluate(stores => [...stores].sort())).toEqual(['cropTypes', 'pendingExtractions'])
+    expect(externalRequests).toEqual([])
+  })
+
+  test("cancelling after inline create keeps the new crop but not the card's selection", async ({ page }) => {
+    await openReview(page)
+    const before = await storedCard(page)
+    const name = 'Calendula'
+    await openEdit(page)
+    await createCrop(page, name)
+    await expect(selectedCrop(page).and(cropOption(page, name))).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog(page)).toHaveCount(0)
+    expect((await storedCrops(page)).filter(crop => crop.name === name)).toEqual([
+      { id: expect.any(String), name, lessons: [] },
+    ])
+    expect(await storedCard(page)).toEqual(before)
+    await expect(article(page).getByText(tomato.name, { exact: true })).toBeVisible()
+  })
+
+  test('Edit opens with no crop selected when the card has no resolved crop', async ({ page }) => {
+    await openReview(page, [unresolvedCard])
+    await openEdit(page, unresolvedCard)
+    await expect(search(page)).toBeVisible()
+    await expect(cropOption(page, basil.name)).toBeVisible()
+    await expect(selectedCrop(page)).toHaveCount(0)
+  })
+
+  test('selecting a crop on a card that had none resolves (or fails to resolve) the instance', async ({ page }) => {
+    await openReview(page, [unresolvedCard, anotherUnresolvedCard])
+    await openEdit(page, unresolvedCard)
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page, unresolvedCard)).toMatchObject({
+      resolvedCropTypeId: cherry.id,
+      resolvedInstanceId: cherryInstance.id,
+    })
+    await expect(confirm(page, unresolvedCard)).toBeEnabled()
+    await expect(notice(page, unresolvedCard)).toHaveCount(0)
+
+    await openEdit(page, anotherUnresolvedCard)
+    await chooseCrop(page, basil)
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page, anotherUnresolvedCard)).toMatchObject({
+      resolvedCropTypeId: basil.id,
+      resolvedInstanceId: null,
+    })
+    await expect(notice(page, anotherUnresolvedCard)).toBeVisible()
+    await expect(confirm(page, anotherUnresolvedCard)).toBeDisabled()
   })
 })
