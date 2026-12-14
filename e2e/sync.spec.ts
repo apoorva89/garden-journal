@@ -403,21 +403,29 @@ test.describe('SyncSheet: Sync Now disabled during run and on reopen', () => {
   })
 })
 
-// ── Issue #131: SyncSheet locks body scroll while open ────────────────────────
+// ── Issue #131: SyncSheet prevents background touchmove while open ───────────
 
-test.describe('SyncSheet: body scroll is locked while sheet is open (issue #131)', () => {
-  test('body overflow is hidden while sheet is open and restored after close', async ({ page }) => {
+function dispatchTouchmove(page: Page) {
+  return page.evaluate(() => {
+    const event = new TouchEvent('touchmove', { cancelable: true, bubbles: true })
+    document.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+}
+
+test.describe('SyncSheet: background touchmove is blocked while sheet is open (issue #131)', () => {
+  test('touchmove on document is prevented while sheet is open and allowed after close', async ({ page }) => {
     await page.goto(`${BASE}/journal/`)
     await seedDb(page, [{ id: 'e1', date: '2026-06-01' }], {})
     await page.reload()
 
     await page.getByRole('button', { name: /Sync/ }).click()
-    const overflowOpen = await page.evaluate(() => document.body.style.overflow)
-    expect(overflowOpen).toBe('hidden')
+    await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible()
+    expect(await dispatchTouchmove(page)).toBe(true)
 
     await page.getByRole('button', { name: 'Done' }).click()
-    const overflowClosed = await page.evaluate(() => document.body.style.overflow)
-    expect(overflowClosed).toBe('')
+    await expect(page.getByRole('heading', { name: 'Sync' })).toHaveCount(0)
+    expect(await dispatchTouchmove(page)).toBe(false)
   })
 })
 
