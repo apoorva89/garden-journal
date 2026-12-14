@@ -1907,6 +1907,42 @@ test.describe('Interactive review: crop picker', () => {
     }))
   }
 
+  test('legacy general edits start with Save disabled despite a stale crop', async ({ page }) => {
+    await openReview(page, [{ ...resolvedCard, edits: { eventType: 'general' } }])
+    await openEdit(page)
+    await expect(save(page)).toBeDisabled()
+    await dialog(page).getByLabel('Notes').fill('Updated note')
+    await saveEdit(page)
+    expect(await storedCard(page)).toMatchObject({ resolvedCropTypeId: null, resolvedInstanceId: null })
+  })
+
+  test('selected crop remains visible outside filtered results', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await search(page).fill('Basil')
+    await expect(cropOption(page, cherry.name)).toHaveCount(0)
+    await expect(dialog(page).getByText('Selected crop: Cherry Tomato', { exact: true })).toBeVisible()
+  })
+
+  test('lesson edits keep only the crop type with or without a crop change', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    expect(await storedCard(page)).toMatchObject({ resolvedCropTypeId: cherry.id, resolvedInstanceId: null })
+    await expect(confirm(page)).toBeEnabled()
+    await openEdit(page)
+    await eventType(page).selectOption('observation')
+    await saveEdit(page)
+    expect((await storedCard(page))?.resolvedInstanceId).toBe(cherryInstance.id)
+    await openEdit(page)
+    await eventType(page).selectOption('lesson')
+    await saveEdit(page)
+    expect((await storedCard(page))?.resolvedInstanceId).toBeNull()
+  })
+
   test('crop picker is shown for every event type except general', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
