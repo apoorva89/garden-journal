@@ -403,6 +403,50 @@ test.describe('SyncSheet: Sync Now disabled during run and on reopen', () => {
   })
 })
 
+// ── Issue #131: SyncSheet prevents background touchmove while open ───────────
+
+function dispatchTouchmove(page: Page) {
+  return page.evaluate(() => {
+    const event = new TouchEvent('touchmove', { cancelable: true, bubbles: true })
+    document.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+}
+
+test.describe('SyncSheet: background touchmove is blocked while sheet is open (issue #131)', () => {
+  test('touchmove on document is prevented while sheet is open and allowed after close', async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id: 'e1', date: '2026-06-01' }], {})
+    await page.reload()
+
+    await page.getByRole('button', { name: /Sync/ }).click()
+    await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible()
+    expect(await dispatchTouchmove(page)).toBe(true)
+
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByRole('heading', { name: 'Sync' })).toHaveCount(0)
+    expect(await dispatchTouchmove(page)).toBe(false)
+  })
+
+  test('touchmove originating inside the scroll list is not prevented', async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id: 'e1', date: '2026-06-01' }], {})
+    await page.reload()
+
+    await page.getByRole('button', { name: /Sync/ }).click()
+    await expect(page.locator('[data-date="2026-06-01"]')).toBeVisible()
+
+    const prevented = await page.evaluate(() => {
+      const listItem = document.querySelector('[data-date="2026-06-01"]')
+      if (!listItem) return null
+      const event = new TouchEvent('touchmove', { cancelable: true, bubbles: true })
+      listItem.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(prevented).toBe(false)
+  })
+})
+
 // ── AC-16: Journal tab shows weather after sync ───────────────────────────────
 
 test.describe('SyncSheet: Journal tab shows weather after sync', () => {

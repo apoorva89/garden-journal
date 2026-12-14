@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { getUnsyncedEntries, getSettings, getPendingExtractionByEntryId } from '@/lib/db'
 import type { JournalEntry, Settings } from '@/lib/db'
@@ -71,6 +71,18 @@ export default function SyncSheet({ onClose, onSynced }: Props) {
   const [refreshError, setRefreshError] = useState(false)
 
   const syncing = syncingHere || waitingForExistingRun
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const prevent = (e: TouchEvent) => {
+      // e.target is the touchstart element and stays fixed for the whole gesture,
+      // so a drag that begins on the backdrop but moves into the list is still blocked.
+      if (scrollAreaRef.current?.contains(e.target as Node)) return
+      e.preventDefault()
+    }
+    document.addEventListener('touchmove', prevent, { passive: false })
+    return () => document.removeEventListener('touchmove', prevent)
+  }, [])
 
   // A run started by a previous mount cannot update this sheet's rows.
   useEffect(() => {
@@ -256,7 +268,7 @@ export default function SyncSheet({ onClose, onSynced }: Props) {
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
+            <div ref={scrollAreaRef} className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
               <p className="text-xs text-muted mb-3 uppercase tracking-wide font-semibold">
                 {totalEntries} {totalEntries === 1 ? 'entry' : 'entries'} awaiting sync
               </p>
