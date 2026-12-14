@@ -1154,6 +1154,17 @@ duplicates the card shape for 8e-4c).
 value and the committed event from `extracted` + `edits`; 8e-4b adds crop editing that feeds the
 same overlay.
 
+### D-119 — Crop editing on the Edit Event screen
+
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-10
+**Phase:** 8e-4b
+**Context:** D-118 anticipated crop editing in the Edit Event dialog. The crop drives instance resolution in 8e-3 and the commit in 8e-5.
+**Decision:** The Edit Event dialog offers a searchable picker over existing crop types for every event type except `general`. Inline creation saves a `CropType` immediately, including when the user later cancels the edit. The existing missing-instance notice opens `InstanceQuickCreate` where an instance is required (D-116). Save stores the crop in `EventReview.resolvedCropTypeId`, sets it to null for `general`, and preserves the original extraction. On a crop change, Save clears `resolvedInstanceId` and resolves it for the selected crop and the entry’s year. The picker lives inside the Edit dialog (D-082, D-118).
+**Alternatives:** Storing the crop ID in the model-shaped `edits` overlay would duplicate a resolved field. Creating an instance inside the picker would duplicate the 8e-3 flow. Retaining the old instance ID could send the wrong crop instance to the commit.
+**Consequences:** The manually added cards in 8e-4c and the commit in 8e-5 can use the existing resolved fields. A crop edit leaves those fields consistent.
+
 ## Infrastructure & testing
 
 ### D-075 — next-pwa for the service worker
