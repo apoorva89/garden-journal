@@ -427,6 +427,24 @@ test.describe('SyncSheet: background touchmove is blocked while sheet is open (i
     await expect(page.getByRole('heading', { name: 'Sync' })).toHaveCount(0)
     expect(await dispatchTouchmove(page)).toBe(false)
   })
+
+  test('touchmove originating inside the scroll list is not prevented', async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id: 'e1', date: '2026-06-01' }], {})
+    await page.reload()
+
+    await page.getByRole('button', { name: /Sync/ }).click()
+    await expect(page.locator('[data-date="2026-06-01"]')).toBeVisible()
+
+    const prevented = await page.evaluate(() => {
+      const listItem = document.querySelector('[data-date="2026-06-01"]')
+      if (!listItem) return null
+      const event = new TouchEvent('touchmove', { cancelable: true, bubbles: true })
+      listItem.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(prevented).toBe(false)
+  })
 })
 
 // ── AC-16: Journal tab shows weather after sync ───────────────────────────────

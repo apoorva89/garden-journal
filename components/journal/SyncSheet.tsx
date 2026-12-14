@@ -75,6 +75,8 @@ export default function SyncSheet({ onClose, onSynced }: Props) {
 
   useEffect(() => {
     const prevent = (e: TouchEvent) => {
+      // e.target is the touchstart element and stays fixed for the whole gesture,
+      // so a drag that begins on the backdrop but moves into the list is still blocked.
       if (scrollAreaRef.current?.contains(e.target as Node)) return
       e.preventDefault()
     }
