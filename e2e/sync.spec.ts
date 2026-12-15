@@ -2478,6 +2478,63 @@ test.describe('Interactive review: add missed event', () => {
     expect(new Set(events.map(event => event.id)).size).toBe(events.length)
   })
 
+  test.describe('Edit Event scrolling', () => {
+    test.use({ isMobile: false, hasTouch: true, viewport: { width: 740, height: 300 } })
+
+    for (const action of ['Add missed event', 'Edit']) {
+      test(`${action} keeps the page stationary during backdrop swipes`, async ({ page, browserName }) => {
+        await openReview(page, Array.from({ length: 8 }, (_, i) => reviewCard(`Note ${i}`, 'general')))
+        const trigger = page.getByRole('button', { name: action, exact: true }).last()
+        await trigger.evaluate(el => el.scrollIntoView({ block: 'center' }))
+        const position = () => page.evaluate(() => window.scrollY)
+        const start = await position()
+        expect(start).toBeGreaterThan(200)
+        await trigger.click()
+        const modal = dialog(page)
+        await expect(modal).toBeVisible()
+        expect(await position()).toBe(start)
+
+        // CDP delivers trusted touch input. WebKit uses wheel input at the same coordinates.
+        const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+        async function swipe(x: number, down: boolean) {
+          if (cdp) {
+            for (let i = 0; i <= 10; i++) {
+              const y = down ? 70 + i * 16 : 230 - i * 16
+              await cdp.send('Input.dispatchTouchEvent', {
+                type: i === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x, y }],
+              })
+            }
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+          } else {
+            await page.mouse.move(x, 150)
+            await page.mouse.wheel(0, down ? -300 : 300)
+          }
+          // Let the compositor apply the gesture before checking for unwanted motion.
+          await page.evaluate(() => new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+        }
+
+        expect((await modal.boundingBox())!.x).toBeGreaterThan(40)
+        await swipe(40, true)
+        await expect(modal).toBeVisible()
+        expect(await position()).toBe(start)
+        await swipe(370, true)
+        expect(await position()).toBe(start)
+        const submit = modal.getByRole('button', { name: 'Save', exact: true })
+        await expect(submit).not.toBeInViewport()
+        await swipe(370, false)
+        await expect(submit).toBeInViewport({ ratio: 1 })
+        await swipe(370, false)
+        expect(await position()).toBe(start)
+        await modal.getByRole('button', { name: 'Cancel', exact: true }).click()
+        await expect(modal).toBeHidden()
+        expect(await position()).toBe(start)
+        await swipe(40, true)
+        await expect.poll(position).toBeLessThan(start)
+      })
+    }
+  })
+
   test('Edit Event opened for a missed event locks background touchmove while open', async ({ page }) => {
     await openReview(page)
     await add(page)
