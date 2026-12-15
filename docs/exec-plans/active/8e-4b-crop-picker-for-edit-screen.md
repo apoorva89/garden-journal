@@ -251,6 +251,21 @@ the order of work is visible. (Implementer adds entries starting at step 3; empt
 - [x] 2026-12-15T00:15:02Z — Added coverage for a missing lesson crop record and a second form submit
   during inline creation. All 42 picker cases passed across Chromium and WebKit. Typecheck and
   lint passed.
+- [x] Review round 1 on `0af0d97`: Reviewer A — APPROVED; non-blocking: A1 inline-create failure
+  path and "Back to crops" button, A2 `entryYear`/`resolvedYear` divergence observation.
+  Reviewer B — APPROVED; non-blocking: B1 opened-crop sort order intentional (§11), B2 Save
+  enabled on legacy `general` cards with stale `resolvedCropTypeId` (defect), B3 lesson events
+  setting `resolvedInstanceId` via `changedCrop` branch (defect); human comment: lessons belong
+  at the crop type level.
+- [x] Review round 2 on `737ba5f`: Reviewer A — APPROVED; non-blocking: A1 `"Unknown crop"`
+  lesson-filing fallback unreachable by design, A2 `addCrop` re-entrancy guard untested.
+  Reviewer B — APPROVED; non-blocking: B1 `missingInstanceCrop === null` branch in `saveEdit`
+  allegedly unreachable (confirmed reachable in §10), B2 AC-14 on-device check pending.
+  Human on-device: updated selected-crop display works at `737ba5f`.
+- [x] Review round 3 on `f437840`: Reviewer A — APPROVED; non-blocking: A1 year-divergence
+  observation intentional per §11 and D-119, A2 two gap tests added alongside source fix
+  acceptable. Reviewer B — APPROVED; no non-blocking items. Human — FLOW-VERDICT APPROVED.
+- [x] CI passed on `f437840`: test job (6 m) and deploy (12 s) both passed.
 
 ## 10. Surprises & discoveries
 
@@ -367,4 +382,86 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+The crop picker for the Edit Event screen shipped in PR #134. All approved §2 scope items were
+completed: searchable picker over existing crop types in `EditEvent.tsx` with inline crop creation,
+real-time picker visibility by event type, instance re-resolution on crop change (entry year for
+crop events; lessons and general always clear), Save enable/disable on crop change, lesson-filing
+indicator updated to follow the picker, and architecture doc (§2, §4) plus D-119 updated.
+
+Additions beyond the plan: AC-15 (null → crop instance re-resolution, identified by reviewer A
+round 1) and a persistent "Selected crop: X" label (from the human's round-1 visibility comment).
+Both stayed within the §1–8 contract.
+
+Three review rounds; two fix commits (`737ba5f`, `f437840`). CI (test + deploy) passed on
+`f437840`.
+
+### What went well
+
+- TDD order clean and verifiable: `5ef7137` (tests) preceded `0644bcb` (source); repro commits
+  (`79397a3`) preceded the fix (`737ba5f`); reviewer A round 3 confirmed this evidence.
+- AC coverage complete before the first review: all 15 ACs map to named e2e tests or one manual
+  check; no AC relied on code-runs assertions.
+- Existing `resolveInstances` and `missingInstanceCrop()` wiring absorbed the owner's lesson
+  clarification with no architectural rework.
+- Human on-device verification completed before the second fix commit.
+- All defects were caught in round 1; rounds 2 and 3 had no blocking items.
+- CI passed on the head SHA on both gates.
+
+### What was harder than expected
+
+- Round 1 found three defects (B2 stale General edits, B3 lesson instance resolution,
+  selected-crop visibility) alongside two gaps, requiring a repro-then-fix cycle.
+- The lesson instance resolution design was settled twice: §11 (2026-12-14) initially recorded
+  "pass the changed card and entry year to the resolver"; the owner's round-1 comment clarified
+  that `missingInstanceCrop()` should be used in both paths. The initial design did not account
+  for the lesson→crop-event type-change without a crop change.
+- Round 2 produced four non-blocking items (all addressed in `f437840`) despite no source
+  defects, adding a third review cycle.
+
+### Process changes
+
+1. **`docs/exec-plans/TEMPLATE.md`** — The 2026-11-17 orchestration-breaks run recorded a TODO
+   to add an explicit rule that §9 must not be pre-filled by plan-writers or plan-reviewers. The
+   rule is now present in the template. Status: already applied — no further action needed.
+
+2. **Plan-reviewer role prompt** (`.flow/` — exact file not surfaced in this phase) — The
+   plan-reviewer wrapped `PLAN-REVIEW: ISSUES` in Markdown backticks in both Step 2 runs in this
+   orchestration cycle, causing the runbook marker check to fail twice. Add to the plan-reviewer
+   prompt's output format: "Terminal markers must appear as plain text — do not wrap them in
+   Markdown backticks, inline code, or fenced code blocks."
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- A1 round 1 (`0af0d97`): Inline-create failure and "Back to crops" paths had no e2e coverage. Resolution: added recovery and retry coverage in `737ba5f`.
+- A2 round 1 (`0af0d97`): `entryYear`/`resolvedYear` divergence noted; could leave `resolvedInstanceId` inconsistent. Resolution: added cross-year test in `737ba5f`; documented as intentional in §11 and D-119.
+- B1 round 1 (`0af0d97`): Opened-crop stays at top after selection changes — intentional per §11. Noted by reviewer A round 3 for future readers.
+- B2 round 1 (`0af0d97`): Save enabled on open for `general` cards with stale `resolvedCropTypeId` (defect). Resolution: normalized `cropId` from `openedCropId` in `737ba5f`. REPRO `79397a3`, FIX `737ba5f`.
+- B3 / Human round 1 (`0af0d97`): Lesson events setting `resolvedInstanceId`; human clarified lessons belong to the crop type. Resolution: reused `missingInstanceCrop()` in both paths. REPRO `79397a3`, FIX `737ba5f`.
+- Human round 1 (`0af0d97`): Selected crop not visually distinct from filtered list. Resolution: added persistent "Selected crop: X" label in `737ba5f`. REPRO `79397a3`, FIX `737ba5f`.
+- A1 round 2 (`737ba5f`): `"Unknown crop"` lesson-filing fallback unreachable by design. Resolution: added missing-crop and subsequent-valid-selection test in `f437840`.
+- A2 round 2 (`737ba5f`): `addCrop` re-entrancy guard untested. Resolution: added double-submit test in `f437840`.
+- B1 round 2 (`737ba5f`): `missingInstanceCrop === null` branch allegedly unreachable — confirmed reachable in §10. No source change needed.
+- B2 round 2 (`737ba5f`): AC-14 on-device check pending. Resolution: recorded human verification in §9.
+- A1 round 3 (`f437840`): Year-divergence observation intentional per D-119; exercised by cross-year test.
+- A2 round 3 (`f437840`): Two gap tests added alongside source fix — reviewer accepted as appropriate for gap coverage.
+
+**Human calls**
+
+- Lesson behavior (round 1): Human directed that lessons belong to the crop type and must not resolve to a crop instance, superseding the initial "pass changed card and entry year to the resolver" §11 decision. Required reusing `missingInstanceCrop()` in both paths. Outcome: B3 fix and both resolution paths are now consistent with D-119.
+
+**Pre-merge manual testing**
+
+- AC-14 (on-device crop picker search / inline-create): First verified before the selection-label fix (`0af0d97`). Re-verified on `737ba5f` after the label was added. Both recorded in §9 as resolved.
+
+**Verification coverage**
+
+CI passed on `f437840` (test: 6 m; deploy: 12 s). Separately, the local follow-up ran 42 focused crop-picker cases across Chromium and WebKit.
+
+**Improvements and follow-through**
+
+1. TEMPLATE.md §9 no-pre-fill rule (process change 1): **applied** — rule is in the current template.
+2. Plan-reviewer terminal markers (process change 2): **applied**. The reviewer prompt now requires plain-text verdict markers.

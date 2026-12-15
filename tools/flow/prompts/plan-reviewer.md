@@ -108,5 +108,7 @@ PLAN-REVIEW: CLEAN
 PLAN-REVIEW: ISSUES
 ```
 
+Terminal markers must appear as plain text — do not wrap them in Markdown backticks, inline code, or fenced code blocks.
+
 Use `PLAN-REVIEW: CLEAN` only if the numbered list contains zero findings. Use
 `PLAN-REVIEW: ISSUES` if there is one or more finding.
