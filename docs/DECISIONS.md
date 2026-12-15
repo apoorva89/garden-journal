@@ -1084,7 +1084,8 @@ in the component across sub-phases.
 **Decision:** The rules are pure functions in `lib/review/cardState.ts`:
 - `canConfirm(review: EventReview): boolean` reads the effective event type from the extraction
   overlaid with edits. General and lesson cards can be confirmed directly. Other types require a
-  resolved crop and instance, and Fix cards also require a linked problem (see D-118).
+  resolved crop and instance. Through 8e-4d, a Fix (renamed Treatment in 8e-4d) also requires
+  a linked Problem (D-118). Starting in 8e-4e, D-120 supersedes only that link requirement.
 - `isReviewComplete(events: EventReview[]): boolean` returns true when no event has status
   `pending` (vacuously true for an empty array).
 

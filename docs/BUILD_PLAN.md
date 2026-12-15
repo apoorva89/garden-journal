@@ -784,6 +784,7 @@ Scope: reuse the review picker on a saved Treatment in the Timeline tab.
 Done when:
 
 - A gardener can link a previously unlinked Treatment once the Problem is committed, including from the same entry or a separately reviewed entry.
+- If “Mark resolved” was checked in 8e-5, the picker shows the resolved Problem as the current link. Opening and closing the picker preserves the link. Clearing it leaves the Problem resolved. Only open Problems are available as new targets.
 - Changing or removing the link persists after reopening the timeline. The Treatment remains visible.
 - Editing the link alone leaves both the old and new Problems’ resolution states unchanged.
 
