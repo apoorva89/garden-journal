@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { nanoid } from 'nanoid'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -80,6 +80,17 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
 
+  const watchDraftDialog = useCallback((article: HTMLElement | null) => {
+    const dialog = article?.querySelector('dialog')
+    if (!dialog) return
+    function discardClosedDraft() {
+      // Effect cleanup can queue a close before the dialog reopens.
+      if (!dialog?.open) setEditing(null)
+    }
+    dialog.addEventListener('close', discardClosedDraft)
+    return () => dialog.removeEventListener('close', discardClosedDraft)
+  }, [])
+
   useEffect(() => {
     if (!id) return
     const entryId = id
@@ -140,17 +151,6 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
 
   const cards = editing?.draft ? [...extraction.events, editing.draft] : extraction.events
 
-  function watchDraftDialog(article: HTMLElement | null) {
-    const dialog = article?.querySelector('dialog')
-    if (!dialog) return
-    function discardClosedDraft() {
-      // Effect cleanup can queue a close before the dialog reopens.
-      if (!dialog?.open) setEditing(null)
-    }
-    dialog.addEventListener('close', discardClosedDraft)
-    return () => dialog.removeEventListener('close', discardClosedDraft)
-  }
-
   function addMissedEvent() {
     const draft: EventReview = {
       id: nanoid(),
@@ -169,6 +169,8 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     setSaving(true)
     setSaveFailed(false)
     try {
+      // Uses extraction.events (not cards) so an unsaved draft is never persisted
+      // by a status action — the draft must go through saveEdit first.
       const saved = await savePendingExtraction({
         ...extraction,
         events: extraction.events.map((review) =>

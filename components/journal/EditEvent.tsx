@@ -55,6 +55,19 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   }, [])
 
   useEffect(() => {
+    const scrollY = window.scrollY
+    const prevent = (e: TouchEvent) => {
+      if (dialog.current?.contains(e.target as Node)) return
+      e.preventDefault()
+    }
+    document.addEventListener('touchmove', prevent, { passive: false })
+    return () => {
+      document.removeEventListener('touchmove', prevent)
+      window.scrollTo(0, scrollY)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!isFix) return
     let cancelled = false
     getAllOpenProblems(year).then((openProblems) => {
