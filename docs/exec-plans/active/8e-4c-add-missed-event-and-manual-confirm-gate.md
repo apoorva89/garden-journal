@@ -205,12 +205,17 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - [x] 2026-12-15 03:51 UTC — Implemented draft creation, save, cancellation and Confirm. All 179 unit tests and 18 focused browser cases passed. Updated native close handling after typecheck, then lint, typecheck and production build passed.
 - [x] 2026-12-15 03:54 UTC — Completed the implementation and documentation for AC-1 through AC-10. Local Playwright passed 288 tests with two production-only skips. All 292 passed against the production export with retries disabled. AC-11 remains pending on the installed app.
 
+- [x] 2026-12-15 21:08 UTC — AC-12 failed on fresh databases before the fix (b4e2b30). Chromium backdrop swipes moved Add from 1412 to 1246 and Edit from 1339 to 1163 while still open. Desktop WebKit wheel input also moved both pages.
+- [x] 2026-12-15 21:09 UTC — All eight focused scroll checks passed after locking root scrolling and containing dialog overscroll. Verified scrolling to Save, position before and after close, and resumed page scrolling. Installed-app verification remains pending.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-15 03:51 UTC — Resolved. React does not type onCloseCapture on article. Attached the native close listener to the draft dialog instead.
 - 2026-12-15 03:51 UTC — The optional CI-mode server could not start locally because serve is unavailable. Resolved by putting an existing cached serve binary on PATH for the production test command. No dependencies added.
 
 ## 11. Decision log
+
+- 2026-12-15 — Native backdrop input can target the dialog itself. Lock vertical scrolling on the document root for the lifetime of Edit Event and restore its previous inline value on cleanup. Shared Modal work remains in #139.
 
 - 2026-12-15 — The user approved addressing all PR #138 comments after AC-11 passed on device.
   The reported background scrolling supersedes the earlier exclusion of Edit Event changes
