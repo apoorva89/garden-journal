@@ -846,7 +846,7 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-093 — Extraction rules (refined)
 **Type:** Product
-**Status:** Current
+**Status:** Current, with the Problem requirement superseded by D-120 in 8e-4f
 **Date:** 2026-10-14
 **Phase:** 8e-1
 **Context:** D-065 established extraction rules. Nursery pickup events need structured fields, and the entry date is needed for date resolution in the request builder.
@@ -1126,7 +1126,7 @@ the caller.
 
 ### D-118 — Edit model: nullable `extracted`, the edits overlay, and the Fix Confirm gate
 **Type:** Technical
-**Status:** Current
+**Status:** Current, with the Problem requirement superseded by D-120 in 8e-4e
 **Date:** 2026-12-09
 **Phase:** 8e-4a
 **Context:** The Edit Event screen lets the user change a reviewed event. Edits must be stored
@@ -1266,3 +1266,19 @@ The patterns appear mismatched to the app's URL structure at first glance: all p
 **Decision:** A single module `lib/ai/providerConfig.ts` holds the canonical list of `ProviderConfig` entries (ID, label, model names, key placeholder). The Settings page imports from this module; no other source file names a provider ID or model string as a literal. A structural literal scan test (AC1) enforces this mechanically. Provider IDs and model names in `lib/db.ts` are TypeScript property key names (not string literals) and are excluded from the scan; schema changes to `lib/db.ts` remain out of scope per D-035.
 **Alternatives:** Keeping the inline array (no enforcement). A union type for providers (rejected by D-035).
 **Consequences:** Adding a provider or model requires editing only `lib/ai/providerConfig.ts`. The structural scan fails the build if a string literal escapes into other source files.
+
+### D-120 — Treatments can stand alone
+**Type:** Product
+**Status:** Current
+**Phase:** 8e-4d, 8e-4e, 8e-4f, 8e-5
+**Context:** A gardener may record an intervention before identifying the cause or reviewing the entry that describes it. “Treatment” also leaves the outcome open.
+**Decision:** Rename Fix to Treatment throughout the app, including the stored and extracted value `treatment`, under the pre-release reset policy (D-034). Remove the required link in review (D-118), then in extraction (D-093). Keep AI suggestions using D-063. The picker offers committed open Problems for the entry year, same crop first. The gardener can choose, change or clear a link.
+**Consequences:** Pending cards never serve as link targets. Done needs no special write order. Only linked Treatments offer “Mark resolved”, unchecked by default (D-071). Other confirmation and routine-care rules remain in force.
+
+### D-121 — Edit Treatment links on the crop timeline
+**Type:** Product
+**Status:** Current
+**Phase:** 9a, 9a-1, 9b
+**Context:** A related Problem may be committed later, even when both events came from one entry.
+**Decision:** Show every Treatment on its crop timeline. Reuse the review picker there to add, change or remove a saved link. Issues shows Treatments only within their linked Problem’s thread (D-012).
+**Consequences:** The gardener can connect events after review without coordinating pending cards. Link changes alone never resolve or reopen a Problem (D-028).
