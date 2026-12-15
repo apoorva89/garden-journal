@@ -246,9 +246,19 @@ the order of work is visible. (Implementer adds entries starting at step 3; empt
   failed creation recovery and the entry-year override. Lint, typecheck and 178 unit tests passed.
 - [x] 2026-12-15T00:02:30Z — Static export and service worker build passed. Full browser suite passed
   262 cases with two existing production-only skips.
-- [ ] Verify the new selection label on the installed app.
+- [x] AC-14 follow-up — The owner confirmed on-device in PR #134 that the updated selected-crop
+  display works at `737ba5f`.
+- [x] 2026-12-15T00:15:02Z — Added coverage for a missing lesson crop record and a second form submit
+  during inline creation. All 42 picker cases passed across Chromium and WebKit. Typecheck and
+  lint passed.
 
 ## 10. Surprises & discoveries
+
+- PR #134 review B1 at `737ba5f` — Keep the previous-card eligibility check in `saveEdit`.
+  A lesson with a crop has no instance and returns null from `missingInstanceCrop`. Changing
+  only its type to observation makes the same crop eligible. The existing “lesson edits keep
+  only the crop type with or without a crop change” test verifies that Save resolves the
+  Cherry Tomato instance on this transition. Checking only `cropChanged` would skip that lookup.
 
 - 2026-12-14T20:47:30Z — Resolved. ESLint reported `ENOENT` while Playwright was recreating
   `test-results`. Running lint after the test directory was recreated passed.

@@ -1943,6 +1943,35 @@ test.describe('Interactive review: crop picker', () => {
     expect((await storedCard(page))?.resolvedInstanceId).toBeNull()
   })
 
+  test('lesson filing shows Unknown crop for a missing crop record', async ({ page }) => {
+    const lesson = reviewCard('Check spacing', 'lesson', 'missing-crop')
+    await openReview(page, [lesson])
+    await openEdit(page, lesson)
+    await expect(dialog(page).getByText('Filed under Unknown crop', { exact: true })).toBeVisible()
+    await chooseCrop(page, basil)
+    await expect(dialog(page).getByText('Filed under Basil', { exact: true })).toBeVisible()
+  })
+
+  test('a second submit during inline creation adds only one crop', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await dialog(page).getByRole('button', { name: 'Create new crop' }).click()
+    await dialog(page).getByLabel('Crop name').fill('Mint')
+    const disabled = await dialog(page).locator('form').evaluate(async (form: HTMLFormElement) => {
+      const add = form.querySelector('button[type="submit"]')!
+      form.requestSubmit()
+      // Let React disable the fieldset before IndexedDB completes. Submit directly
+      // to exercise the handler guard even though a second click is blocked.
+      await Promise.resolve()
+      const pending = add.matches(':disabled')
+      form.requestSubmit()
+      return pending
+    })
+    expect(disabled).toBe(true)
+    await expect(selectedCrop(page)).toHaveText('Mint')
+    expect((await storedCrops(page)).filter(crop => crop.name === 'Mint')).toHaveLength(1)
+  })
+
   test('Back to crops preserves selection after an inline creation failure', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
