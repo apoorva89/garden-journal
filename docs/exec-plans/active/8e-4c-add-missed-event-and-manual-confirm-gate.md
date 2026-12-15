@@ -44,7 +44,10 @@ adds requirements for manual cards."
   (an effective `fix` still needs a linked problem; a non-`general`/non-`lesson` type still needs a
   resolved crop and instance). The notes requirement is scoped to manual cards (`extracted === null`);
   AI-produced cards keep their existing behaviour (see §11).
-- **Reuse of the Edit Event screen, instance resolution, and crop editing unchanged.** The Edit screen
+- Lock background scrolling during Edit Event for new and existing cards. Preserve internal scrolling
+  and restore the page position on close. Keep draft status actions unavailable until Save and
+  stabilize the draft close listener.
+- **Reuse existing form fields, instance resolution, and crop editing.** The Edit screen
   (`components/journal/EditEvent.tsx`) already handles a card with a null `extracted` and no `edits`
   through the effective-value overlay (8e-4a AC-1): the event-type picker opens unset, the notes field
   empty, Save stays disabled until a type is chosen (its existing `!eventType` guard), and the crop
@@ -80,9 +83,7 @@ adds requirements for manual cards."
 - **Any `lib/db.ts` schema change.** `EventReview.extracted` is already nullable (8e-4a, D-118);
   `edits`, `savePendingExtraction`, and all resolved fields already exist. No new store, index, field,
   type, nullability, or version change, and no DB wipe.
-- **Any change to `components/journal/EditEvent.tsx`.** The Edit screen already handles a null
-  `extracted` card through the effective-value overlay; it needs no change. If implementation shows a
-  change is unavoidable, that is a scope change and goes to §11 before editing (see §3).
+- Changes to Edit Event beyond scroll handling or changes to unrelated dialogs.
 
 ## 3. Files
 
@@ -107,7 +108,8 @@ best reviewed together.
 
 **components/**
 
-- None. `components/journal/EditEvent.tsx` is reused unchanged (see §2 Out of scope).
+- `components/journal/EditEvent.tsx` — scroll handling for Add missed event and Edit.
+  The fix-agent will recommend how to enforce this for future dialogs.
 
 **tests/**
 
@@ -152,6 +154,7 @@ Each criterion is a test case. Write the test first and confirm it fails for the
 | AC-9 | After a manually added card has been saved at least once, re-opening Edit on it and leaving without saving (Cancel or Escape) leaves the card intact: the card is still shown and the entry's `PendingExtraction` still contains the event with its saved `edits` unchanged (the in-session removal applies only to a never-saved draft). | e2e | `e2e/sync.spec.ts` — "a saved manual card is not removed when a later edit is cancelled" |
 | AC-10 | Starting from a `PendingExtraction` whose `events` already holds N AI-produced cards (N ≥ 1, seeded via the helper's `events` parameter), adding a manually added card and saving it appends — the entry's `events` length becomes N+1, the one new card has `extracted` null and the chosen `edits`, and all N original cards are present and unchanged (same ids, `extracted`, and `status`). | e2e | `e2e/sync.spec.ts` — "adding a manual card appends to an existing extraction without altering the other cards" |
 | AC-11 | On the installed app, "Add missed event" opens the Edit screen; an event type, notes, and crop can be set and saved so the card appears in the review; cancelling the Edit screen on a freshly added card removes it. | manual | On-device check (installed home-screen app); listed as pending in the PR. |
+| AC-12 | Opening Edit Event for either a missed event or an existing card keeps the page stationary even at dialog scroll limits. Save remains reachable by scrolling the form. Closing restores normal scrolling at the same page position. | e2e | `e2e/sync.spec.ts` with installed-app follow-up |
 
 ## 5. Invariant check (ARCHITECTURE §9)
 
@@ -208,6 +211,10 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - 2026-12-15 03:51 UTC — The optional CI-mode server could not start locally because serve is unavailable. Resolved by putting an existing cached serve binary on PATH for the production test command. No dependencies added.
 
 ## 11. Decision log
+
+- 2026-12-15 — The user approved addressing all PR #138 comments after AC-11 passed on device.
+  The reported background scrolling supersedes the earlier exclusion of Edit Event changes
+  solely for scroll handling. Include draft status clarity and listener stability in SyncReview.
 
 - 2026-12-14: Keep the draft alongside the edit ID and derive the displayed cards for rendering, Done and Save. This avoids maintaining a second mutable list and keeps unsaved cards out of status writes. Use nanoid like the extraction resolver instead of introducing another ID generator.
 - 2026-12-14: Listen for native close only on the draft dialog through its article ref. Cancel alone misses direct dialog closure. Ignore queued closes if the dialog has reopened, and remove the listener on ref cleanup. This keeps EditEvent unchanged.
