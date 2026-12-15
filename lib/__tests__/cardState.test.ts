@@ -91,3 +91,22 @@ it('canConfirm requires both a resolved crop/instance and a linked problem for a
   expect(canConfirm?.({ ...linked, resolvedInstanceId: null })).toBe(false)
   expect(canConfirm?.(linked)).toBe(true)
 })
+
+it('canConfirm gates a manually added card on event type and notes', () => {
+  const manual = { ...review(), extracted: null }
+  const resolved = { ...manual, resolvedCropTypeId: 'tomato', resolvedInstanceId: 'tomato-instance' }
+  const notes = 'New leaves'
+  const observation = { eventType: 'observation', notes } as const
+
+  expect(canConfirm({ ...manual, edits: { notes } })).toBe(false)
+  expect(canConfirm({ ...manual, edits: { eventType: 'general', notes } })).toBe(true)
+  expect(canConfirm({ ...manual, edits: observation })).toBe(false)
+  expect(canConfirm({ ...resolved, edits: observation })).toBe(true)
+  expect(canConfirm({ ...resolved, edits: { eventType: 'fix', notes } })).toBe(false)
+  expect(canConfirm({ ...manual, edits: { eventType: 'lesson', notes } })).toBe(true)
+  expect(canConfirm({ ...review('general'), edits: { notes: '' } })).toBe(true)
+  expect.soft(canConfirm({ ...manual, edits: { eventType: 'general' } })).toBe(false)
+  for (const blank of ['', ' \t\n ']) {
+    expect.soft(canConfirm({ ...manual, edits: { eventType: 'general', notes: blank } })).toBe(false)
+  }
+})

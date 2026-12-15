@@ -2287,3 +2287,178 @@ test.describe('Interactive review: crop picker', () => {
     await expect(confirm(page, anotherUnresolvedCard)).toBeDisabled()
   })
 })
+
+test.describe('Interactive review: add missed event', () => {
+  const id = 'manual-review'
+  const date = '2026-05-17'
+  const text = 'Afternoon garden walk'
+  const notes = 'First flowers opened'
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Edit Event' })
+  const type = (page: Page) => dialog(page).getByLabel(/event type/i)
+  const field = (page: Page) => dialog(page).getByRole('textbox', { name: /notes/i })
+  const card = (page: Page) => page.getByRole('article')
+  const confirm = (page: Page) => card(page).getByRole('button', { name: 'Confirm', exact: true })
+
+  async function openReview(page: Page, events: EventReview[] = [], instances: CropInstance[] = []) {
+    await page.goto(`${BASE}/journal/`)
+    await seedDb(page, [{ id, date, text }], {
+      latitude: 47.6062, longitude: -122.3321,
+      aiProvider: 'anthropic', aiModel: 'claude-sonnet-4-6', apiKey: 'sk-ant-test',
+    })
+    await seedPendingExtraction(page, id, false, events, instances, [], [{
+      id: 'tomato', name: 'Tomato',
+      lessons: [{ id: 'stake', text: 'Stake early', createdAt: '2026-05-01T12:00:00Z' }],
+    }])
+    await page.goto(`${BASE}/journal/sync/?id=${id}`)
+    await expect(page.getByText(text, { exact: true })).toBeVisible()
+  }
+
+  async function storedEvents(page: Page) {
+    const { extractions } = await storedReviewData(page)
+    return extractions.find(record => record.entryId === id)!.events
+  }
+
+  async function add(page: Page) {
+    const button = page.getByRole('button', { name: 'Add missed event' })
+    await expect(button).toBeVisible()
+    await button.click()
+    await expect(dialog(page)).toBeVisible()
+  }
+
+  async function save(page: Page) {
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dialog(page)).toBeHidden()
+  }
+
+  async function addCard(page: Page, eventType: 'general' | 'observation' = 'general', value = notes) {
+    await add(page)
+    await type(page).selectOption(eventType)
+    await field(page).fill(value)
+    if (eventType === 'observation') {
+      await dialog(page).getByRole('button', { name: 'Tomato', exact: true }).click()
+    }
+    await save(page)
+  }
+
+  async function leave(page: Page, action: 'Cancel' | 'Escape') {
+    if (action === 'Escape') await page.keyboard.press('Escape')
+    else await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog(page)).toBeHidden()
+  }
+
+  test('Add missed event adds a pending card with null extracted and stores edits on save', async ({ page }) => {
+    await openReview(page)
+    await add(page)
+    await expect(type(page)).toHaveValue('')
+    await expect(field(page)).toHaveValue('')
+    await field(page).fill(notes)
+    await expect(dialog(page).getByRole('button', { name: 'Save' })).toBeDisabled()
+    await type(page).selectOption('general')
+    expect(await storedEvents(page)).toEqual([])
+    await save(page)
+    expect(await storedEvents(page)).toEqual([expect.objectContaining({
+      id: expect.stringMatching(/\S/), extracted: null, status: 'pending', resolvedDate: date,
+      resolvedCropTypeId: null, resolvedInstanceId: null, resolvedLinkedProblemId: null,
+      edits: expect.objectContaining({ eventType: 'general', notes }),
+    })])
+  })
+
+  test('leaving the Add missed event screen without saving removes the card', async ({ page }) => {
+    await openReview(page)
+    for (const action of ['Cancel', 'Escape'] as const) {
+      await add(page)
+      await type(page).selectOption('general')
+      await field(page).fill(notes)
+      await leave(page, action)
+      await expect(card(page)).toHaveCount(0)
+      expect(await storedEvents(page)).toEqual([])
+    }
+  })
+
+  test('a manually added card shows its edited event type and notes', async ({ page }) => {
+    await openReview(page)
+    await addCard(page, 'observation')
+    await expect(card(page).getByText('Observation', { exact: true })).toBeVisible()
+    await expect(card(page).getByText(notes, { exact: true })).toBeVisible()
+  })
+
+  test('Confirm on a manually added card is gated on event type and notes', async ({ page }) => {
+    await openReview(page)
+    await addCard(page, 'general', '')
+    await expect(confirm(page)).toBeDisabled()
+    await card(page).getByRole('button', { name: 'Edit' }).click()
+    await field(page).fill(notes)
+    await save(page)
+    await expect(confirm(page)).toBeEnabled()
+    await confirm(page).click()
+    await expect.poll(async () => (await storedEvents(page))[0].status).toBe('confirmed')
+  })
+
+  test('a manually added crop card follows instance resolution', async ({ page }) => {
+    await openReview(page)
+    await addCard(page, 'observation')
+    const notice = card(page).getByRole('button', { name: /no instance for 2026.*create instance/i })
+    await expect(notice).toBeVisible()
+    await expect(confirm(page)).toBeDisabled()
+    expect((await storedEvents(page))[0]).toMatchObject({ resolvedCropTypeId: 'tomato', resolvedInstanceId: null })
+    await notice.click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
+    await expect(notice).toHaveCount(0)
+    await expect(confirm(page)).toBeEnabled()
+    await expect.poll(async () => (await storedEvents(page))[0].resolvedInstanceId).toMatch(/\S/)
+  })
+
+  test('adding a manual card writes only to pendingExtractions and makes no network call', async ({ page }) => {
+    await openReview(page, [], [tomatoInstance])
+    const before = await storedTimeline(page)
+    const writes = await observeReviewWrites(page)
+    const requests: string[] = []
+    await page.route(/^https:\/\/(api\.(openai|anthropic)\.com|[\w-]+\.open-meteo\.com)\//, route => {
+      requests.push(route.request().url())
+      return route.abort()
+    })
+    await addCard(page, 'observation')
+    expect((await storedEvents(page))[0]).toMatchObject({ extracted: null, resolvedCropTypeId: 'tomato' })
+    expect(await storedTimeline(page)).toEqual(before)
+    expect(await writes.evaluate(stores => [...stores])).toEqual(['pendingExtractions'])
+    expect(requests).toEqual([])
+  })
+
+  test('a pending manually added card disables Done until it is decided', async ({ page }) => {
+    await openReview(page)
+    const done = page.getByRole('button', { name: 'Done', exact: true })
+    await expect(done).toBeEnabled()
+    await addCard(page)
+    await expect(done).toBeDisabled()
+    await confirm(page).click()
+    await expect(done).toBeEnabled()
+  })
+
+  test('a saved manual card is not removed when a later edit is cancelled', async ({ page }) => {
+    await openReview(page)
+    await addCard(page)
+    const saved = await storedEvents(page)
+    expect(saved).toMatchObject([{ edits: { eventType: 'general', notes } }])
+    for (const action of ['Cancel', 'Escape'] as const) {
+      await card(page).getByRole('button', { name: 'Edit' }).click()
+      await field(page).fill('Discard this change')
+      await leave(page, action)
+      await expect(card(page).getByText(notes, { exact: true })).toBeVisible()
+      expect(await storedEvents(page)).toEqual(saved)
+    }
+  })
+
+  test('adding a manual card appends to an existing extraction without altering the other cards', async ({ page }) => {
+    const original: EventReview[] = [
+      reviewCard('Watered beds', 'general'),
+      { ...reviewCard('Plant earlier', 'lesson'), status: 'dismissed' },
+    ]
+    await openReview(page, original)
+    await addCard(page)
+    const events = await storedEvents(page)
+    expect(events).toEqual([...original, expect.objectContaining({
+      id: expect.stringMatching(/\S/), extracted: null, edits: expect.objectContaining({ eventType: 'general', notes }),
+    })])
+    expect(new Set(events.map(event => event.id)).size).toBe(events.length)
+  })
+})
