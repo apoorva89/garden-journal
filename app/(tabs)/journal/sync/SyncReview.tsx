@@ -34,15 +34,21 @@ function resolvedYear(review: EventReview): number {
   return Number(review.resolvedDate.slice(0, 4))
 }
 
-function resolveInstances(extraction: PendingExtraction, instances: CropInstance[]): PendingExtraction {
+function resolveInstances(
+  extraction: PendingExtraction,
+  instances: CropInstance[],
+  cropChange?: { reviewId: string; year: number },
+): PendingExtraction {
   const ordered = [...instances].sort((a, b) =>
     Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : Number(a.id > b.id)),
   )
   const events = extraction.events.map((review) => {
+    const changedCrop = cropChange?.reviewId === review.id
     const cropTypeId = missingInstanceCrop(review)
     if (cropTypeId === null) return review
+    const year = changedCrop ? cropChange.year : resolvedYear(review)
     const match = ordered.find((instance) =>
-      instance.cropTypeId === cropTypeId && instance.year === resolvedYear(review),
+      instance.cropTypeId === cropTypeId && instance.year === year,
     )
     return match ? { ...review, resolvedInstanceId: match.id } : review
   })
@@ -129,6 +135,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
 
   const { entry, extraction, cropTypes, problemsById } = data
   const cropNameById = new Map(cropTypes.map((c) => [c.id, c.name]))
+  const entryYear = Number(entry.date.slice(0, 4))
 
   async function updateStatus(reviewId: string, status: CardStatus) {
     if (saving) return
@@ -150,18 +157,27 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   }
 
   async function saveEdit(previous: EventReview, edited: EventReview, problem?: CropEvent) {
+    const cropChanged = edited.resolvedCropTypeId !== previous.resolvedCropTypeId
+    const { eventType } = effectiveEvent(edited)
+    const clearInstance = cropChanged || eventType === 'general' || eventType === 'lesson'
+    const updatedReview = clearInstance ? { ...edited, resolvedInstanceId: null } : edited
     const updated = {
       ...extraction,
-      events: extraction.events.map((review) => review.id === edited.id ? edited : review),
+      events: extraction.events.map((review) => review.id === edited.id ? updatedReview : review),
     }
-    const cropId = missingInstanceCrop(edited)
-    const resolved = cropId !== null && missingInstanceCrop(previous) === null
-      ? resolveInstances(updated, await getCropInstancesByType(cropId))
+    const cropId = missingInstanceCrop(updatedReview)
+    const resolved = cropId !== null && (cropChanged || missingInstanceCrop(previous) === null)
+      ? resolveInstances(
+        updated,
+        await getCropInstancesByType(cropId),
+        cropChanged ? { reviewId: edited.id, year: entryYear } : undefined,
+      )
       : updated
     const saved = await savePendingExtraction(resolved)
     const updatedProblems = new Map(problemsById)
     if (problem) updatedProblems.set(problem.id, problem)
     setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems })
+    if (cropChanged && quickCreateId === edited.id) setQuickCreateId(null)
     setEditId(null)
   }
 
@@ -199,7 +215,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 disabled={saving}
                 onClick={() => setQuickCreateId(review.id)}
               >
-                No instance for {resolvedYear(review)}. Create instance
+                No instance for {resolvedYear(review)} ({cropName}). Create instance
               </button>
             )}
             {quickCreateId === review.id && review.resolvedCropTypeId !== null && (
@@ -220,9 +236,13 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
             {editId === review.id && (
               <EditEvent
                 review={review}
-                cropName={review.resolvedCropTypeId === null ? undefined : resolvedCropName ?? 'Unknown crop'}
+                cropTypes={cropTypes}
+                onCropCreated={(crop) => setData((current) => current && {
+                  ...current,
+                  cropTypes: [...current.cropTypes, crop],
+                })}
                 linkedProblem={problem}
-                year={Number(entry.date.slice(0, 4))}
+                year={entryYear}
                 onSave={(edited, linkedProblem) => saveEdit(review, edited, linkedProblem)}
                 onCancel={() => setEditId(null)}
               />
