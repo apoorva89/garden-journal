@@ -1852,6 +1852,22 @@ test.describe('Interactive review: Edit Event screen', () => {
     await saveEdit(page)
     await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(otherProblem.id)
   })
+
+  test('Edit Event locks background touchmove while open and restores it on close', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    expect(await dispatchTouchmove(page)).toBe(true)
+    const insidePrevented = await page.evaluate(() => {
+      const d = document.querySelector('dialog')
+      if (!d) return null
+      const e = new TouchEvent('touchmove', { cancelable: true, bubbles: true })
+      d.dispatchEvent(e)
+      return e.defaultPrevented
+    })
+    expect(insidePrevented).toBe(false)
+    await cancelEdit(page)
+    expect(await dispatchTouchmove(page)).toBe(false)
+  })
 })
 
 test.describe('Interactive review: crop picker', () => {
@@ -2460,5 +2476,14 @@ test.describe('Interactive review: add missed event', () => {
       id: expect.stringMatching(/\S/), extracted: null, edits: expect.objectContaining({ eventType: 'general', notes }),
     })])
     expect(new Set(events.map(event => event.id)).size).toBe(events.length)
+  })
+
+  test('Edit Event opened for a missed event locks background touchmove while open', async ({ page }) => {
+    await openReview(page)
+    await add(page)
+    expect(await dispatchTouchmove(page)).toBe(true)
+    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog(page)).toBeHidden()
+    expect(await dispatchTouchmove(page)).toBe(false)
   })
 })
