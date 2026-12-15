@@ -1,7 +1,7 @@
 # Exec plan: Add missed event and manual Confirm gate
 
 Build plan: docs/BUILD_PLAN.md, phase 8e-4c
-Approved: ,    (blank until approved)
+Approved: apoorva89, 2026-12-14 (confirmed in the workflow conversation)
 
 Rules for this file:
 
