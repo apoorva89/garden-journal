@@ -1943,6 +1943,39 @@ test.describe('Interactive review: crop picker', () => {
     expect((await storedCard(page))?.resolvedInstanceId).toBeNull()
   })
 
+  test('Back to crops preserves selection after an inline creation failure', async ({ page }) => {
+    await openReview(page)
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await page.evaluate(() => {
+      const add = IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add = function (...args) {
+        if (this.name === 'cropTypes') {
+          IDBObjectStore.prototype.add = add
+          throw new DOMException('Storage full', 'QuotaExceededError')
+        }
+        return Reflect.apply(add, this, args)
+      }
+    })
+    await createCrop(page, 'Mint')
+    await expect(dialog(page).getByRole('alert')).toHaveText('Could not create the crop. Try again.')
+    await dialog(page).getByRole('button', { name: 'Back to crops' }).click()
+    await expect(selectedCrop(page)).toHaveText(cherry.name)
+    await expect(search(page)).toHaveValue(cherry.name)
+    expect(await storedCrops(page)).toHaveLength(3)
+    await createCrop(page, 'Mint')
+    await expect(selectedCrop(page)).toHaveText('Mint')
+    await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('crop changes use the entry year even when the resolved date differs', async ({ page }) => {
+    await openReview(page, [{ ...resolvedCard, resolvedDate: '2025-12-31' }])
+    await openEdit(page)
+    await chooseCrop(page, cherry)
+    await saveEdit(page)
+    expect((await storedCard(page))?.resolvedInstanceId).toBe(cherryInstance.id)
+  })
+
   test('crop picker is shown for every event type except general', async ({ page }) => {
     await openReview(page)
     await openEdit(page)

@@ -44,7 +44,7 @@ function resolveInstances(
   )
   const events = extraction.events.map((review) => {
     const changedCrop = cropChange?.reviewId === review.id
-    const cropTypeId = changedCrop ? review.resolvedCropTypeId : missingInstanceCrop(review)
+    const cropTypeId = missingInstanceCrop(review)
     if (cropTypeId === null) return review
     const year = changedCrop ? cropChange.year : resolvedYear(review)
     const match = ordered.find((instance) =>
@@ -158,13 +158,14 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
 
   async function saveEdit(previous: EventReview, edited: EventReview, problem?: CropEvent) {
     const cropChanged = edited.resolvedCropTypeId !== previous.resolvedCropTypeId
-    const clearInstance = cropChanged || effectiveEvent(edited).eventType === 'general'
+    const { eventType } = effectiveEvent(edited)
+    const clearInstance = cropChanged || eventType === 'general' || eventType === 'lesson'
     const updatedReview = clearInstance ? { ...edited, resolvedInstanceId: null } : edited
     const updated = {
       ...extraction,
       events: extraction.events.map((review) => review.id === edited.id ? updatedReview : review),
     }
-    const cropId = cropChanged ? updatedReview.resolvedCropTypeId : missingInstanceCrop(updatedReview)
+    const cropId = missingInstanceCrop(updatedReview)
     const resolved = cropId !== null && (cropChanged || missingInstanceCrop(previous) === null)
       ? resolveInstances(
         updated,

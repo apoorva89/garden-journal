@@ -238,7 +238,15 @@ the order of work is visible. (Implementer adds entries starting at step 3; empt
   D-119 in `0644bcb`. All 28 crop-picker browser cases passed on the final code. The full local
   browser suite passed 252 cases with two existing production-only service-worker skips. Lint,
   typecheck, all 178 unit tests, and the static export and service-worker build passed.
-- [ ] AC-14 remains pending in the installed home-screen app.
+- [x] AC-14 verified by the owner in PR #134 before the selection label change.
+- [x] 2026-12-14T23:59:23Z — Three fresh browser contexts reproduced enabled Save on a legacy
+  General edit, a missing selection label during filtering, and a lesson storing cherry-instance.
+  Committed the failing tests in 79397a3 before editing source.
+- [x] 2026-12-15T00:00:21Z — All 38 picker cases passed in Chromium and WebKit, including
+  failed creation recovery and the entry-year override. Lint, typecheck and 178 unit tests passed.
+- [x] 2026-12-15T00:02:30Z — Static export and service worker build passed. Full browser suite passed
+  262 cases with two existing production-only skips.
+- [ ] Verify the new selection label on the installed app.
 
 ## 10. Surprises & discoveries
 
@@ -315,6 +323,12 @@ the order of work is visible. (Implementer adds entries starting at step 3; empt
   and notice behavior. The alternative was using the notice predicate for all lookups, which would
   skip the approved crop-change lookup for lessons.
 
+- 2026-12-15: The owner clarified in PR #134 that lessons belong to crop types. This supersedes
+  the earlier lesson lookup choice. Both edit and resolution use the existing eligibility check.
+  Crop changes still use the entry year for eligible events. The notice and quick creation retain
+  the resolved year. A separate live label keeps the selection visible while filtering without
+  changing the opened crop’s position.
+
 Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 > ### D-119 — Crop editing on the Edit Event screen
@@ -330,7 +344,7 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 > only (the first instance is created by the existing 8e-3 `InstanceQuickCreate` notice, D-116). The
 > chosen crop is stored in `EventReview.resolvedCropTypeId` on Save (null when the effective type is
 > `general`), never in `edits`, mirroring `resolvedLinkedProblemId` (D-118). When the resolved crop
-> changes, Save resets and re-resolves `resolvedInstanceId` for the new crop and the entry's year, so a
+> changes, Save clears the instance and resolves it for the entry year only for crop events, so a
 > stale instance id never survives a crop change. An inline-created crop type persists regardless of
 > Save/Cancel. The picker is a control inside the Edit dialog, not a route (D-082, D-118).
 > **Alternatives:** Store the crop in `edits` (rejected — a resolved id belongs beside the other

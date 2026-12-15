@@ -26,7 +26,8 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   const opened = effectiveEvent(review)
   const [eventType, setEventType] = useState(opened.eventType)
   const [notes, setNotes] = useState(opened.notes ?? '')
-  const [cropId, setCropId] = useState(opened.eventType === 'general' ? null : review.resolvedCropTypeId)
+  const openedCropId = opened.eventType === 'general' ? null : review.resolvedCropTypeId
+  const [cropId, setCropId] = useState(openedCropId)
   const [cropSearch, setCropSearch] = useState('')
   const [newCropName, setNewCropName] = useState<string | null>(null)
   const [creatingCrop, setCreatingCrop] = useState(false)
@@ -40,11 +41,12 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   const isFix = eventType === 'fix'
   const cropName = cropTypes.find((crop) => crop.id === cropId)?.name
   const query = cropSearch.toLowerCase()
+  // Keep the opened crop first so selecting a result does not reorder the list.
   const filteredCrops = cropTypes
     .filter((crop) => crop.name.toLowerCase().includes(query))
-    .sort((a, b) => Number(b.id === review.resolvedCropTypeId) - Number(a.id === review.resolvedCropTypeId))
+    .sort((a, b) => Number(b.id === openedCropId) - Number(a.id === openedCropId))
   const changed = eventType !== opened.eventType || notes !== (opened.notes ?? '') ||
-    cropId !== review.resolvedCropTypeId || (isFix && problemId !== savedProblemId)
+    cropId !== openedCropId || (isFix && problemId !== savedProblemId)
 
   useEffect(() => {
     const element = dialog.current
@@ -162,6 +164,9 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
           {eventType && eventType !== 'general' && (
             <fieldset className="flex min-w-0 flex-col gap-1 text-sm">
               <legend>Crop</legend>
+              <span aria-live="polite" className="font-semibold text-forest break-words">
+                Selected crop: {cropName ?? 'None'}
+              </span>
               {addingCrop ? (
                 <>
                   <input
