@@ -16,33 +16,51 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for documentation-only changes
+        id: changes
+        run: |
+          docs_only=$(bash scripts/ci/docs-only.sh "$GITHUB_REF_NAME")
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           node-version: '20'
           cache: npm
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm ci --legacy-peer-deps
 
       - name: Run unit tests
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm test
 
       - name: Build
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm run build
 
       - name: Install serve
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm install -g serve
 
       - name: Install Playwright browsers
+        if: steps.changes.outputs.docs_only != 'true'
         run: npx playwright install --with-deps chromium webkit
 
       - name: Run E2E tests
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm run test:e2e
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           path: out
 
@@ -52,6 +70,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: [test]
+    if: needs.test.outputs.docs_only != 'true'
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
