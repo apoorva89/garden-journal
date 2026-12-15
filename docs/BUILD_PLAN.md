@@ -56,20 +56,23 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4a | Edit Event screen | 8e-2 | Done |
 | 7 | 8e-4b | Crop picker for Edit screen | 8e-4a | Not started |
 | 8 | 8e-4c | Add missed event and manual Confirm gate | 8e-4a | Not started |
-| 9 | 8e-4d | Cross-card problem linkage | 8e-4c | Not started |
-| 10 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4d | Not started |
-| 11 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
-| 12 | 8f-1 | Manual Retry | 8d-5 | Not started |
-| 13 | 10 | Next Season tab | 8e-5 | Not started |
-| 14 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
-| 15 | 13 | Photo-only entries | 3, 4 | Not started |
-| 16 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
-| 17 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
-| 18 | 8f-2 | Re-run extraction | 8e-5 | Not started |
-| 19 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
-| 20 | 9a | Crop Timeline: Timeline tab | 8e-5 | Not started |
-| 21 | 9b | Crop Timeline: Issues tab | 9a | Not started |
-| 22 | 11 | Care tab | 9a | Deferred |
+| 9 | 8e-4d | Rename Fix to Treatment | 8e-4c | Not started |
+| 10 | 8e-4e | Optional problem linkage | 8e-4d | Not started |
+| 11 | 8e-4f | Standalone Treatment extraction | 8e-4e | Not started |
+| 12 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Not started |
+| 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
+| 14 | 9a | Crop Timeline: Timeline tab | 8e-5 | Not started |
+| 15 | 9a-1 | Edit saved Treatment links | 9a | Not started |
+| 16 | 8f-1 | Manual Retry | 8d-5 | Not started |
+| 17 | 10 | Next Season tab | 8e-5 | Not started |
+| 18 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
+| 19 | 13 | Photo-only entries | 3, 4 | Not started |
+| 20 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
+| 21 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
+| 22 | 8f-2 | Re-run extraction | 8e-5 | Not started |
+| 23 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
+| 24 | 9b | Crop Timeline: Issues tab | 9a | Not started |
+| 25 | 11 | Care tab | 9a | Deferred |
 
 ---
 
@@ -454,7 +457,7 @@ Done when:
 Scope: the Edit Event screen. No crop picker (8e-4b).
 
 - Event type picker and editable notes, pre-filled from the extraction. The resolved crop is shown as read-only; changing it requires 8e-4b.
-- Problem linkage, shown only for Fix events; required — Confirm is disabled until a problem is linked. Lists committed open problems only; linking to in-session problem cards from the current review is 8e-4d. Shows an empty state when no open problems exist for the entry's year. Lesson filing, shown only for Lesson events.
+- Problem linkage, shown only for Fix events; required — Confirm is disabled until a problem is linked. Lists committed open problems only. Shows an empty state when no open problems exist for the entry's year. Lesson filing, shown only for Lesson events.
 - Edits are stored beside the extraction and never overwrite it, so a confirmed-as-is event can be told apart from a confirmed-after-edit one (`DECISIONS.md` D-041). Saving returns the card to pending.
 - `EventReview.extracted` becomes nullable. A card's values are `extracted` overlaid with `edits`.
 - The extraction prompt's rule distinguishing `general` from `observation` is tightened: `general` is for notes with no specific crop; a crop-specific activity that fits no other type uses `observation` (`DECISIONS.md` D-117).
@@ -462,7 +465,7 @@ Scope: the Edit Event screen. No crop picker (8e-4b).
 Done when:
 
 - Opening Edit on a card shows the extracted values. Saving stores the changes in `edits`, leaves `extracted` unchanged, and returns the card to pending even if it was confirmed.
-- The problem linkage control appears only for Fix events and lists committed open problems for the entry's year. Confirm is disabled on a Fix card until a problem is linked, even if the crop is resolved. If no open problems exist, the control shows an empty state and Confirm remains disabled. In-session problem cards are not yet linkable (8e-4d).
+- The problem linkage control appears only for Fix events and lists committed open problems for the entry's year. Confirm is disabled on a Fix card until a problem is linked, even if the crop is resolved. If no open problems exist, the control shows an empty state and Confirm remains disabled. In-session problem cards are excluded. Phase 8e-4e later removes the link requirement.
 - The lesson filing control appears only for Lesson events.
 - The system instruction explicitly states that `general` is reserved for notes with no specific crop, and that `observation` is used for crop-specific activities that fit no other type. Manual check: "Planted okra" extracts as `observation` linked to okra, not as `general`.
 
@@ -499,30 +502,54 @@ Done when:
 - "Add missed event" adds one pending card with `extracted` null and opens the Edit screen. Its values come from `edits`. Leaving the screen without saving removes the card.
 - Confirm is disabled on a manually added card until event type and notes are set. After that it can be confirmed like any other card.
 
-### 8e-4d: Cross-card problem linkage
+### 8e-4d: Rename Fix to Treatment
 
 **Status:** Not started. **Depends on:** 8e-4c.
-**Architecture:** `ARCHITECTURE.md` §9.
+**Decisions:** `DECISIONS.md` D-034, D-120.
+**Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: Fix cards can link to problem cards from the current session, not only to committed open problems.
-
-- The problem linkage control in Edit shows both committed open problems and pending/confirmed problem cards from the current session, as two distinct groups.
-- The link field handles both a committed `CropEvent` ID and a pending `EventReview` card reference, resolved to a real `cropEventId` at commit time.
-- Dismissing a problem card disables Confirm on any Fix card that links to it; undoing the dismissal re-enables it.
-- At commit time, Problem cards are written before any Fix card that links to them. Done is blocked if a Fix card links to a problem card that is still pending.
+Scope: rename the event throughout storage, types, extraction, review and tests. Follow D-034 for the pre-release database reset. Preserve behaviour in this phase.
 
 Done when:
 
-- The problem linkage list shows committed open problems and in-session problem cards as two distinct groups; a Fix card can link to either.
-- Dismissing a problem card that a Fix links to disables Confirm on that Fix; undoing the dismissal re-enables it.
-- After Done, each Fix card's `linkedProblemId` holds the committed `CropEvent` ID of the problem it linked to, whether that problem was committed in a previous run or in the same session.
-- Done is blocked if any Fix card links to a problem card that is still pending at Done time.
+- The extraction schema accepts `treatment` and rejects `fix`. AI instructions use the new name.
+- Stored event types, review records and test fixtures use `treatment`.
+- Review and Edit display Treatment. Confirm still requires a linked Problem in this phase.
+
+### 8e-4e: Optional problem linkage
+
+**Status:** Not started. **Depends on:** 8e-4d.
+**Decisions:** `DECISIONS.md` D-063, D-118, D-120.
+**Architecture:** `ARCHITECTURE.md` §9.
+
+Scope: let the gardener review a Treatment independently of any pending Problem card.
+
+Done when:
+
+- Extracted and manual Treatments can be confirmed without a link, even when no Problems exist. Other confirmation requirements still apply.
+- Opening the picker lists currently committed open Problems for the entry year, with same-crop matches first. Pending cards are excluded.
+- The gardener can keep, change or clear a suggested link, or choose one manually. Reopening Edit preserves the choice.
+- Dismissing a Problem card has no effect on Treatment confirmation. The usual Done gate still applies to all pending cards.
+
+### 8e-4f: Standalone Treatment extraction
+
+**Status:** Not started. **Depends on:** 8e-4e.
+**Decisions:** `DECISIONS.md` D-063, D-093, D-120.
+**Architecture:** `ARCHITECTURE.md` §9.
+
+Scope: update extraction instructions and cover the resulting review cards with test responses.
+
+Done when:
+
+- With no matching Problem, the prompt permits a Treatment such as “Sprayed roses for aphids” with a null problem reference. A response of that form reaches review unlinked.
+- A valid suggested Problem label still resolves to the corresponding committed ID. An unknown label leaves the Treatment unlinked.
+- Routine care remains subject to the existing extraction rules.
 
 ### 8e-5: Commit on Done
 
 
-**Status:** Not started. **Depends on:** 8e-1, 8e-3, 8e-4d.
-**Decisions:** `DECISIONS.md` D-094, D-071, D-041, D-097, D-026, D-028, D-087, D-033, D-086.
+**Status:** Not started. **Depends on:** 8e-1, 8e-3, 8e-4f.
+**Decisions:** `DECISIONS.md` D-120, D-094, D-071, D-041, D-097, D-026, D-028, D-087, D-033, D-086.
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: tapping Done commits every confirmed card.
@@ -531,7 +558,7 @@ Scope: tapping Done commits every confirmed card.
 - `general` events write a `GeneralNote` linked to the entry, without `isLesson`. No screen shows it (`DECISIONS.md` D-015).
 - `lesson` events with no resolved crop write a `GeneralNote` with `isLesson: true`.
 - `lesson` events with a resolved crop are written through `addLessonToCropType`.
-- A confirmed Fix shows a "Mark resolved" checkbox, unchecked by default. If checked, the linked problem's `resolved` is set to true.
+- Only a confirmed Treatment with a linked Problem shows a "Mark resolved" checkbox, unchecked by default. If checked, the linked problem's `resolved` is set to true.
 - An outcome record is written for every card, with a snapshot of its extracted event and edits.
 - `extractionReviewedAt` is set on the entry, `needsSync` is cleared if the entry has weather (`DECISIONS.md` D-097), and its `PendingExtraction` is deleted.
 - The commit is one transaction: all or nothing. The exec plan decides how `addLessonToCropType` takes part in it.
@@ -542,7 +569,7 @@ Done when:
 
 - Done writes one `CropEvent` per confirmed standard card, using the edited values where the card was edited, with the card's instance, the entry's `entryId`, `year` from the event date (the entry date for a manually added event) and `resolved: false` for problems. Dismissed cards write nothing.
 - A `general` card writes a `GeneralNote` without `isLesson`. A `lesson` card with no resolved crop writes one with `isLesson: true`. A `lesson` card with a resolved crop adds a lesson that appears on the Crop Type screen. A crop-less lesson appears on no crop's lesson list.
-- A confirmed Fix leaves the problem open when the checkbox is unchecked, and sets `resolved: true` on it when checked.
+- An unlinked Treatment saves without a problem ID or resolution checkbox. A linked Treatment leaves the problem open when the checkbox is unchecked, and sets `resolved: true` on it when checked.
 - One outcome record exists per card, with the correct outcome value (as-is, after editing, dismissed or added manually) and a snapshot of its extracted event (null if added manually) and its edits.
 - After Done, the entry has `extractionReviewedAt` set and no `PendingExtraction`, and reopening it makes no API call. It leaves the unsynced list if it has weather, and stays in the list until weather is filled if it has none.
 - If any write in the commit fails, none of that commit's writes are saved.
@@ -733,7 +760,7 @@ The Crop Timeline screen shows the full season for one crop instance, with three
 ### 9a: Timeline tab
 
 **Status:** Not started. **Depends on:** 8e-5.
-**Decisions:** `DECISIONS.md` D-012.
+**Decisions:** `DECISIONS.md` D-012, D-121.
 **Architecture:** `ARCHITECTURE.md` §3.
 
 Scope: the screen and its Timeline tab, listing the instance's events from oldest to newest.
@@ -743,23 +770,39 @@ Out of scope: "Save as lesson" (`DECISIONS.md` D-018).
 Done when:
 
 - Opening a crop instance shows its events from oldest to newest.
-- Events committed in 8e-5 for that instance appear.
+- Events committed in 8e-5 for that instance appear, including linked and unlinked Treatments.
 - Events for other instances do not appear.
+
+### 9a-1: Edit saved Treatment links
+
+**Status:** Not started. **Depends on:** 9a.
+**Decisions:** `DECISIONS.md` D-028, D-121.
+**Architecture:** `ARCHITECTURE.md` §3, §9.
+
+Scope: reuse the review picker on a saved Treatment in the Timeline tab.
+
+Done when:
+
+- A gardener can link a previously unlinked Treatment once the Problem is committed, including from the same entry or a separately reviewed entry.
+- If “Mark resolved” was checked in 8e-5, the picker shows the resolved Problem as the current link. Opening and closing the picker preserves the link. Clearing it leaves the Problem resolved. Only open Problems are available as new targets.
+- Changing or removing the link persists after reopening the timeline. The Treatment remains visible.
+- Editing the link alone leaves both the old and new Problems’ resolution states unchanged.
 
 ### 9b: Issues tab
 
 **Status:** Not started. **Depends on:** 9a.
-**Decisions:** `DECISIONS.md` D-012, D-028, D-071.
+**Decisions:** `DECISIONS.md` D-012, D-028, D-071, D-121.
 **Architecture:** `ARCHITECTURE.md` §3.
 
-Scope: Problem and Fix events grouped into threads, unresolved problems first. Resolution status is the stored `resolved` flag, never computed from linked fixes. Each problem has a manual toggle to mark it resolved or reopen it.
+Scope: Problems and their linked Treatments grouped into threads, unresolved problems first. Resolution status is the stored `resolved` flag, never computed from linked Treatments. Each problem has a manual toggle to mark it resolved or reopen it.
 
 Done when:
 
-- Problem events and their linked Fix events appear as threads, with unresolved problems first.
+- Problem events and their linked Treatment events appear as threads, with unresolved problems first.
+- Unlinked Treatments appear only on the Timeline tab. After relinking, a Treatment appears only in its new Problem’s thread.
 - A problem's status reflects its stored `resolved` flag.
-- Toggling a problem to resolved, or back to unresolved, updates the stored flag without any Fix being linked.
-- A Fix dated before its Problem still appears in that Problem's thread.
+- Toggling a problem to resolved, or back to unresolved, updates the stored flag without any Treatment being linked.
+- A Treatment dated before its Problem still appears in that Problem's thread.
 
 ---
 
