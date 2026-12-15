@@ -1294,3 +1294,30 @@ The patterns appear mismatched to the app's URL structure at first glance: all p
 **Context:** A related Problem may be committed later, even when both events came from one entry.
 **Decision:** Show every Treatment on its crop timeline. Reuse the review picker there to add, change or remove a saved link. Issues shows Treatments only within their linked Problem’s thread (D-012).
 **Consequences:** The gardener can connect events after review without coordinating pending cards. Link changes alone never resolve or reopen a Problem (D-028).
+
+### D-122 — Manually added review cards and their Confirm gate
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-14
+**Phase:** 8e-4c
+**Context:** The review loop showed only events the AI extracted; a gardener needs to add an event
+the model missed. D-118 made `EventReview.extracted` nullable as groundwork and D-113 reserved the
+`added_manually` outcome; D-115 anticipated that 8e-4c adds requirements for manual cards.
+**Decision:** “Add missed event” opens Edit Event on a pending `EventReview` with a fresh ID.
+The crop, instance and linked problem IDs and `extracted` are null. The card starts without
+`edits` and takes the entry date as `resolvedDate` because the dialog has no date field.
+The first Save appends the card to the entry’s `PendingExtraction`. Closing before that
+discards the draft. Cancelling a later edit preserves the saved card.
+
+Manual cards take their values from `edits` alone. Confirm requires an event type and notes
+that contain non-whitespace text. The notes check applies only when `extracted === null`.
+The existing rules still apply. Fix requires a linked problem, and every type except general
+and lesson requires a resolved crop and instance. The Edit dialog and instance resolution
+work unchanged (D-116, D-118, D-119).
+
+**Alternatives:** Saving immediately and deleting on Cancel could leave orphan cards after
+navigation. Requiring notes on all cards would change the rules for AI cards. A separate
+manual editor would duplicate the existing support for null extractions.
+
+**Consequences:** In 8e-5 the commit uses the entry date for the event date and year and
+records an `added_manually` outcome with `extracted` null.

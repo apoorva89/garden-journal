@@ -5,7 +5,8 @@ export function effectiveEvent({ extracted, edits }: EventReview) {
 }
 
 export function canConfirm(review: EventReview): boolean {
-  const { eventType } = effectiveEvent(review)
+  const { eventType, notes } = effectiveEvent(review)
+  if (review.extracted === null && !notes?.trim()) return false
   if (!eventType || (eventType === 'fix' && review.resolvedLinkedProblemId === null)) return false
   return eventType === 'general' || eventType === 'lesson' ||
     (review.resolvedCropTypeId !== null && review.resolvedInstanceId !== null)
