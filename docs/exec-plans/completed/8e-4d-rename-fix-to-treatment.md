@@ -103,6 +103,14 @@ None.
 
 - 2026-12-15 16:51 PST — AC-1 through AC-7 passed. Typecheck and production build passed. Playwright passed 300 development cases and all four static-export service worker cases, including both production-only checks. AC-8 remains pending on each device. Recorded verification in this plan commit.
 
+- 2026-12-16 — Reviewer A ran; no blocking findings. Non-blocking: Fix references in historical DECISIONS.md entries noted as intentionally excluded by plan §2 and cross-referenced via D-120/D-115. FLOW-VERDICT: reviewer=a sha=c5e0e48 verdict=APPROVED.
+
+- 2026-12-16 — Reviewer B ran; no blocking findings. Non-blocking: D-071, D-118, D-122 still use Fix terminology; suggested adding a cross-reference when D-120 phases close out. FLOW-VERDICT: reviewer=b sha=c5e0e48 verdict=APPROVED.
+
+- 2026-12-16 — Human verified all manual checks (AC-8: D-034 device reset confirmed on each test device). Confirmed historical DECISIONS.md entries should remain unchanged; D-120 records the rename. FLOW-VERDICT: reviewer=human sha=c5e0e48 verdict=APPROVED.
+
+- 2026-12-16 12:52 PST — All three approvals verified at step 7.5 after orchestrator initially proposed advancing without collecting them. No work lost.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-15 16:49 PST — ESLint encountered ENOENT while Playwright recreated test-results. Resolved by rerunning lint after browser startup. No source change was needed.
@@ -115,6 +123,50 @@ None.
 - 2026-12-15 — Keep the physical database version and indexes unchanged and require the explicit D-034/D-081 wipe. Only allowed values change. A version bump would trigger store creation against existing stores and a compatibility reader would retain the obsolete value.
 - 2026-12-15 — Use deterministic mocked sync and browser fixtures for acceptance. Update live provider checks for the same Treatment and P1 expectation. Requiring live calls would make verification depend on credentials and model output.
 
+- 2026-12-16 — Historical DECISIONS.md entries referencing Fix (including D-071, D-118, D-122) remain unchanged per plan §2 scope exclusion. D-120 and D-115 provide forward cross-references. Human confirmed this during review; reviewer B's non-blocking note (lightweight cross-reference in D-071 and D-122) will be considered when D-120 phases close out.
+
 ## 12. Outcomes & retrospective
 
-None.
+### What was delivered
+
+A single discriminator rename — `fix` → `treatment` — across the extraction schema (`lib/ai/extractionSpec.ts`), stored event type (`lib/db.ts`), prompt instructions (`lib/ai/requestBuilder.ts`), open-problems query, Confirm gate (`lib/review/cardState.ts`), Edit UI (`components/journal/EditEvent.tsx`), and architecture description (`docs/ARCHITECTURE.md`). All automated ACs (AC-1 through AC-7) passed on the first implementation commit. AC-8 (D-034 device reset) was verified on device before merge. No deviation from the approved plan.
+
+### What went well
+
+- TDD order was clean: test commits 578f4df and 98e4df7 preceded the source commit daeea89 with no test files in the implementation commit.
+- Phase scope was narrow: 16 files, all within the approved §3 list, and no structural DB change.
+- Both reviewers approved in a single round with no blocking findings; no fix rounds required.
+- Derivation from the single `ExtractedEventSchema` source (I-17) meant changing one enum member propagated correctly to all consumers via typecheck.
+- CI passed on first run: test (5 m 48 s) and deploy gates both green (actions run 49687536841).
+
+### What was harder than expected
+
+- ESLint reported an ENOENT during Playwright's test-results recreation; rerunning lint after browser startup cleared it without a source change. (§10)
+- The production test server could not locate `serve`; resolved by adding the cached executable to PATH for that run. (§10)
+- The step 7.5 signoff collection was initially skipped — the orchestrator proposed advancing to Step 8 without first verifying all three approvals. The human caught the omission; all three approvals were then confirmed before proceeding. No work was lost, but the correction required an extra manual cycle.
+
+### Process changes
+
+1. **`docs/flow/RUNBOOK.md`** — At the step 7.5 transition (the signoff-before-retro gate), add an explicit three-item checklist that the orchestrator must check before emitting a "proceed to Step 8" instruction: (a) reviewer A APPROVED verdict recorded in the PR, (b) reviewer B APPROVED verdict recorded in the PR, (c) human APPROVED verdict recorded in the PR. The orchestrator must not advance until all three are confirmed. This prevents the omission observed on 2026-12-16T20:52:00Z in this run.
+
+### Workflow evidence
+
+#### Reviewer findings
+
+- **Non-blocking: Fix references in historical DECISIONS.md** — Reviewer A (round 1, 2026-12-16) and Reviewer B (round 1, 2026-12-16) both independently noted that Fix references remain in historical DECISIONS.md entries (Reviewer A: lines 1124, 1128, 1140–1144; Reviewer B: D-071, D-118, D-122). Both correctly identified the scope exclusion in plan §2 and the cross-references via D-120 and D-115. No source change made. Reviewer B suggested a lightweight note in D-071 and D-122 when D-120 phases close out. **VERIFIED** (both reviewer comments in PR comment history).
+
+#### Human calls
+
+None. Both direction-setting decisions (scope exclusion for historical DECISIONS.md, one-PR strategy) were already in the approved plan. The human's confirmation of AC-8 and historical-decision scope was ratification of the plan, not a direction change.
+
+#### Pre-merge manual testing
+
+- **AC-8 — D-034 device reset:** Manual on-device wipe and reload verified on each test device before merge. Confirmed in human PR comment (2026-12-16). **VERIFIED**.
+
+#### Verification coverage
+
+None. Both CI gates (test: pass, 5 m 48 s; deploy: pass, 10 s) passed on first run (actions run 49687536841). No skipped gates; no gaps accepted at merge.
+
+#### Improvements and follow-through
+
+1. Runbook step 7.5 signoff checklist (see Process changes §1) — **Proposed.** Change described for `docs/flow/RUNBOOK.md`; not yet applied to the file.
