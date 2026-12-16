@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import Modal from '@/components/Modal'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createCropInstance } from '@/lib/db'
 import type { CropInstance } from '@/lib/db'
@@ -20,7 +21,6 @@ const inputClass = 'w-full rounded-xl border border-mushroom/30 bg-cream px-3 py
 export default function InstanceQuickCreate({
   cropTypeId, cropName, year, variety = '', nurseryName = '', onCreated, onCancel,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [varietyValue, setVariety] = useState(variety)
   const [nurseryValue, setNursery] = useState(nurseryName)
@@ -30,12 +30,6 @@ export default function InstanceQuickCreate({
   const [created, setCreated] = useState<CropInstance>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,8 +57,7 @@ export default function InstanceQuickCreate({
   }
 
   return (
-    <dialog
-      ref={dialog}
+    <Modal
       aria-labelledby={titleId}
       onTouchStart={(e) => e.stopPropagation()}
       onCancel={(event) => {
@@ -118,6 +111,6 @@ export default function InstanceQuickCreate({
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

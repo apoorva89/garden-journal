@@ -256,6 +256,7 @@ test.describe('SyncSheet rows: oldest-first order and state columns', () => {
     await page.reload()
     await page.getByRole('button', { name: /Sync/ }).click()
 
+    await expect(page.locator('[data-date]')).toHaveCount(3)
     const isoDates = await page.locator('[data-date]').evaluateAll((els) =>
       els.map((el) => el.getAttribute('data-date')),
     )
@@ -416,6 +417,18 @@ function dispatchTouchmove(page: Page) {
 }
 
 test.describe('SyncSheet: background touchmove is blocked while sheet is open (issue #131)', () => {
+  test('Sync locks the root and restores its previous overflow on backdrop dismissal', async ({ page }) => {
+    await page.goto(`${BASE}/journal/`)
+    await expect(page.getByRole('button', { name: /Sync/ })).toBeVisible()
+    const root = page.locator('html')
+    await root.evaluate(el => { el.style.overflowY = 'scroll' })
+    await page.getByRole('button', { name: /Sync/ }).click()
+    await expect(root).toHaveCSS('overflow-y', 'hidden')
+    await page.mouse.click(8, 8)
+    await expect(page.getByRole('heading', { name: 'Sync' })).toBeHidden()
+    await expect(root).toHaveCSS('overflow-y', 'scroll')
+  })
+
   test('touchmove on document is prevented while sheet is open and allowed after close', async ({ page }) => {
     await page.goto(`${BASE}/journal/`)
     await seedDb(page, [{ id: 'e1', date: '2026-06-01' }], {})

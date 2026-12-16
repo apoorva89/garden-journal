@@ -1,5 +1,6 @@
 'use client'
 
+import Modal from '@/components/Modal'
 import { useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createEntryPhoto, createJournalEntry, updateJournalEntry } from '@/lib/db'
@@ -220,12 +221,17 @@ export default function NewEntryPage() {
       </div>
 
       {saveError && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-end p-4" onClick={() => setSaveError(null)}>
-          <div className="w-full bg-white rounded-2xl p-4 max-h-[70vh] overflow-y-auto">
-            <p className="text-red-600 font-bold text-sm mb-2">Save error (tap to dismiss)</p>
-            <pre className="text-xs text-gray-800 whitespace-pre-wrap break-all">{saveError}</pre>
-          </div>
-        </div>
+        <Modal
+          sheet
+          aria-label="Save error"
+          backdrop="bg-black/80 z-50"
+          onDismiss={() => setSaveError(null)}
+          onClick={() => setSaveError(null)}
+          className="fixed bottom-4 inset-x-4 z-50 bg-white rounded-2xl p-4 max-h-[70vh] overflow-y-auto overscroll-contain"
+        >
+          <p className="text-red-600 font-bold text-sm mb-2">Save error (tap to dismiss)</p>
+          <pre className="text-xs text-gray-800 whitespace-pre-wrap break-all">{saveError}</pre>
+        </Modal>
       )}
 
       {tagSheetIndex !== null && (

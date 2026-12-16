@@ -244,3 +244,7 @@ These must not be violated. Coding agents should check this list before writing 
 18. Provider and model are Settings values. No provider name or model ID appears in source code.
 19. No automatic AI retries.
 20. Geolocation is one-shot, requested only on user tap. `watchPosition` is never used.
+
+### Modal dialogs
+
+21. Every modal dialog and sheet uses the shared `<Modal>` in `components/Modal.tsx`. It locks background scrolling while open and restores the original page position on close. SchemaGuard replaces the page and is exempt (D-123).
