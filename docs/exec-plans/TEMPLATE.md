@@ -55,6 +55,8 @@ Each criterion is a test case. Write the test first and confirm it fails for the
 
 
 Adds a field derived from another field: yes / no. If yes: the denormalized-fields table in ARCHITECTURE.md §3 is updated, and two tests are added and listed in section 4. One shows that a change to the source field updates every dependent field. The other shows that a failed second write rolls back the first. This is also a lib/db.ts change, so record it in section 6.
+- Check every new or changed dialog, sheet and custom backdrop uses the shared `<Modal>`, including dynamically styled overlays that lint may miss. Verify background scroll stays locked and inner actions remain reachable. SchemaGuard replaces the page and is exempt.
+
 If the phase requires changing an invariant in ARCHITECTURE §9, stop and ask before implementing.
 
 ## 6. Dependencies and stop-and-ask triggers

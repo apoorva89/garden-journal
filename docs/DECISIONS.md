@@ -1321,3 +1321,22 @@ manual editor would duplicate the existing support for null extractions.
 
 **Consequences:** In 8e-5 the commit uses the entry date for the event date and year and
 records an `added_manually` outcome with `extracted` null.
+
+### D-123 — Share scroll locking across modal dialogs and sheets
+
+**Context** — A swipe on the native dialog backdrop could scroll the journal behind
+Add missed event and Edit. Native backdrop touches can target the dialog itself.
+Restoring the page position on close can hide the movement from tests.
+
+**Decision** — Use `components/Modal.tsx` for every modal dialog and sheet.
+Its `useScrollLock` hook locks the page root, blocks background touches and
+restores the previous overflow and scroll position on cleanup. Keep long content
+scrollable within the modal and contain overscroll at both ends. SchemaGuard
+renders in place of the application, so there is no underlying page to lock.
+
+**Alternatives** — Calling the hook separately in every dialog would leave each
+new caller responsible for remembering it.
+
+**Consequences** — ESLint flags direct dialog usage and common dimmed backdrops.
+Reviewers check custom overlays too. Browser tests must measure page position
+during backdrop gestures while the modal is still open.
