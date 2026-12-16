@@ -226,6 +226,7 @@ export default function NewEntryPage() {
           aria-label="Save error"
           backdrop="bg-black/80 z-50"
           onDismiss={() => setSaveError(null)}
+          // Tapping the error panel itself also dismisses it, just like the backdrop.
           onClick={() => setSaveError(null)}
           className="fixed bottom-4 inset-x-4 z-50 bg-white rounded-2xl p-4 max-h-[70vh] overflow-y-auto overscroll-contain"
         >

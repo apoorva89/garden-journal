@@ -1474,6 +1474,18 @@ test.describe('Interactive review: instance resolution', () => {
     await expectStoredInstanceId(page, card, earliest.id)
   })
 
+  test('InstanceQuickCreate locks the page and restores the previous overflow on cancel', async ({ page }) => {
+    await openReview(page, [card])
+    const root = page.locator('html')
+    await root.evaluate(el => { el.style.overflowY = 'scroll' })
+
+    const form = await openQuickCreate(page)
+    await expect(root).toHaveCSS('overflow-y', 'hidden')
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(form).toBeHidden()
+    await expect(root).toHaveCSS('overflow-y', 'scroll')
+  })
+
   test('cancelling InstanceQuickCreate leaves the notice and disabled Confirm and creates no instance', async ({ page }) => {
     await openReview(page, [card])
 
@@ -2497,6 +2509,8 @@ test.describe('Interactive review: add missed event', () => {
     for (const action of ['Add missed event', 'Edit']) {
       test(`${action} keeps the page stationary during backdrop swipes`, async ({ page, browserName }) => {
         await openReview(page, Array.from({ length: 8 }, (_, i) => reviewCard(`Note ${i}`, 'general')))
+        const root = page.locator('html')
+        await root.evaluate(el => { el.style.overflowY = 'scroll' })
         const trigger = page.getByRole('button', { name: action, exact: true }).last()
         await trigger.evaluate(el => el.scrollIntoView({ block: 'center' }))
         const position = () => page.evaluate(() => window.scrollY)
@@ -2505,6 +2519,7 @@ test.describe('Interactive review: add missed event', () => {
         await trigger.click()
         const modal = dialog(page)
         await expect(modal).toBeVisible()
+        await expect(root).toHaveCSS('overflow-y', 'hidden')
         expect(await position()).toBe(start)
 
         // CDP delivers trusted touch input. WebKit uses wheel input at the same coordinates.
@@ -2541,6 +2556,7 @@ test.describe('Interactive review: add missed event', () => {
         expect(await position()).toBe(start)
         await modal.getByRole('button', { name: 'Cancel', exact: true }).click()
         await expect(modal).toBeHidden()
+        await expect(root).toHaveCSS('overflow-y', 'scroll')
         expect(await position()).toBe(start)
         await swipe(40, true)
         await expect.poll(position).toBeLessThan(start)
