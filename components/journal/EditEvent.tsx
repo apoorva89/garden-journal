@@ -55,6 +55,25 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   }, [])
 
   useEffect(() => {
+    const scrollY = window.scrollY
+    // Native backdrop gestures target the dialog too, so containment alone
+    // cannot distinguish them from scrolling the form.
+    const root = document.documentElement
+    const overflowY = root.style.overflowY
+    root.style.overflowY = 'hidden'
+    const prevent = (e: TouchEvent) => {
+      if (dialog.current?.contains(e.target as Node)) return
+      e.preventDefault()
+    }
+    document.addEventListener('touchmove', prevent, { passive: false })
+    return () => {
+      document.removeEventListener('touchmove', prevent)
+      root.style.overflowY = overflowY
+      window.scrollTo(0, scrollY)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!isFix) return
     let cancelled = false
     getAllOpenProblems(year).then((openProblems) => {
@@ -139,7 +158,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
         event.preventDefault()
         if (!saving && !creatingCrop) onCancel()
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] w-full max-w-lg rounded-t-2xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50"
+      className="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] overflow-y-auto overscroll-y-contain w-full max-w-lg rounded-t-2xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50"
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <h2 id={titleId} className="font-semibold">Edit Event</h2>

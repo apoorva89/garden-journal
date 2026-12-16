@@ -135,7 +135,7 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
 Check the outcome:
 
 ```bash
-jq -r '.result' .flow/plan-reviewer-run-latest.json | grep "^PLAN-REVIEW:"
+jq -r '.result' .flow/plan-reviewer-run-latest.json | tr -d '`' | grep "^PLAN-REVIEW:"
 ```
 
 If output is `PLAN-REVIEW: CLEAN`, proceed to Step 3.5. If `PLAN-REVIEW: ISSUES`, run Step 3.

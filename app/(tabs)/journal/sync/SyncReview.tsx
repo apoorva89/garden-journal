@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { nanoid } from 'nanoid'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import EditEvent from '@/components/journal/EditEvent'
@@ -74,10 +75,21 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const [data, setData] = useState<ReviewData | null>(null)
   const [empty, setEmpty] = useState(!id)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ id: string; draft?: EventReview } | null>(null)
   const [quickCreateId, setQuickCreateId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+
+  const watchDraftDialog = useCallback((article: HTMLElement | null) => {
+    const dialog = article?.querySelector('dialog')
+    if (!dialog) return
+    function discardClosedDraft() {
+      // Effect cleanup can queue a close before the dialog reopens.
+      if (!dialog?.open) setEditing(null)
+    }
+    dialog.addEventListener('close', discardClosedDraft)
+    return () => dialog.removeEventListener('close', discardClosedDraft)
+  }, [])
 
   useEffect(() => {
     if (!id) return
@@ -137,11 +149,28 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const cropNameById = new Map(cropTypes.map((c) => [c.id, c.name]))
   const entryYear = Number(entry.date.slice(0, 4))
 
+  const cards = editing?.draft ? [...extraction.events, editing.draft] : extraction.events
+
+  function addMissedEvent() {
+    const draft: EventReview = {
+      id: nanoid(),
+      status: 'pending',
+      extracted: null,
+      resolvedCropTypeId: null,
+      resolvedInstanceId: null,
+      resolvedLinkedProblemId: null,
+      resolvedDate: entry.date,
+    }
+    setEditing({ id: draft.id, draft })
+  }
+
   async function updateStatus(reviewId: string, status: CardStatus) {
     if (saving) return
     setSaving(true)
     setSaveFailed(false)
     try {
+      // Uses extraction.events (not cards) so an unsaved draft is never persisted
+      // by a status action — the draft must go through saveEdit first.
       const saved = await savePendingExtraction({
         ...extraction,
         events: extraction.events.map((review) =>
@@ -163,7 +192,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     const updatedReview = clearInstance ? { ...edited, resolvedInstanceId: null } : edited
     const updated = {
       ...extraction,
-      events: extraction.events.map((review) => review.id === edited.id ? updatedReview : review),
+      events: cards.map((review) => review.id === edited.id ? updatedReview : review),
     }
     const cropId = missingInstanceCrop(updatedReview)
     const resolved = cropId !== null && (cropChanged || missingInstanceCrop(previous) === null)
@@ -178,7 +207,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     if (problem) updatedProblems.set(problem.id, problem)
     setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems })
     if (cropChanged && quickCreateId === edited.id) setQuickCreateId(null)
-    setEditId(null)
+    setEditing(null)
   }
 
   return (
@@ -190,7 +219,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         {fromSync ? 'Back to Sync' : 'Back to Journal'}
       </Link>
       <p className="whitespace-pre-wrap">{entry.text}</p>
-      {extraction.events.map((review) => {
+      {cards.map((review) => {
         const { eventType, notes, variety, nurseryName } = effectiveEvent(review)
         const resolvedCropName = review.resolvedCropTypeId === null
           ? undefined
@@ -200,7 +229,11 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           ? problemsById.get(review.resolvedLinkedProblemId)
           : undefined
         return (
-          <article key={review.id} className="border border-bone rounded bg-surface p-3 flex flex-col gap-2">
+          <article
+            key={review.id}
+            className="border border-bone rounded bg-surface p-3 flex flex-col gap-2"
+            ref={editing?.draft === review ? watchDraftDialog : undefined}
+          >
             <div className="flex items-center gap-2">
               <span>{cropName}</span>
               <span className="rounded px-1 text-xs bg-weather text-forest">{eventType && formatEventType(eventType)}</span>
@@ -233,7 +266,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 }}
               />
             )}
-            {editId === review.id && (
+            {editing?.id === review.id && (
               <EditEvent
                 review={review}
                 cropTypes={cropTypes}
@@ -244,11 +277,11 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 linkedProblem={problem}
                 year={entryYear}
                 onSave={(edited, linkedProblem) => saveEdit(review, edited, linkedProblem)}
-                onCancel={() => setEditId(null)}
+                onCancel={() => setEditing(null)}
               />
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={cardButtonClass} disabled={saving} onClick={() => setEditId(review.id)}>
+              <button type="button" className={cardButtonClass} disabled={saving} onClick={() => setEditing({ id: review.id })}>
                 Edit
               </button>
               {review.status === 'pending' ? (
@@ -285,11 +318,14 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           </article>
         )
       })}
+      <button type="button" className={cardButtonClass} disabled={saving} onClick={addMissedEvent}>
+        Add missed event
+      </button>
       {saveFailed && <p role="alert">Could not save the card status. Try again.</p>}
       <button
         type="button"
         className="min-h-11 rounded-full bg-leaf px-4 text-sm font-semibold text-surface disabled:opacity-50"
-        disabled={saving || !isReviewComplete(extraction.events)}
+        disabled={saving || !isReviewComplete(cards)}
       >
         Done
       </button>
