@@ -384,7 +384,7 @@ describe('runSync: each step called exactly once per eligible entry', () => {
 
 describe('runSync: persisting extraction', () => {
   const event = {
-    eventType: 'fix',
+    eventType: 'treatment',
     matchedRosterName: 'Tomato',
     linkedProblemRef: 'P1',
     notes: 'Removed damaged leaves',
@@ -430,7 +430,7 @@ describe('runSync: persisting extraction', () => {
     expect(await db.count('generalNotes')).toBe(0)
   })
 
-  it('stored reviews carry resolved IDs from roster and problems', async () => {
+  it('pending treatments round trip', async () => {
     const { db, entry, sync } = await setup()
     const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
     const instance = await createCropInstance({
@@ -448,9 +448,10 @@ describe('runSync: persisting extraction', () => {
     }), expect.anything())
     expect(extract.mock.calls[0][0].userMessage).not.toContain(problem.id)
     expect((await getPendingExtractionByEntryId(entry.id, db))?.events).toMatchObject([
-      { resolvedCropTypeId: crop.id, resolvedLinkedProblemId: problem.id },
-      { resolvedCropTypeId: null, resolvedLinkedProblemId: null },
+      { status: 'pending', extracted: response.events[0], resolvedCropTypeId: crop.id, resolvedLinkedProblemId: problem.id },
+      { status: 'pending', extracted: response.events[1], resolvedCropTypeId: null, resolvedLinkedProblemId: null },
     ])
+    expect(await db.getAll('cropEvents')).toEqual([problem])
   })
 
   it('uses General for an open problem with a missing crop and preserves its link', async () => {
