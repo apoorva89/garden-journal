@@ -205,13 +205,31 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - [x] 2026-12-15 03:51 UTC — Implemented draft creation, save, cancellation and Confirm. All 179 unit tests and 18 focused browser cases passed. Updated native close handling after typecheck, then lint, typecheck and production build passed.
 - [x] 2026-12-15 03:54 UTC — Completed the implementation and documentation for AC-1 through AC-10. Local Playwright passed 288 tests with two production-only skips. All 292 passed against the production export with retries disabled. AC-11 remains pending on the installed app.
 
+- [x] 2026-12-15 — Reviewer A round 1 (SHA 3e8dee2e): approved; non-blocking note that `updateStatus` maps over `extraction.events` while all other post-draft paths use `cards` — harmless because an unsaved draft is never targeted by status actions.
+- [x] 2026-12-15 — Reviewer B round 1 (SHA 3e8dee2e): approved; non-blocking notes that `watchDraftDialog` re-creates its `close` listener on every render (style preference, correct) and that `updateStatus` is a no-op on an unsaved draft (spec gap, no data corruption).
+- [x] 2026-12-15 — Human on-device testing: AC-11 manual checks passed. Blocking finding: background page scrolling while Edit Event is open, in both Add missed event and Edit flows.
+- [x] 2026-12-15 20:25 UTC — Docs update (2d15ae0): covered background scrolling in plan §2 scope and §11 decision log.
+- [x] 2026-12-15 20:30 UTC — Repro commit (1bf7ab5): wrote failing touchmove tests for both Add and Edit flows before fixing.
+- [x] 2026-12-15 20:48 UTC — Fix commit (9b39dcc): blocked background touch moves via document-level `touchmove` preventer, stabilized draft close listener, added `updateStatus` comment explaining why it uses saved events only. 179 unit tests and 200 browser tests passed.
+- [x] 2026-12-15 — Fix report posted for 9b39dcc: touchmove lock passes; on-device verification of scroll-at-boundary and page position after close remains pending.
+- [x] 2026-12-15 — Reviewer A round 2 (SHA 9b39dcc): approved; non-blocking note that e2e tests assert touchmove cancellation but not actual page position or scroll-at-boundary behaviour, correctly carried as on-device pending.
+- [x] 2026-12-15 — Reviewer B round 2 (SHA 9b39dcc): approved; non-blocking notes: on-device scroll verification still pending; `saving` guard does not cover `saveEdit` (pre-existing pattern, modal backdrop blocks concurrent interaction in normal use).
+
 - [x] 2026-12-15 21:08 UTC — AC-12 failed on fresh databases before the fix (b4e2b30). Chromium backdrop swipes moved Add from 1412 to 1246 and Edit from 1339 to 1163 while still open. Desktop WebKit wheel input also moved both pages.
 - [x] 2026-12-15 21:09 UTC — All eight focused scroll checks passed after locking root scrolling and containing dialog overscroll. Verified scrolling to Save, position before and after close, and resumed page scrolling. Installed-app verification remains pending.
+
+- [x] 2026-12-15 — Human blocking on-device finding after 9b39dcc: backdrop swipe on the dimmed area still moves the underlying page in both flows. The existing touchmove test dispatched on `document` does not cover this gesture path.
+- [x] 2026-12-15 21:11 UTC — Fix report posted for 42dfa01 (REPRO b4e2b30 FIX 42dfa01): Chromium touch gestures confirmed page-position preserved for both flows. All 300 browser tests passed on full rerun. Installed-app verification remains pending.
+- [x] 2026-12-15 — Reviewer A round 3 (SHA 42dfa01): approved; non-blocking note that the fix report cites only the second repro/fix pair; both pairs (`1bf7ab5`/`9b39dcc` and `b4e2b30`/`42dfa01`) are part of AC-12 and visible in git log.
+- [x] 2026-12-15 — Reviewer B round 3 (SHA 42dfa01): approved; no non-blocking items.
+- [x] 2026-12-15 — Human verdict: APPROVED (SHA 42dfa01). CI passed: test and deploy both green.
 
 ## 10. Surprises & discoveries
 
 - 2026-12-15 03:51 UTC — Resolved. React does not type onCloseCapture on article. Attached the native close listener to the draft dialog instead.
 - 2026-12-15 03:51 UTC — The optional CI-mode server could not start locally because serve is unavailable. Resolved by putting an existing cached serve binary on PATH for the production test command. No dependencies added.
+- 2026-12-15 — Background page scrolling while Edit Event is open (both flows): found during human on-device testing after AC-11 passed; background scrolls while dialog stays open. Resolved by `9b39dcc` (touchmove listener) and `42dfa01` (CSS overflow lock + overscroll containment). **Resolved 2026-12-15.**
+- 2026-12-15 — Backdrop swipe still scrolls the page after `9b39dcc`: native backdrop gestures target the `<dialog>` element and pass the `contains(e.target)` check in the touchmove handler. Resolved by `42dfa01` (locked `document.documentElement.overflowY`). **Resolved 2026-12-15.**
 
 ## 11. Decision log
 
@@ -220,6 +238,8 @@ so the order of work is visible. (Implementer adds entries starting at step 3; e
 - 2026-12-15 — The user approved addressing all PR #138 comments after AC-11 passed on device.
   The reported background scrolling supersedes the earlier exclusion of Edit Event changes
   solely for scroll handling. Include draft status clarity and listener stability in SyncReview.
+
+- 2026-12-15 — **A base `<Modal>` component with a `useScrollLock` hook is preferred over an architecture note alone for enforcing scroll containment on future dialogs.** Reason: an architecture note requires every implementer to remember and correctly apply the pattern; a component makes it automatic, and the invariant then enforces "use `<Modal>`" rather than auditing behaviour in every overlay. Shared Modal work deferred to issue #139.
 
 - 2026-12-14: Keep the draft alongside the edit ID and derive the displayed cards for rendering, Done and Save. This avoids maintaining a second mutable list and keeps unsaved cards out of status writes. Use nanoid like the extraction resolver instead of introducing another ID generator.
 - 2026-12-14: Listen for native close only on the draft dialog through its article ref. Cancel alone misses direct dialog closure. Ignore queued closes if the dialog has reopened, and remove the listener on ref cleanup. This keeps EditEvent unchanged.
@@ -289,4 +309,60 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+All 12 acceptance criteria are covered. AC-1 through AC-10 are automated (one unit test, nine e2e tests). AC-11 (manual on-device: Add missed event, cancel, type/notes/crop save) passed on the installed app. AC-12 (scroll locking) is covered by two touchmove e2e tests and two backdrop-swipe e2e tests added in the fix rounds; installed-app verification of actual scroll restoration and scroll-at-boundary remains pending. D-122 is committed to `docs/DECISIONS.md`. `ARCHITECTURE.md` §2 and §4 are updated.
+
+### What differed from the plan
+
+§2 originally excluded EditEvent changes beyond scroll handling. After AC-11 passed on device the human found background scrolling in both flows and expanded scope to include touchmove blocking, CSS overflow locking, and enforcement guidance. The user approved this change; it is recorded in §11 (2026-12-15, "The user approved addressing all PR #138 comments..."). No new follow-up issues were created this phase; shared modal enforcement remains in pre-existing issue #139.
+
+### What went well
+
+- The `canConfirm` extension required only two lines. The pure-predicate isolation pattern (EJ-11) made the notes-gate addition completely decoupled from the view, as it had for the instance-gate extension in 8e-3 and the fix-link gate in 8e-4a.
+- The effective-value overlay from 8e-4a meant EditEvent needed no changes for the manual-card case, as planned.
+- TDD held cleanly: test commit `709482c` preceded source commit `0dc58ab`; both defect cycles had genuine repro commits (`1bf7ab5`, `b4e2b30`) before fix commits (`9b39dcc`, `42dfa01`).
+- Both reviewers independently identified the `updateStatus`/`cards` inconsistency as non-blocking and correctly, creating an audit trail that reduces future silent-bug risk.
+- CI passed on the final SHA (42dfa01) without retries on the full test suite (300 browser tests, 179 unit tests).
+
+### What was harder than expected
+
+- **AC-12 required two on-device fix rounds.** The first fix (`9b39dcc`) blocked document-level `touchmove` events but missed native backdrop gestures: a touch on the dimmed backdrop targets the `<dialog>` element itself, so the handler's `dialog.current.contains(e.target)` check treated it as an in-dialog touch and skipped `preventDefault`. The second fix (`42dfa01`) added `overflowY: hidden` on `document.documentElement` and `overscroll-y-contain` on the dialog, containing both touch vectors. This required two separate on-device test cycles with repro commits each time.
+- **Plan-reviewer emitted backtick-wrapped markers.** The reviewer emitted `` `PLAN-REVIEW: ISSUES` `` (in a Markdown code span) on two successive runs (run 2026-12-11 and run 2026-12-15), causing the runbook `grep "^PLAN-REVIEW:"` check to fail and requiring human override each time. No fix has been applied to the reviewer prompt.
+
+### Process changes
+
+1. **`docs/flow/RUNBOOK.md`** — In each step that launches an agent (Steps 1, 2, 3, 4a, 4b, 4c, 5, 6, 7, and 8), add a one-line reminder immediately before the `node scripts/flow/run.mjs` call: `echo "Provider: ${FLOW_PROVIDER:-claude}"`. This surfaces the active provider so the orchestrator can confirm it matches the user's intent before the step begins, preventing the step-7 break (`2026-12-15T20:27:14Z`) where Claude was started when the user intended Codex.
+
+2. **`tools/flow/prompts/plan-reviewer.md`** — In the terminal-marker section, add: "Output the `PLAN-REVIEW:` line as a bare line — no backticks, Markdown formatting, or code fence around it." This addresses the recurring backtick-wrapping problem (runs 2026-12-04, 2026-12-11, 2026-12-15) that has caused the Step 2 marker check (`grep "^PLAN-REVIEW:"`) to fail three times.
+
+### Workflow evidence
+
+#### Reviewer findings
+
+- **`updateStatus` uses `extraction.events` not `cards`** (Reviewer A round 1 and B round 1, SHA `3e8dee2e`): non-blocking, flagged independently by both reviewers. Fix-agent added a code comment in `9b39dcc` explaining why (unsaved drafts must not be persisted by status actions). No code change. VERIFIED — fix report for `9b39dcc`: "documented why status changes use saved events only."
+
+- **`watchDraftDialog` re-created on every render** (Reviewer B round 1, SHA `3e8dee2e`): non-blocking style preference. Stabilized in `9b39dcc`. VERIFIED — fix report for `9b39dcc`: "Stabilized the draft close listener."
+
+- **`saving` guard does not cover `saveEdit`** (Reviewer B round 2, SHA `9b39dcc`): non-blocking, identified as pre-existing pattern. No action taken. INFERRED — not mentioned in any subsequent fix report.
+
+- **Fix report cites only second repro/fix pair** (Reviewer A round 3, SHA `42dfa01`): non-blocking, documentation gap only. Both pairs visible in git log (`1bf7ab5`/`9b39dcc` and `b4e2b30`/`42dfa01`). No action taken.
+
+#### Human calls
+
+- **Background scrolling in Edit Event: scope expanded to include scroll fix** (2026-12-15, after AC-11 on-device pass): human found background page scrolling and directed a fix for both flows. This superseded §2's original exclusion of EditEvent changes beyond scroll handling. Human also directed the fix-agent to recommend consistent enforcement for future dialogs, which produced the deferred #139 tracking item. VERIFIED — §11 decision (2026-12-15, "The user approved addressing all PR #138 comments...") and commit `2d15ae0`.
+
+- **Base `<Modal>` + `useScrollLock` preferred over architecture note alone** (2026-12-15, PR comment after fix report for `9b39dcc`): human directed that the shared modal component is the preferred enforcement mechanism, not just an architecture invariant. Work tracked in #139, deferred from this phase. VERIFIED — §11 decision (2026-12-15, "A base `<Modal>` component...").
+
+#### Pre-merge manual testing
+
+- **AC-12 installed-app scroll-at-boundary and position-after-close**: both flows (Add missed event, Edit on existing card) have no automated check at the installed-app level for actual page position and scroll-at-boundary behaviour. Listed as pending in fix report for `42dfa01` and in the PR. INFERRED — fix report explicitly states "Installed-app verification remains pending for both flows."
+
+#### Verification coverage
+
+- **One unrelated WebKit service-worker timeout** on the initial `42dfa01` CI run: resolved on rerun with retries disabled. CI test job https://github.com/apoorva89/garden-journal/actions/runs/49648588168/job/152914786986 passed (27m 41s). VERIFIED — CI results.
+
+#### Improvements and follow-through
+
+1. `docs/flow/RUNBOOK.md` — confirm active provider before each agent step — **proposed**, not yet applied or validated.
+2. `tools/flow/prompts/plan-reviewer.md` — no-formatting terminal marker instruction — **proposed**, not yet applied or validated.
