@@ -31,7 +31,7 @@ describe('resolveExtractedEvents', () => {
   it('treatment resolves known refs only', () => {
     const events = ['P1', 'P9'].map(linkedProblemRef =>
       ExtractedEventSchema.parse({ ...event(), eventType: 'treatment', linkedProblemRef }))
-    const reviews = resolve(events, { P1: 'problem-id' })
+    const reviews = resolve(structuredClone(events), { P1: 'problem-id' })
     expect(reviews.map(review => review.extracted)).toEqual(events)
     expect(reviews.map(review => review.resolvedLinkedProblemId)).toEqual(['problem-id', null])
   })

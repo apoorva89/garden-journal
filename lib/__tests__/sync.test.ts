@@ -440,7 +440,7 @@ describe('runSync: persisting extraction', () => {
       entryId: entry.id, cropInstanceId: instance.id, date: entry.date, type: 'problem', notes: 'Damaged leaves',
       linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
     }, db)
-    extract.mockResolvedValueOnce(response)
+    extract.mockResolvedValueOnce(structuredClone(response))
     await sync()
 
     expect(extract).toHaveBeenCalledWith(expect.objectContaining({
