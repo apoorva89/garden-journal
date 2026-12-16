@@ -32,13 +32,13 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   const [newCropName, setNewCropName] = useState<string | null>(null)
   const [creatingCrop, setCreatingCrop] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
-  const savedProblemId = opened.eventType === 'fix' ? review.resolvedLinkedProblemId : null
+  const savedProblemId = opened.eventType === 'treatment' ? review.resolvedLinkedProblemId : null
   const [problemId, setProblemId] = useState(savedProblemId)
   const [problems, setProblems] = useState<CropEvent[]>()
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
-  const isFix = eventType === 'fix'
+  const isTreatment = eventType === 'treatment'
   const cropName = cropTypes.find((crop) => crop.id === cropId)?.name
   const query = cropSearch.toLowerCase()
   // Keep the opened crop first so selecting a result does not reorder the list.
@@ -46,7 +46,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
     .filter((crop) => crop.name.toLowerCase().includes(query))
     .sort((a, b) => Number(b.id === openedCropId) - Number(a.id === openedCropId))
   const changed = eventType !== opened.eventType || notes !== (opened.notes ?? '') ||
-    cropId !== openedCropId || (isFix && problemId !== savedProblemId)
+    cropId !== openedCropId || (isTreatment && problemId !== savedProblemId)
 
   useEffect(() => {
     const element = dialog.current
@@ -74,7 +74,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   }, [])
 
   useEffect(() => {
-    if (!isFix) return
+    if (!isTreatment) return
     let cancelled = false
     getAllOpenProblems(year).then((openProblems) => {
       if (!cancelled) {
@@ -85,7 +85,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
       if (!cancelled) setLoadFailed(true)
     })
     return () => { cancelled = true }
-  }, [isFix, year])
+  }, [isTreatment, year])
 
   const addingCrop = newCropName !== null
   useEffect(() => {
@@ -138,9 +138,9 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
         ...review,
         edits: Object.keys(edits).length ? edits : undefined,
         resolvedCropTypeId: cropId,
-        resolvedLinkedProblemId: isFix ? problemId : null,
+        resolvedLinkedProblemId: isTreatment ? problemId : null,
         status: 'pending',
-      }, isFix ? problems?.find((problem) => problem.id === problemId) : undefined)
+      }, isTreatment ? problems?.find((problem) => problem.id === problemId) : undefined)
     } catch {
       setSaveFailed(true)
     } finally {
@@ -243,7 +243,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
               )}
             </fieldset>
           )}
-          {isFix && (
+          {isTreatment && (
             <div className="flex flex-col gap-1 text-sm">
               <label className="flex flex-col gap-1">
                 Linked problem
