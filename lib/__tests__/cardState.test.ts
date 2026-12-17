@@ -78,18 +78,23 @@ it('canConfirm uses the effective event type', () => {
   expect(canConfirm?.({ ...review('observation', 'tomato'), edits: { eventType: 'general' } })).toBe(true)
 })
 
-it('canConfirm requires both a resolved crop/instance and a linked problem for a fix event', () => {
+it('effective treatment requires a Problem', () => {
   const card: EventReview = {
     ...review('observation', 'tomato'),
-    edits: { eventType: 'fix' },
+    edits: { eventType: 'treatment' },
     resolvedInstanceId: 'tomato-instance',
   }
-  const linked = { ...card, resolvedLinkedProblemId: 'problem' }
-
-  expect(canConfirm?.(card)).toBe(false)
-  expect(canConfirm?.({ ...linked, resolvedCropTypeId: null })).toBe(false)
-  expect(canConfirm?.({ ...linked, resolvedInstanceId: null })).toBe(false)
-  expect(canConfirm?.(linked)).toBe(true)
+  const extracted = { ...review('treatment', 'tomato'), resolvedInstanceId: 'tomato-instance' }
+  const manual = { ...card, extracted: null, edits: { ...card.edits, notes: 'Applied neem' } }
+  for (const candidate of [extracted, card, manual]) {
+    const linked = { ...candidate, resolvedLinkedProblemId: 'problem' }
+    expect.soft(canConfirm(candidate)).toBe(false)
+    expect(canConfirm({ ...linked, resolvedCropTypeId: null })).toBe(false)
+    expect(canConfirm({ ...linked, resolvedInstanceId: null })).toBe(false)
+    expect(canConfirm(linked)).toBe(true)
+  }
+  expect(canConfirm({ ...manual, resolvedLinkedProblemId: 'problem', edits: card.edits })).toBe(false)
+  expect(canConfirm({ ...extracted, edits: { eventType: 'observation' } })).toBe(true)
 })
 
 it('canConfirm gates a manually added card on event type and notes', () => {
@@ -102,7 +107,7 @@ it('canConfirm gates a manually added card on event type and notes', () => {
   expect(canConfirm({ ...manual, edits: { eventType: 'general', notes } })).toBe(true)
   expect(canConfirm({ ...manual, edits: observation })).toBe(false)
   expect(canConfirm({ ...resolved, edits: observation })).toBe(true)
-  expect(canConfirm({ ...resolved, edits: { eventType: 'fix', notes } })).toBe(false)
+  expect(canConfirm({ ...resolved, edits: { eventType: 'treatment', notes } })).toBe(false)
   expect(canConfirm({ ...manual, edits: { eventType: 'lesson', notes } })).toBe(true)
   expect(canConfirm({ ...review('general'), edits: { notes: '' } })).toBe(true)
   expect.soft(canConfirm({ ...manual, edits: { eventType: 'general' } })).toBe(false)

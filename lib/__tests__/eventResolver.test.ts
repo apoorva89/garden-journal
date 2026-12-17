@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveExtractedEvents } from '../ai/eventResolver'
-import type { ExtractedEvent } from '../ai/extractionSpec'
+import { ExtractedEventSchema, type ExtractedEvent } from '../ai/extractionSpec'
 import type { CropType } from '../db'
 
 const roster: CropType[] = [{ id: 'crop-id', name: ' Tomatoes ', lessons: [] }]
@@ -28,6 +28,13 @@ describe('resolveExtractedEvents', () => {
     expect(review.extracted).toEqual(extracted)
     expect(review.extracted.linkedProblemRef).toBe('P1')
   })
+  it('treatment resolves known refs only', () => {
+    const events = ['P1', 'P9'].map(linkedProblemRef =>
+      ExtractedEventSchema.parse({ ...event(), eventType: 'treatment', linkedProblemRef }))
+    const reviews = resolve(structuredClone(events), { P1: 'problem-id' })
+    expect(reviews.map(review => review.extracted)).toEqual(events)
+    expect(reviews.map(review => review.resolvedLinkedProblemId)).toEqual(['problem-id', null])
+  })
   it('label resolves to problem id via labelMap; unknown and null resolve to null; no label in resolved fields', () => {
     const reviews = resolve(['P1', 'P2', null, 'toString', '__proto__'].map(linkedProblemRef => event({ linkedProblemRef })), { P1: 'problem-id' })
     expect(reviews.map(review => review.resolvedLinkedProblemId)).toEqual(['problem-id', null, null, null, null])
@@ -43,7 +50,7 @@ describe('resolveExtractedEvents', () => {
     expect(resolveExtractedEvents([event({ eventDate: '2023-02-29' })], roster, {}, '2023-06-15')[0].resolvedDate).toBe('2023-06-15')
   })
   it('one pending review per event with extracted preserved unmodified', () => {
-    const events = [event(), event({ notes: 'Second', eventType: 'fix', linkedProblemRef: 'P1' })]
+    const events = [event(), event({ notes: 'Second', eventType: 'treatment', linkedProblemRef: 'P1' })]
     const before = structuredClone(events)
     events.forEach(Object.freeze)
     const reviews = resolve(events)

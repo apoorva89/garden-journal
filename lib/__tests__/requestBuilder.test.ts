@@ -147,7 +147,7 @@ describe('buildExtractionRequest', () => {
     expect((request.tool.input_schema.properties.events as any).items).toEqual(expectedItemSchema)
   })
 
-  it('entry date in request; system states extraction rules', () => {
+  it('Treatment retains the Problem rule', () => {
     const { request } = buildExtractionRequest({
       entryText: 'Worked in the garden.',
       entryDate: '2026-06-15',
@@ -157,7 +157,10 @@ describe('buildExtractionRequest', () => {
     })
 
     expect(request.userMessage).toContain('2026-06-15')
-    expect(request.system).toContain('Fix')
+    expect(request.system).toContain('Treatment')
+    expect(request.system).not.toMatch(/\bfix\b/i)
+    expect(request.system).toMatch(/Do not create a Treatment without a linked open Problem/i)
+    expect(request.system).toMatch(/more specific types are [^.]*\btreatment\b/i)
     expect(request.system).toContain('Problem')
     expect(request.system).toContain('Routine care')
     const rules = request.system.replace(/["'`]/g, '').replace(/\s+/g, ' ')

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ExtractedEventSchema } from '../ai/extractionSpec'
+import { buildExtractionRequest } from '../ai/requestBuilder'
 
 describe('ExtractedEventSchema', () => {
   it('accepts a well-formed event with all fields', () => {
@@ -36,7 +37,7 @@ describe('ExtractedEventSchema', () => {
   })
 
   it('accepts all valid eventType values', () => {
-    const types = ['observation', 'problem', 'fix', 'nursery_pickup', 'harvest', 'lesson', 'general'] as const
+    const types = ['observation', 'problem', 'treatment', 'nursery_pickup', 'harvest', 'lesson', 'general'] as const
     for (const eventType of types) {
       const result = ExtractedEventSchema.parse({
         eventType,
@@ -51,9 +52,9 @@ describe('ExtractedEventSchema', () => {
     }
   })
 
-  it('accepts a fix event with a linkedProblemRef', () => {
+  it('treatment replaces fix in parsing and tool schema', () => {
     const result = ExtractedEventSchema.parse({
-      eventType: 'fix',
+      eventType: 'treatment',
       matchedRosterName: 'Peppers',
       linkedProblemRef: 'P1',
       notes: 'Applied neem oil to affected leaves',
@@ -62,6 +63,17 @@ describe('ExtractedEventSchema', () => {
       variety: null,
     })
     expect(result.linkedProblemRef).toBe('P1')
+    expect(result.eventType).toBe('treatment')
+    expect(ExtractedEventSchema.safeParse({ ...result, eventType: 'fix' }).success).toBe(false)
+    const { request } = buildExtractionRequest({
+      entryText: result.notes, entryDate: '2026-06-01', nextSeasonNote: '', roster: [], openProblems: [],
+    })
+    const events = request.tool.input_schema.properties.events as {
+      items: { properties: { eventType: { enum: string[] } } }
+    }
+    expect([...events.items.properties.eventType.enum].sort()).toEqual([
+      'general', 'harvest', 'lesson', 'nursery_pickup', 'observation', 'problem', 'treatment',
+    ])
   })
 
   it('throws when notes is missing', () => {

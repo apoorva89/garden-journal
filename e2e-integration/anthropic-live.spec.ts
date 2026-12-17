@@ -118,8 +118,8 @@ test('live Anthropic extraction: integration, usage log, and garden-event qualit
       e => e.eventType === type && e.matchedRosterName === crop,
     )
     const nursery = events.find(e => e.eventType === 'nursery_pickup')
-    const cucumberFix = events.find(
-      e => e.eventType === 'fix' && e.matchedRosterName === 'Cucumber',
+    const cucumberTreatment = events.find(
+      e => e.eventType === 'treatment' && e.matchedRosterName === 'Cucumber',
     )
 
     const qualityChecks = [
@@ -130,8 +130,8 @@ test('live Anthropic extraction: integration, usage log, and garden-event qualit
       { check: 'Nursery name extracted', passed: nursery?.nurseryName === "Swanson's Nursery" },
       { check: 'Sungold variety extracted', passed: nursery?.variety === 'Sungold' },
       { check: 'Routine watering ignored', passed: !events.some(e => /watered the garden/i.test(e.notes)) },
-      { check: 'Cucumber fix extracted', passed: Boolean(cucumberFix) },
-      { check: 'Fix references open problem P1', passed: cucumberFix?.linkedProblemRef === 'P1' },
+      { check: 'Cucumber treatment extracted', passed: Boolean(cucumberTreatment) },
+      { check: 'Treatment references open problem P1', passed: cucumberTreatment?.linkedProblemRef === 'P1' },
       { check: 'P1 resolves to expected existing problem', passed: labelMap.P1 === EXISTING_PROBLEM_ID },
       {
         check: 'No invented nursery on non-pickup events',

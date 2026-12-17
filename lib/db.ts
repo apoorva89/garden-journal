@@ -77,7 +77,7 @@ export interface CropEvent {
   cropInstanceId: string
   date: string
   year: number
-  type: 'observation' | 'problem' | 'fix' | 'nursery_pickup' | 'harvest' | 'lesson'
+  type: 'observation' | 'problem' | 'treatment' | 'nursery_pickup' | 'harvest' | 'lesson'
   notes: string
   linkedProblemId: string | null
   photos: string[]
@@ -560,12 +560,12 @@ export async function getOpenProblemsByType(
   const allProblems = await d.getAllFromIndex('cropEvents', 'by-type', 'problem')
   const relevantProblems = allProblems.filter((e) => instanceIds.has(e.cropInstanceId))
 
-  const allFixes = await d.getAllFromIndex('cropEvents', 'by-type', 'fix')
-  const fixedProblemIds = new Set(
-    allFixes.flatMap((f) => (f.linkedProblemId ? [f.linkedProblemId] : [])),
+  const allTreatments = await d.getAllFromIndex('cropEvents', 'by-type', 'treatment')
+  const linkedProblemIds = new Set(
+    allTreatments.flatMap((treatment) => (treatment.linkedProblemId ? [treatment.linkedProblemId] : [])),
   )
 
-  return relevantProblems.filter((p) => !fixedProblemIds.has(p.id))
+  return relevantProblems.filter((p) => !linkedProblemIds.has(p.id))
 }
 
 export async function getLatestPhotoByCropType(
