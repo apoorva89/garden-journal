@@ -1,5 +1,6 @@
 'use client'
 
+import Modal from '@/components/Modal'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ExtractedEventSchema } from '@/lib/ai/extractionSpec'
@@ -20,7 +21,6 @@ interface Props {
 const inputClass = 'w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base'
 
 export default function EditEvent({ review, cropTypes, onCropCreated, linkedProblem, year, onSave, onCancel }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const cropNameInput = useRef<HTMLInputElement>(null)
   const titleId = useId()
   const opened = effectiveEvent(review)
@@ -47,31 +47,6 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
     .sort((a, b) => Number(b.id === openedCropId) - Number(a.id === openedCropId))
   const changed = eventType !== opened.eventType || notes !== (opened.notes ?? '') ||
     cropId !== openedCropId || (isTreatment && problemId !== savedProblemId)
-
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
-
-  useEffect(() => {
-    const scrollY = window.scrollY
-    // Native backdrop gestures target the dialog too, so containment alone
-    // cannot distinguish them from scrolling the form.
-    const root = document.documentElement
-    const overflowY = root.style.overflowY
-    root.style.overflowY = 'hidden'
-    const prevent = (e: TouchEvent) => {
-      if (dialog.current?.contains(e.target as Node)) return
-      e.preventDefault()
-    }
-    document.addEventListener('touchmove', prevent, { passive: false })
-    return () => {
-      document.removeEventListener('touchmove', prevent)
-      root.style.overflowY = overflowY
-      window.scrollTo(0, scrollY)
-    }
-  }, [])
 
   useEffect(() => {
     if (!isTreatment) return
@@ -151,14 +126,13 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   const showSavedProblem = savedProblemId !== null && !problems?.some((problem) => problem.id === savedProblemId)
 
   return (
-    <dialog
-      ref={dialog}
+    <Modal
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
         if (!saving && !creatingCrop) onCancel()
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] overflow-y-auto overscroll-y-contain w-full max-w-lg rounded-t-2xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50"
+      className="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] w-full max-w-lg rounded-t-2xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50"
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <h2 id={titleId} className="font-semibold">Edit Event</h2>
@@ -282,6 +256,6 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

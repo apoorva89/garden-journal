@@ -51,6 +51,8 @@ to check this.
   refactoring, unrelated changes)?
 
 ### 2. Architecture invariants
+- Check every new or changed dialog, sheet and custom backdrop uses the shared `<Modal>`, including dynamically styled overlays that lint may miss. Verify background scroll stays locked and inner actions remain reachable. SchemaGuard replaces the page and is exempt.
+
 - Does the diff violate any invariant listed in plan §5 (copied from the architecture invariants
   doc)?
 - Does the diff violate any other invariant in the architecture invariants doc that this phase
