@@ -766,3 +766,43 @@ it('getCropEventsByEntryId returns an empty array for an entry with no events', 
   expect(gardenDb.getCropEventsByEntryId).toBeTypeOf('function')
   expect(await gardenDb.getCropEventsByEntryId('entry-with-no-events', db)).toEqual([])
 })
+
+describe('getOpenProblemsForLinking', () => {
+  it('returns only open problems for the year with crop IDs or null for missing instances', async () => {
+    const db = await freshDb()
+    const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
+    const instance = await createCropInstance({
+      cropTypeId: crop.id, variety: '', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
+    }, db)
+    const add = (cropInstanceId: string, date = '2026-06-01') => createCropEvent({
+      entryId: 'entry', cropInstanceId, date, type: 'problem', notes: 'Aphids',
+      linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
+    }, db)
+    const open = await add(instance.id)
+    const orphan = await add('missing')
+    await updateCropEvent({ ...await add(instance.id), resolved: true }, db)
+    await add('previous', '2025-06-01')
+
+    expect(gardenDb.getOpenProblemsForLinking).toBeTypeOf('function')
+    const problems = await gardenDb.getOpenProblemsForLinking(2026, db)
+    expect(problems).toHaveLength(2)
+    expect(problems).toEqual(expect.arrayContaining([
+      { ...open, resolvedCropTypeId: crop.id },
+      { ...orphan, resolvedCropTypeId: null },
+    ]))
+  })
+})
+
+it('getCropTypeIdsForInstances returns only distinct found IDs and handles empty input', async () => {
+  const db = await freshDb()
+  const add = (cropTypeId: string) => createCropInstance({
+    cropTypeId, variety: '', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
+  }, db)
+  const tomato = await add('tomato')
+  const pea = await add('pea')
+  await add('bean')
+  expect(gardenDb.getCropTypeIdsForInstances).toBeTypeOf('function')
+  expect(await gardenDb.getCropTypeIdsForInstances([tomato.id, 'missing', pea.id, tomato.id], db))
+    .toEqual(new Map([[tomato.id, 'tomato'], [pea.id, 'pea']]))
+  expect(await gardenDb.getCropTypeIdsForInstances([], db)).toEqual(new Map())
+})

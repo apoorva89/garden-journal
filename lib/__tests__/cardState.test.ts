@@ -78,7 +78,7 @@ it('canConfirm uses the effective event type', () => {
   expect(canConfirm?.({ ...review('observation', 'tomato'), edits: { eventType: 'general' } })).toBe(true)
 })
 
-it('effective treatment requires a Problem', () => {
+it('effective treatment does not require a Problem; other confirm rules still apply', () => {
   const card: EventReview = {
     ...review('observation', 'tomato'),
     edits: { eventType: 'treatment' },
@@ -88,7 +88,9 @@ it('effective treatment requires a Problem', () => {
   const manual = { ...card, extracted: null, edits: { ...card.edits, notes: 'Applied neem' } }
   for (const candidate of [extracted, card, manual]) {
     const linked = { ...candidate, resolvedLinkedProblemId: 'problem' }
-    expect.soft(canConfirm(candidate)).toBe(false)
+    expect.soft(canConfirm(candidate)).toBe(true)
+    expect(canConfirm({ ...candidate, resolvedCropTypeId: null })).toBe(false)
+    expect(canConfirm({ ...candidate, resolvedInstanceId: null })).toBe(false)
     expect(canConfirm({ ...linked, resolvedCropTypeId: null })).toBe(false)
     expect(canConfirm({ ...linked, resolvedInstanceId: null })).toBe(false)
     expect(canConfirm(linked)).toBe(true)
