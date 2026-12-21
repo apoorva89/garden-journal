@@ -1340,3 +1340,25 @@ new caller responsible for remembering it.
 **Consequences** — ESLint flags direct dialog usage and common dimmed backdrops.
 Reviewers check custom overlays too. Browser tests must measure page position
 during backdrop gestures while the modal is still open.
+
+### D-124 — Share the Treatment link picker’s read and ordering helpers
+
+**Type:** Technical\
+**Status:** Current\
+**Phase:** 8e-4e\
+**Date:** 2026-12-21
+
+**Context** — Review and timeline editing (9a-1, D-121) need the same eligible Problems
+and crop ordering. The gardener can change crops while the picker is open.
+
+**Decision** — `getOpenProblemsForLinking(targetYear, database?)` in `lib/db.ts` returns
+the entry year’s committed open Problems as `ProblemForLink[]`. Each is a `CropEvent` with
+a read-time `resolvedCropTypeId: string | null`. A missing instance yields null.
+`orderProblemsForLink(problems, selectedCropTypeId)` in `lib/review/problemLink.ts`
+puts matches first, preserving source order within both groups. With no selected crop,
+it preserves the entire source order.
+
+**Alternatives** — Sorting each group newest first would add a date rule beyond D-120.
+
+**Consequences** — Both screens can reorder the same results when the crop changes
+without another database read or a stored crop type field on events.

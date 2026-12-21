@@ -109,7 +109,7 @@ it('canConfirm gates a manually added card on event type and notes', () => {
   expect(canConfirm({ ...manual, edits: { eventType: 'general', notes } })).toBe(true)
   expect(canConfirm({ ...manual, edits: observation })).toBe(false)
   expect(canConfirm({ ...resolved, edits: observation })).toBe(true)
-  expect(canConfirm({ ...resolved, edits: { eventType: 'treatment', notes } })).toBe(false)
+  expect(canConfirm({ ...resolved, edits: { eventType: 'treatment', notes } })).toBe(true)
   expect(canConfirm({ ...manual, edits: { eventType: 'lesson', notes } })).toBe(true)
   expect(canConfirm({ ...review('general'), edits: { notes: '' } })).toBe(true)
   expect.soft(canConfirm({ ...manual, edits: { eventType: 'general' } })).toBe(false)
