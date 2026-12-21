@@ -687,8 +687,23 @@ gh pr comment $PR_URL --body "FLOW-VERDICT reviewer=human sha=${HEAD} verdict=BL
 Return to Step 7 so the fix-agent can address the blocking findings. After the fix-agent
 completes, re-run Steps 5 and 6 before requesting another human verdict.
 
-**Do not prompt the human to merge the PR.** Merging is the human's decision. Once all three
-`FLOW-VERDICT` comments show `verdict=APPROVED`, report completion and proceed to Step 8.
+**Do not prompt the human to merge the PR.** Merging is the human's decision.
+
+### Advance gate — required before Step 8
+
+Before emitting a "proceed to Step 8" instruction, check all three items:
+
+- [ ] `FLOW-VERDICT reviewer=a … verdict=APPROVED` is recorded on the PR
+- [ ] `FLOW-VERDICT reviewer=b … verdict=APPROVED` is recorded on the PR
+- [ ] `FLOW-VERDICT reviewer=human … verdict=APPROVED` is recorded on the PR
+
+Verify with:
+
+```bash
+gh pr view $PR_URL --comments | grep "FLOW-VERDICT"
+```
+
+All three lines must be present and show `verdict=APPROVED`. If any are missing or show a different verdict, complete the remaining approval steps before advancing. Only once all three are confirmed may you report completion and proceed to Step 8.
 
 ---
 

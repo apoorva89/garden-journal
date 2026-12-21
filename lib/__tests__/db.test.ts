@@ -198,7 +198,7 @@ describe('getOpenProblemsByType', () => {
     expect(problems).toHaveLength(0)
   })
 
-  it('does not return problems that have a linked fix event', async () => {
+  it('linked treatment excludes only its Problem', async () => {
     const db = await freshDb()
     const cropType = await createCropType({ name: 'Tomatoes', lessons: [] }, db)
     const instance = await createCropInstance(
@@ -209,16 +209,19 @@ describe('getOpenProblemsByType', () => {
       { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-01', type: 'problem', notes: 'Aphids!', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
-    // Open problem — no fix yet
+    // Open problem — no treatment yet
     const openProblem = await createCropEvent(
       { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-02', type: 'problem', notes: 'Blight', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
-    // Fix linked to the first problem
-    await createCropEvent(
-      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-05', type: 'fix', notes: 'Sprayed neem', linkedProblemId: problem.id, photos: [], weatherC: null, weatherIcon: null },
+    // Treatment linked to the first problem
+    const treatment = await createCropEvent(
+      { entryId: 'entry-1', cropInstanceId: instance.id, date: '2026-06-05', type: 'treatment', notes: 'Sprayed neem', linkedProblemId: problem.id, photos: [], weatherC: null, weatherIcon: null },
       db,
     )
+    expect(await getCropEventById(treatment.id, db)).toMatchObject({
+      type: 'treatment', linkedProblemId: problem.id,
+    })
     const problems = await getOpenProblemsByType(cropType.id, db)
     expect(problems).toHaveLength(1)
     expect(problems[0].id).toBe(openProblem.id)
