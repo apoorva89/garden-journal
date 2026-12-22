@@ -196,11 +196,23 @@ None.
 
 - 2026-12-22T18:33:10Z Recorded the approved plan for both units on the Unit 1 branch. Unit 1 tests and implementation are pending. Unit 2 awaits the Unit 1 merge.
 
+- 2026-12-22T18:43:26Z Verified all nine tests failed at 24c5ba2. Implemented Unit 1 locally and drafted D-127 and architecture updates. Typecheck, lint and build completed. Vitest passed 201/202 under vmForks. AC-8 passed separately under forks. Paused for test guidance.
+
+- 2026-12-22T19:36:57Z Committed only the approved AC-8 adjustment in 54e9f50. The focused rollback test passed under the default vmForks pool.
+
+- 2026-12-22T19:39:14Z Committed Unit 1 and accompanying architecture and D-127 updates in 1c38751. Lint, typecheck, all 202 Vitest tests and both build steps passed.
+
+- 2026-12-22T19:39:45Z Playwright passed 314 tests in development. Both production-only skips passed in the four-test service worker run against the static export. Unit 1 AC-1 through AC-9 pass. Unit 2 awaits merge.
+
 ## 10. Surprises & discoveries
 
-None.
+- 2026-12-22T18:43:26Z Resolved 2026-12-22T19:36:57Z in 54e9f50 — AC-8 at lib/__tests__/db.test.ts:981 reports “Compared values have no visual difference.” The strict comparison uses the original create result against an IndexedDB clone. Suspect cross-realm prototypes under vmForks. The approved assertion passed without a pre-read.
 
 ## 11. Decision log
+
+- 2026-12-22: Per user approval, compare the stored entry with toEqual and explicitly assert that extractionReviewedAt is absent. This checks rollback across clone boundaries and avoids the proposed extra pre-read for strict equality.
+
+- 2026-12-22: Track updated crops and problems by ID to return only each final stored value. A list per write could include intermediate versions. Explicitly abort and await settlement on errors because synchronous throws can bypass automatic request rollback.
 
 - 2026-12-22: The Done commit is one `readwrite` transaction in a new `lib/db.ts` function,
   `commitReview`, spanning `cropEvents`, `generalNotes`, `cropTypes`, `journalEntries`,
