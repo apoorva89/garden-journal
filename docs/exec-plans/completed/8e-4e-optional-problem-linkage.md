@@ -189,6 +189,9 @@ None.
 - 2026-12-21 15:56 PST — Recorded implementation and verification in the active plan.
   Remote CI, independent review and on-device checks remain pending.
 
+- 2026-12-21 — Reviewer A approved at SHA 43a66fc. Non-blocking: A1 — cardState.test.ts:112 assertion flip landed in f34310a not b191c97 (primary AC-1 test was correctly in b191c97); A2 — orderProblemsForLink returns the input reference when selectedCropTypeId is null, allowing mutation by a future caller.
+- 2026-12-21 — Reviewer B approved at SHA 43a66fc. Non-blocking: B1 — D-122 body text unchanged, mandatory Fix/Treatment link requirement superseded by D-120 not reflected; B2 — circular import type between lib/db.ts and lib/review/problemLink.ts (import type only, no runtime cycle, I-1 intact).
+
 - 2026-12-21 — PR #143 review. Reproduced input mutation in dcbf940 and fixed it in
   2f535f5. Derived ProblemForLink from the read helper in 3912215 to remove the type
   cycle. Lint, typecheck, 190 unit tests and the production build passed.
@@ -196,6 +199,14 @@ None.
   three isolated runs and the full rerun (314 passed, two production-only skips).
   The user reports two device checks verified (empty state and manual Treatment add)
   and five deferred to 8e-5.
+
+- 2026-12-21 — Fix round 1 raised NEEDS-HUMAN: D-122 status correction (B1) is outside the §3 scope approved for decision-log changes (D-124 and D-118 only). Finding recorded in 4217ea1.
+- 2026-12-21 — Human approved scope amendment for B1 (D-9): update D-122's status in this PR. §3 amended in c059d81.
+- 2026-12-21 — Fix round 2: updated D-122 status in 81527da to record that D-120 supersedes the mandatory Fix/Treatment link requirement in 8e-4e. Documentation-only.
+- 2026-12-21 — Reviewer A approved at SHA 81527da. Non-blocking: TDD timing nit (same as A1, no action required); count discrepancy between PR body ("316 browser cases") and §9 ("314 passed, two production-only skips") is cosmetic. All 12 ACs confirmed traced.
+- 2026-12-21 — Reviewer B approved at SHA 81527da. B1 confirmed resolved. Non-blocking: sequential DB round-trip in ai.ts refactor (approved trade-off, D-1); showSavedProblem true during loading (subtle condition, no user-visible impact). All 13 changed files within §3 scope; invariants 1, 2, 14, 15, 21 held.
+- 2026-12-21 — Human APPROVED at SHA 81527da.
+- 2026-12-21 — CI: deploy pass (9s), test pass (5m9s).
 
 ## 10. Surprises & discoveries
 
@@ -211,6 +222,10 @@ None.
   implementation in f34310a and never failed in a committed test revision. History preserved.
 - 2026-12-21 — Review B1. D-120 supersedes the Fix link requirement in D-122.
   Its status correction needs a follow-up because §3 limits decision edits to D-124 and D-118.
+
+- 2026-12-21 — Review A2. orderProblemsForLink returned the input array reference rather than a copy when selectedCropTypeId was null, allowing a mutating caller to modify the original. Reproduced at problemLink.test.ts:26 in dcbf940 (pop() removed last element from original). Fixed with defensive spread copy in 2f535f5. Resolved.
+- 2026-12-21 — Review B2. lib/db.ts had a circular import type with lib/review/problemLink.ts: db.ts imported ProblemForLink from problemLink.ts while problemLink.ts imported CropEvent from db.ts. Both were import type only (no runtime cycle, I-1 not broken) but unusual for a dependency root. Resolved in 3912215 by deriving ProblemForLink from the getOpenProblemsForLinking return type. Resolved.
+- 2026-12-21 — Review B1 resolved. Human approved D-9 scope amendment; D-122 status updated in 81527da. Resolved.
 
 ## 11. Decision log
 
@@ -265,6 +280,55 @@ None.
   Mark the superseded link requirement in D-122’s status so readers can distinguish
   the current Confirm rules from the original 8e-4c decision.
 
+- 2026-12-21 — D-10. Derive ProblemForLink from getOpenProblemsForLinking’s Awaited return type rather than declaring it as a named exported type in problemLink.ts that db.ts imports. Reason: removes the circular import type between lib/db.ts and lib/review/problemLink.ts that review B2 flagged, and makes the type track the helper’s return shape automatically. Alternatives: shared types module for ProblemForLink (rejected — extra indirection for a single type); accept the import cycle (rejected — unusual pattern for a dependency root; reviewer B flagged it as notable).
+
 ## 12. Outcomes & retrospective
 
-To be completed at merge by the retro-writer.
+This phase delivered optional Treatment problem linkage. `canConfirm` no longer requires a linked Problem for Treatment cards; the same crop-and-instance gate that governs Observation cards now applies. The commit adds `getCropTypeIdsForInstances` and `getOpenProblemsForLinking` to `lib/db.ts`, the pure `orderProblemsForLink` ordering helper in `lib/review/problemLink.ts`, the same-crop-first picker in `EditEvent.tsx`, and permanent interface documentation in D-124. D-122's status records the superseded link requirement.
+
+### What went well
+
+- TDD order was clean: `b191c97` wrote failing tests for all 12 ACs before `f34310a` implemented them. The primary AC-1 test was correctly in the test commit.
+- Scope was held tightly: all 13 changed files were listed in §3 and `SyncReview.tsx` was untouched as planned.
+- Both reviewers approved with zero blocking findings; all non-blocking items were resolved in one fix round plus a one-commit doc amendment.
+- Deriving `ProblemForLink` from the read helper's return type (D-10) eliminated the B2 circular import without adding a shared types module.
+- CI passed (deploy 9s, test 5m9s); 314 Playwright cases passed on the full rerun with no new skips.
+
+### What was harder than expected
+
+- **B1 scope gap**: The original §3 limited decision-log changes to D-124 and D-118, leaving D-122's stale status text out of scope. This required a NEEDS-HUMAN fix round and a human-approved scope amendment. A reminder to scan superseded D-entries when writing a new one would have caught this during planning.
+- **Circular type import (B2)**: Declaring `ProblemForLink` as a named type in `problemLink.ts` and importing it from `lib/db.ts` created an unexpected circular `import type`. Deriving it from the return type removed the cycle and is now the documented pattern (D-10).
+- **Provider stalls**: The plan reviewer (Claude) stalled for over 39 minutes; the question-resolver pass stalled for 52 minutes. Both are tool/provider limitations, not process issues.
+
+### Process changes
+
+None.
+
+### Workflow evidence
+
+#### Reviewer findings
+
+- **A1 (non-blocking, addressed in `4217ea1`)**: `cardState.test.ts:112` assertion flip landed in implementation commit `f34310a`, not test commit `b191c97`. Primary AC-1 test was correctly written to fail first. History preserved; no source change. Same finding noted by both rounds; round 2 confirmed no action required. **VERIFIED** (commit `4217ea1`, reviewer A round 2 non-blocking note 1).
+- **A2 (non-blocking → defect, fixed in `2f535f5`)**: `orderProblemsForLink` returned input array reference when `selectedCropTypeId` was null. Reproduced at `problemLink.test.ts:26` in `dcbf940` (`result.pop()` modified the original). Fixed with defensive spread copy. **VERIFIED** (commits `dcbf940`, `2f535f5`).
+- **B1 (non-blocking → scope amendment required, fixed in `81527da`)**: D-122 body text did not record that D-120 superseded the mandatory Fix/Treatment link requirement. Fixing required a human-approved scope amendment (see Human calls). **VERIFIED** (commits `c059d81`, `81527da`).
+- **B2 (non-blocking → defect, fixed in `3912215`)**: Circular `import type` between `lib/db.ts` and `lib/review/problemLink.ts`. Resolved by deriving `ProblemForLink` from `getOpenProblemsForLinking`'s return type, removing `lib/db.ts`'s import of the type. **VERIFIED** (commit `3912215`).
+
+#### Human calls
+
+- **B1 scope amendment (2026-12-21)**: Fix-agent raised NEEDS-HUMAN because updating D-122 was outside the approved §3 scope (limited to D-124 and D-118). Human approved the amendment (`c059d81`), changing the resolution from "follow-up doc PR" to "fix in this PR." Outcome: D-122 status updated in `81527da`. **VERIFIED** (commits `c059d81`, `81527da`).
+
+#### Pre-merge manual testing
+
+- Two on-device checks completed before review: empty-state message (no open problems) and manual Treatment add confirmed in production PWA. **VERIFIED** (§9; human comment 2026-12-21).
+- Five picker-scenario checks deferred to 8e-5 on-device pass (same-crop ordering, keep/change/clear/unavailable link, picker layout on iPhone/iPad); require committed open Problems from the 8e-5 Done transaction. **VERIFIED** (reviewer A round 2 non-blocking note 4; human comment 2026-12-21).
+
+#### Verification coverage
+
+- One Chromium timeout (backdrop swipe test) on first run; passed three isolated reruns and the full rerun. **VERIFIED** (§9).
+- PR body cited "316 browser cases" vs. §9's "314 passed, two production-only skips." Reviewer A round 2 noted the discrepancy is cosmetic. **INFERRED** (reviewer A round 2 non-blocking note 2).
+
+#### Improvements and follow-through
+
+No new process changes were proposed this phase.
+
+Prior `docs/exec-plans/TEMPLATE.md` §9 improvement (2026-11-17 run TODO in `.flow/orchestration-breaks.md` — "update exec-plan TEMPLATE.md to add an explicit rule that §9 must not be modified during the planning or review phase") is **applied**: the prohibition is present in TEMPLATE.md §9. **VERIFIED** (TEMPLATE.md §9 content).

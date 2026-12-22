@@ -57,7 +57,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4b | Crop picker for Edit screen | 8e-4a | Done |
 | — | 8e-4c | Add missed event and manual Confirm gate | 8e-4a | Done |
 | — | 8e-4d | Rename Fix to Treatment | 8e-4c | Done |
-| 10 | 8e-4e | Optional problem linkage | 8e-4d | Not started |
+| — | 8e-4e | Optional problem linkage | 8e-4d | Done |
 | 11 | 8e-4f | Standalone Treatment extraction | 8e-4e | Not started |
 | 12 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Not started |
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
@@ -518,7 +518,7 @@ Done when:
 
 ### 8e-4e: Optional problem linkage
 
-**Status:** Not started. **Depends on:** 8e-4d.
+**Status:** Done. **Depends on:** 8e-4d.
 **Decisions:** `DECISIONS.md` D-063, D-118, D-120.
 **Architecture:** `ARCHITECTURE.md` §9.
 
