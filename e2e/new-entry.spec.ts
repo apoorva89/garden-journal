@@ -156,3 +156,65 @@ test('entry feed is ordered newest date first', async ({ page }) => {
   await expect(cards.first()).toContainText('Newer entry')
   await expect(cards.nth(1)).toContainText('Older entry')
 })
+
+test.describe('date pill with a mouse', () => {
+  test.use({ hasTouch: false, isMobile: false })
+
+  test('date pill opens the native picker by mouse and keyboard', async ({ page }) => {
+    await page.goto(`${BASE}/journal/new/`)
+    const date = page.locator('input[type="date"]')
+    await date.evaluate(input => {
+      Object.defineProperty(input, 'showPicker', {
+        value: () => input.setAttribute('data-opened', 'yes'),
+      })
+    })
+    const pill = page.getByRole('button', { name: /Change entry date/ })
+    await expect(pill).toBeVisible()
+    await expect(pill).toHaveCSS('border-top-style', 'solid')
+    await pill.click()
+    await expect(date).toHaveAttribute('data-opened', 'yes')
+    await date.evaluate(input => input.removeAttribute('data-opened'))
+    await pill.press('Enter')
+    await expect(date).toHaveAttribute('data-opened', 'yes')
+  })
+
+  test('date pill exposes the native field if showPicker is unavailable', async ({ page }) => {
+    await page.goto(`${BASE}/journal/new/`)
+    const date = page.locator('input[type="date"]')
+    await date.evaluate(input => Object.defineProperty(input, 'showPicker', { value: undefined }))
+    const pill = page.getByRole('button', { name: /Change entry date/ })
+    await pill.click()
+    await expect(date).toBeInViewport()
+    await expect(date).toBeFocused()
+    await date.fill('2020-01-02')
+    await expect(pill).toContainText('Thursday, 2 January 2020')
+    await expect(pill).toHaveAccessibleName('Change entry date Thursday, 2 January 2020')
+    await date.blur()
+    await expect(date).toHaveAttribute('tabindex', '-1')
+    await pill.click()
+    await expect(date).toBeFocused()
+    await expect(date).toHaveValue('2020-01-02')
+  })
+})
+
+test.describe('touchscreen date pill', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test('taps reach the native field when showPicker silently does nothing', async ({ page }) => {
+    await page.goto(`${BASE}/journal/new/`)
+    const date = page.locator('input[type="date"]')
+    await date.evaluate(input => {
+      Object.defineProperty(input, 'showPicker', { value: () => undefined })
+      input.addEventListener('touchstart', event => {
+        if (event.isTrusted) input.setAttribute('data-tapped', 'yes')
+      })
+    })
+    const pill = page.getByRole('button', { name: /Change entry date/ })
+    const box = await pill.boundingBox()
+    if (!box) throw new Error('Missing date pill')
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(date).toHaveAttribute('data-tapped', 'yes')
+    await date.fill('2020-01-02')
+    await expect(pill).toContainText('Thursday, 2 January 2020')
+  })
+})
