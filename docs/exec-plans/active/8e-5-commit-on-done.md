@@ -1,0 +1,272 @@
+# Exec plan: Commit on Done
+
+Build plan: docs/BUILD_PLAN.md, phase 8e-5
+Approved: 2026-12-22, user
+
+Rules for this file:
+
+- Sections 1 to 8 are the approved contract. Do not change them without an approved plan change (section 11).
+- Sections 9 to 11 are living. Update them as work proceeds.
+- Write "None" for any section with nothing to record. Do not invent entries.
+- Checklists appear only in section 9.
+
+## 1. Purpose
+
+Phase 8e-5 is the commit step of the review loop. Up to now (8e-2 → 8e-4f) the review view lets the
+user decide, edit, and gate each card, but nothing reaches a crop timeline: Done is gated but has no
+click handler, and `EventReview.status` is the only thing persisted. This phase makes **Done** write
+every decided card to durable storage in one all-or-nothing transaction, record an outcome per card,
+finalize the entry (`extractionReviewedAt`, `needsSync`), and delete the `PendingExtraction`. It
+touches `ARCHITECTURE.md` §3 (the `CropEvent.entryId`/`year` and `needsSync` cascade rules) and §4
+(the review pipeline's Done transaction), and it exercises the §5/§9 trust boundary (invariant 14:
+nothing reaches `cropEvents`, `generalNotes`, or `CropType.lessons` until the user confirms).
+
+## 2. Scope
+
+### In scope
+
+- A new composite function in `lib/db.ts`, `commitReview`, that performs the entire Done commit in a
+  single `readwrite` transaction spanning `cropEvents`, `generalNotes`, `cropTypes`,
+  `journalEntries`, `pendingExtractions`, and `reviewOutcomes`. All-or-nothing: if any write throws,
+  the transaction aborts and none of its writes persist. It reads the entry and the
+  `PendingExtraction` inside the transaction, makes no network call, and returns **every** affected
+  record to honour invariant 11 (D-036): the updated entry, the created
+  `CropEvent`/`GeneralNote`/`ReviewOutcome` records, any `CropType` updated by a lesson append, any
+  problem `CropEvent` marked resolved, and the deleted `PendingExtraction`.
+- Per-card commit of the **effective** event (`extracted` overlaid with `edits`,
+  via `effectiveEvent` in `lib/review/cardState.ts`), for each card with status `confirmed`:
+  - A non-`general`/non-`lesson` event (`observation`, `problem`, `treatment`, `nursery_pickup`,
+    `harvest`) writes one `CropEvent` with `entryId` = the entry, `cropInstanceId` =
+    `resolvedInstanceId`, `date` = `resolvedDate`, `year` = the year of `resolvedDate`, `type` = the
+    effective event type, `notes` = the effective notes, `linkedProblemId` = `resolvedLinkedProblemId`
+    for a `treatment` and `null` for every other type, `photos: []` (8e-6 attaches), `weatherC: null`,
+    `weatherIcon: null`, and `resolved: false` (relevant only for `problem`).
+  - A `general` event writes one `GeneralNote` linked by `entryId`, with `date` = `resolvedDate`,
+    `text` = the effective notes, and no `isLesson` (D-083).
+  - A `lesson` event with `resolvedCropTypeId === null` writes one `GeneralNote` with `isLesson: true`
+    (D-087).
+  - A `lesson` event with a resolved crop appends a lesson to that `CropType.lessons`, with the same
+    append semantics as `addLessonToCropType` (D-033), performed **inside** the commit transaction
+    (see §11) so a later failure rolls the lesson back too.
+  - A card with status `dismissed` writes nothing to `cropEvents`, `generalNotes`, or
+    `CropType.lessons`.
+- "Mark resolved": on a **confirmed** `treatment` card whose `resolvedLinkedProblemId` is non-null,
+  the review view shows a "Mark resolved" checkbox, unchecked by default (D-071). On Done, for each
+  such card the user checked, the linked problem's `CropEvent.resolved` is set to `true` inside the
+  same transaction. An unchecked checkbox leaves the problem's `resolved` unchanged. No checkbox is
+  shown for an unlinked treatment, a non-treatment card, or a pending treatment card.
+- An outcome record (`reviewOutcomes`) for **every** card (confirmed and dismissed), carrying the
+  derived `ReviewOutcomeValue`, a snapshot of `extracted` (null for a manually added card), and
+  `edits` (D-041, D-113). The value is derived by a new pure function `reviewOutcomeValue` in
+  `lib/review/cardState.ts`.
+- Entry finalization inside the transaction: set `JournalEntry.extractionReviewedAt`, then apply the
+  D-097 `needsSync` rule (clear `needsSync` by omitting the key when the entry has `weatherC`;
+  invariant 8 keeps it `1` or absent, never `0`).
+- Delete the entry's `PendingExtraction` inside the transaction.
+- Wiring the review view's **Done** button to call `commitReview` with the per-card "Mark resolved"
+  selection; on success navigating away so the entry's review is no longer reachable with cards; on
+  failure showing an error and leaving nothing committed.
+
+### Out of scope
+
+- Attaching photos to committed events (8e-6). `CropEvent.photos` is committed as `[]`.
+- Copying the entry's weather onto committed `CropEvent`s. They are committed with `weatherC: null`
+  and `weatherIcon: null`. Timeline weather is deferred beyond 9a (D-128 in §11).
+- Any `lib/db.ts` schema, store, or index change. Every store, field, and type this phase writes
+  (`reviewOutcomes`, `CropEvent.entryId`, `GeneralNote`, `extractionReviewedAt`) already exists from
+  8e-1. No DB wipe is needed.
+- Re-run and staleness handling (8f-2, 8f-3) and the `acknowledged` field.
+- Editing or re-deciding a card — 8e-2 → 8e-4f own those; this phase only reads the decided state.
+- Committed-event date edits and their cascade (12b); `CropEvent` dates do not cascade from entry
+  edits (D-089).
+
+## 3. Files
+
+Unit membership is noted per file: `[Unit 1]` is the commit transaction (lib layer); `[Unit 2]` is
+the Done button and Mark resolved UI (app layer). Unit 2 depends on Unit 1 merged.
+
+**lib/**
+- `lib/db.ts` — modified `[Unit 1]`. Adds `commitReview`, a composite transaction function over
+  existing stores. No schema, store, index, or stored-field change.
+- `lib/review/cardState.ts` — modified `[Unit 1]`. Adds the pure function `reviewOutcomeValue(review)`
+  that derives a `ReviewOutcomeValue` from `status`, `extracted`, and `edits`. Imported by
+  `commitReview`.
+
+**app/**
+- `app/(tabs)/journal/sync/SyncReview.tsx` — modified `[Unit 2]`. Adds the "Mark resolved" checkbox
+  and its selection state, wires the Done button's click handler to `commitReview`, navigates on
+  success, and shows an error on failure.
+
+**tests/**
+- `lib/__tests__/db.test.ts` — modified `[Unit 1]`. Unit tests for `commitReview` (AC-1 … AC-8)
+  against `fake-indexeddb`.
+- `lib/__tests__/cardState.test.ts` — modified `[Unit 1]`. Unit tests for `reviewOutcomeValue` (AC-9).
+
+**e2e/**
+- `e2e/sync.spec.ts` — modified `[Unit 2]`. A new `describe` block, "Commit on Done", holds
+  AC-10 … AC-14. The existing `seedPendingExtraction` helper already seeds events, instances,
+  problems, and crop types; the new tests add read-back helpers (e.g. reading `cropEvents`,
+  `generalNotes`, `cropTypes.lessons`, `reviewOutcomes`, and the entry back from IndexedDB after Done)
+  and navigate to the Crop Type screen for AC-13. The AC-14 write-failure test reuses the one-shot
+  `IDBDatabase.prototype.transaction` injection technique established by 8e-2's AC-10.
+
+**docs/**
+- `docs/ARCHITECTURE.md` — two updates `[Unit 1]`:
+  - §2 `lib/` table: extend the `lib/review/cardState.ts` row to note `reviewOutcomeValue` (derives the
+    stored `ReviewOutcome` value from card state, `extracted`, and `edits`, D-113).
+  - §4 (review pipeline): replace the sentence "The Done transaction is added in 8e-5." with a
+    description of `commitReview` — Done commits every confirmed card, writes one `ReviewOutcome` per
+    card, sets `extractionReviewedAt` and applies the D-097 `needsSync` rule, and deletes the
+    `PendingExtraction`, all in one transaction.
+- `docs/DECISIONS.md` — add D-127 (see §11), the single-transaction Done commit and the
+  `reviewOutcomeValue` location `[Unit 1]`.
+
+## 4. Acceptance criteria
+
+### Unit 1 — Commit transaction
+
+| ID | Observable behaviour | Level | Test file and name |
+| -- | -------------------- | ----- | ------------------ |
+| AC-1 | After `commitReview`, a confirmed non-`general`/non-`lesson` card writes exactly one `CropEvent` with `entryId` = the entry, `cropInstanceId` = the card's `resolvedInstanceId`, `date` = `resolvedDate`, `year` = the year of `resolvedDate`, `type` = the effective (edited) type, `notes` = the effective (edited) notes, `linkedProblemId: null`, `photos: []`, and `resolved: false`; a `dismissed` card in the same extraction writes no `CropEvent`. The returned `CropEvent` equals the stored one. | unit | `lib/__tests__/db.test.ts` — "commitReview writes a CropEvent for a confirmed standard card using edited values and nothing for a dismissed card" |
+| AC-2 | Confirm three cards with distinct edited notes that differ from their extracted notes. After `commitReview`, the `general` card writes one `GeneralNote` without `isLesson`, and the crop-less `lesson` writes one with `isLesson: true` and appears in no `CropType.lessons`. Both notes have `entryId` equal to the reviewed entry's ID, `date` equal to the respective card's `resolvedDate`, and `text` equal to that card's effective notes. The crop-linked `lesson` appends one lesson to that crop's `CropType.lessons` with `text` equal to its effective notes. The returned `GeneralNote` records and updated `CropType` equal the stored ones. | unit | `lib/__tests__/db.test.ts` — "commitReview routes general and lesson cards to GeneralNote and CropType.lessons" |
+| AC-3 | After `commitReview` with an empty resolve-selection, a confirmed unlinked `treatment` card writes a `CropEvent` with `linkedProblemId: null`, and a confirmed linked `treatment` writes one with `linkedProblemId` = the problem's id while that problem's `resolved` stays `false`; when the linked treatment's review id is passed in the resolve-selection, the linked problem's `resolved` becomes `true` and the updated problem `CropEvent` is returned. | unit | `lib/__tests__/db.test.ts` — "commitReview links a Treatment to its Problem and marks the Problem resolved only when requested" |
+| AC-4 | After `commitReview`, a confirmed manually added card (`extracted: null`) whose `resolvedDate` equals the entry's date writes exactly one `CropEvent` whose `date` equals the entry's date and whose `year` is the year of that date. | unit | `lib/__tests__/db.test.ts` — "commitReview commits a manually added card with the entry date" |
+| AC-5 | After `commitReview`, `reviewOutcomes` holds exactly one record per card: `confirmed_as_is` for a confirmed card with non-null `extracted` and no `edits`, `confirmed_after_edit` for a confirmed card with `edits`, `dismissed` for a dismissed card, and `added_manually` for a confirmed card with null `extracted`; each record carries the card's `extracted` snapshot (null for the manual card) and its `edits`. The returned `ReviewOutcome` records equal the stored ones. | unit | `lib/__tests__/db.test.ts` — "commitReview writes one outcome per card with the derived value and snapshot" |
+| AC-6 | After `commitReview`, the entry has `extractionReviewedAt` set and its `PendingExtraction` is deleted; an entry that had `weatherC` set has `needsSync` absent, and an entry with `weatherC` null still has `needsSync === 1`. The returned updated entry and deleted `PendingExtraction` equal the stored/removed records. | unit | `lib/__tests__/db.test.ts` — "commitReview finalizes the entry, clears needsSync only with weather, and deletes the PendingExtraction" |
+| AC-7 | After `commitReview` on an empty extraction (zero `EventReview` records), the entry has `extractionReviewedAt` set, the D-097 `needsSync` rule is applied (absent when the entry has `weatherC`, else `1`), and the `PendingExtraction` is deleted, while nothing is written to `cropEvents`, `generalNotes`, `cropTypes`, or `reviewOutcomes`. | unit | `lib/__tests__/db.test.ts` — "commitReview on an empty extraction finalizes the entry and writes no records" |
+| AC-8 | When one write inside `commitReview` fails, the transaction aborts: no `CropEvent`, `GeneralNote`, or `ReviewOutcome` is written, no `CropType.lessons` is changed, the `PendingExtraction` still exists, and the entry has no `extractionReviewedAt` and still has `needsSync === 1`. | unit | `lib/__tests__/db.test.ts` — "a failed write in commitReview rolls back every write in the transaction" |
+| AC-9 | `reviewOutcomeValue` returns `dismissed` for a dismissed card, `added_manually` for a confirmed card with null `extracted`, `confirmed_after_edit` for a confirmed card with `edits`, and `confirmed_as_is` for a confirmed card with non-null `extracted` and no `edits`. | unit | `lib/__tests__/cardState.test.ts` — "reviewOutcomeValue derives the outcome from status, extracted, and edits" |
+
+### Unit 2 — Done button and Mark resolved UI
+Depends on: Unit 1 merged
+
+| ID | Observable behaviour | Level | Test file and name |
+| -- | -------------------- | ----- | ------------------ |
+| AC-10 | In the review view, a "Mark resolved" checkbox, unchecked, appears only on a confirmed `treatment` card whose linked problem is set; it is absent on a confirmed unlinked `treatment`, a confirmed non-`treatment` card, and a pending `treatment` card with a link. | e2e | `e2e/sync.spec.ts` — "Mark resolved appears only on a confirmed linked Treatment, unchecked by default" |
+| AC-11 | Tapping Done on an extraction with a confirmed crop-event card and a dismissed card writes the `CropEvent` for the confirmed card and nothing for the dismissed one, deletes the `PendingExtraction`, and reopening that entry's review shows the "No extraction to review" empty state with no AI or weather request issued. | e2e | `e2e/sync.spec.ts` — "Done commits confirmed cards, deletes the extraction, and reopening makes no network call" |
+| AC-12 | With a confirmed linked `treatment` and its committed open problem, tapping Done with "Mark resolved" unchecked leaves the problem `resolved: false`, and tapping Done with it checked sets the problem `resolved: true`. | e2e | `e2e/sync.spec.ts` — "checking Mark resolved on Done sets the linked Problem resolved; unchecked leaves it open" |
+| AC-13 | After tapping Done on an extraction containing a confirmed `lesson` card resolved to a crop, navigating to that crop's Crop Type screen shows the exact effective notes saved after editing the lesson. Use edited notes distinct from the extracted text. | e2e | `e2e/sync.spec.ts` — "a committed lesson appears on the Crop Type screen" |
+| AC-14 | When an IndexedDB write fails during the Done commit, the review shows an error and nothing is committed: the `PendingExtraction` still exists, the entry has no `extractionReviewedAt`, and no `CropEvent` was written. | e2e | `e2e/sync.spec.ts` — "a failed commit shows an error and leaves nothing committed" |
+
+## 5. Invariant check (ARCHITECTURE §9)
+
+| Invariant | Touched | How it is held | Test or check |
+| --------- | ------- | -------------- | ------------- |
+| 1. Dependencies run one way: `app/` → `components/` → `lib/`. `lib/` never imports from `components/` or `app/`, and `components/` never imports from `app/`. | yes | `commitReview` (in `lib/db.ts`) imports `effectiveEvent`/`reviewOutcomeValue` from `lib/review/cardState.ts` — a `lib/`→`lib/` import. `cardState.ts` imports only the `EventReview` type from `lib/db.ts` (type-only, erased), so there is no runtime cycle. `SyncReview.tsx` (`app/`) imports from `lib/`. No reverse import. | Code review; import check on both modules. |
+| 2. Only `lib/db.ts` touches IndexedDB. | yes | All commit writes happen in `commitReview` inside `lib/db.ts`. The review view calls `commitReview` and touches no store directly. | Code review; AC-1 … AC-8 drive the persisted path. |
+| 5. All writes go to IndexedDB first. Save paths make no network calls. | yes | `commitReview` writes only to IndexedDB and makes no network call; the Done click triggers only `commitReview`. | AC-11 and AC-14 assert zero AI/weather requests on the Done path. |
+| 8. `needsSync` is `1` or absent, never `0` or `false`. | yes | When the D-097 rule clears `needsSync`, `commitReview` omits the key (does not set it to `0`), reusing the `applyNeedsSyncRule` pattern inside the transaction. | AC-6 (weather case asserts the key is absent; no-weather case asserts it is still `1`). |
+| 11. Every create, update, and delete function in `lib/db.ts` returns the affected record (D-036). | yes | `commitReview` is a composite transaction rather than a single CRUD call; it honours the invariant by returning **every** affected record — the updated entry, the created `CropEvent`/`GeneralNote`/`ReviewOutcome` records, any `CropType` updated by a lesson append, any problem `CropEvent` marked resolved, and the deleted `PendingExtraction`. | Code review; AC-1 (CropEvent), AC-2 (GeneralNote and updated CropType), AC-3 (problem CropEvent), AC-5 (ReviewOutcome), AC-6 (updated entry and deleted PendingExtraction) each assert the returned record matches the stored/removed record. |
+| 13. Weather and AI calls happen only in the sync orchestrator, started by the user, never at save. | yes | The Done commit makes no weather or AI call. | AC-11 and AC-14 (route interception asserts zero AI/weather requests). |
+| 14. Nothing reaches `cropEvents`, `generalNotes`, or `CropType.lessons` until the user confirms that card. | yes | `commitReview` writes to those three stores only for cards with status `confirmed`; a `dismissed` card writes nothing to them. Done is the explicit user confirmation that runs the commit. | AC-1 (dismissed writes no `CropEvent`), AC-2 (routing of confirmed general/lesson cards), AC-7 (empty extraction writes nothing to those stores). |
+| 15. The model never sees database IDs; `matchedRosterName` is a name and `linkedProblemRef` an ephemeral label; app code resolves both after parsing. | yes | `commitReview` writes only the already-resolved IDs on the review (`resolvedInstanceId`, `resolvedCropTypeId`, `resolvedLinkedProblemId`), never the model's `matchedRosterName`/`linkedProblemRef`. | Code review; AC-1/AC-3 assert committed IDs come from the resolved fields. |
+
+Invariant 21 (shared `<Modal>`) is **not touched**: this phase adds no new dialog or sheet. The
+"Mark resolved" control is an inline checkbox on the card; `EditEvent` and `InstanceQuickCreate` are
+unchanged.
+
+Adds a field derived from another field: no. `commitReview` sets `CropEvent.year` from the event's
+`date` at write time, which is the existing D-026 create-time derivation already implemented in
+`createCropEvent` (not a new denormalized-field cascade). `needsSync`'s rule is the existing D-097
+rule reapplied, not a new derived field. No new denormalized-field cascade tests are required.
+
+## 6. Dependencies and stop-and-ask triggers
+
+- New packages: none.
+- `lib/db.ts` schema or store changes: none. `commitReview` is a new composite function that writes
+  existing stores (`cropEvents`, `generalNotes`, `cropTypes`, `journalEntries`, `pendingExtractions`,
+  `reviewOutcomes`). It adds no store or index and changes no stored field's type, nullability, or
+  shape. No DB wipe is required.
+- Service worker, manifest, or base path changes: none.
+- AI provider behaviour or extraction spec changes: none.
+- Build plan edits: none.
+
+## 7. Decisions needed before approval
+
+None. The design decisions this phase required — how `addLessonToCropType` takes part in the single
+commit transaction, where `reviewOutcomeValue` lives, and the `CropEvent` weather fields at commit —
+were resolved while writing; see §11 (and the draft D-127). The build plan explicitly delegates the
+lesson-in-transaction decision to this exec plan.
+
+## 8. Open questions
+
+None.
+
+## 9. Progress
+
+- 2026-12-22T18:33:10Z Recorded the approved plan for both units on the Unit 1 branch. Unit 1 tests and implementation are pending. Unit 2 awaits the Unit 1 merge.
+
+## 10. Surprises & discoveries
+
+None.
+
+## 11. Decision log
+
+- 2026-12-22: The Done commit is one `readwrite` transaction in a new `lib/db.ts` function,
+  `commitReview`, spanning `cropEvents`, `generalNotes`, `cropTypes`, `journalEntries`,
+  `pendingExtractions`, and `reviewOutcomes`. Reason: the build-plan entry requires the commit to be
+  all-or-nothing; a single transaction gives that guarantee directly. Alternatives: a sequence of
+  existing single-store mutators (`createCropEvent`, `addLessonToCropType`, `addReviewOutcome`, …) —
+  rejected because each opens its own auto-commit transaction, so a mid-sequence failure would leave
+  a partial commit.
+- 2026-12-22: `addLessonToCropType` does **not** participate as a separate call; its append semantics
+  (read the `CropType`, append a `{ id, text, createdAt }` lesson, put it back) are performed inside
+  the commit transaction on the transaction's `cropTypes` store. Reason: calling
+  `addLessonToCropType` would open its own transaction, breaking atomicity; folding the write in keeps
+  the lesson subject to the same rollback. Alternatives: change `addLessonToCropType`'s signature to
+  accept an external transaction/store — rejected to avoid changing a function used by other callers
+  (the Crop Type screen, "Notes for next season") for no benefit here. The implementer may extract a
+  small pure helper shared by both paths if it reduces duplication.
+- 2026-12-22: The outcome value is derived by a new pure function `reviewOutcomeValue` in
+  `lib/review/cardState.ts`, and `commitReview` imports it. Reason: `cardState.ts` is the established
+  home of review-loop logic (D-115) and the rule is pure and unit-testable without a DOM; keeping it
+  there avoids a new `lib/` module (and a new `ARCHITECTURE.md` §2 row). D-113 already mandates the
+  writer (8e-5) derive the stored value. Alternatives: a new `lib/review/reviewOutcome.ts` module
+  (more surface for one small function); inline in `commitReview` (not unit-testable in isolation).
+- 2026-12-22: Committed `CropEvent`s are written with `weatherC: null` and `weatherIcon: null` and
+  `photos: []`. Reason: neither per-event weather nor photo attachment is in this phase's Done-when;
+  photos are planned for 8e-6. D-128 below records the weather decision from
+  [issue #149](https://github.com/apoorva89/garden-journal/issues/149).
+
+Draft durable decision to add to `docs/DECISIONS.md` on merge:
+
+> ### D-127 — Done commits in one transaction via `commitReview`
+> **Type:** Technical
+> **Status:** Current
+> **Date:** 2026-12-22
+> **Phase:** 8e-5
+> **Context:** Tapping Done must commit every confirmed review card, record an outcome per card,
+> finalize the entry, and delete the `PendingExtraction`, with an all-or-nothing guarantee
+> (build plan 8e-5; D-041, D-086, D-097). The commit spans six stores and includes a lesson append,
+> which `addLessonToCropType` (D-033) normally performs in its own transaction.
+> **Decision:** `commitReview` in `lib/db.ts` performs the whole commit in one `readwrite`
+> transaction over `cropEvents`, `generalNotes`, `cropTypes`, `journalEntries`, `pendingExtractions`,
+> and `reviewOutcomes`. It reads the entry and `PendingExtraction` inside the transaction, writes a
+> `CropEvent`/`GeneralNote`/lesson for each confirmed card by its effective event type, writes one
+> `ReviewOutcome` per card, sets `extractionReviewedAt` and reapplies the D-097 `needsSync` rule,
+> deletes the `PendingExtraction`, and returns every affected record — the updated entry, the created
+> `CropEvent`/`GeneralNote`/`ReviewOutcome` records, any `CropType` updated by a lesson append, any
+> problem `CropEvent` marked resolved, and the deleted `PendingExtraction` (invariant 11, D-036). The lesson append
+> is performed inside this transaction, not by calling `addLessonToCropType`, so it rolls back with
+> the rest. The outcome value is derived by the pure `reviewOutcomeValue(review)` in
+> `lib/review/cardState.ts` (extending the D-115 module): `dismissed` for a dismissed card,
+> `added_manually` for a confirmed card with null `extracted`, `confirmed_after_edit` for a confirmed
+> card with `edits`, else `confirmed_as_is`. Committed `CropEvent`s carry `photos: []` (8e-6) and
+> null weather.
+> **Alternatives:** Chaining existing single-store mutators — rejected, each opens its own
+> auto-commit transaction, so a mid-chain failure leaves a partial commit. Changing
+> `addLessonToCropType` to take an external transaction — rejected, needless churn to a shared
+> function. A separate `lib/review/reviewOutcome.ts` module — rejected, one small pure function fits
+> in `cardState.ts`.
+> **Consequences:** Done is atomic; dismissed and edited cards stay measurable via the outcome store
+> after the `PendingExtraction` is deleted (D-086). 9a reads committed events by `CropEvent.entryId`.
+
+- 2026-12-22: **D-128: Defer Timeline weather beyond 9a** → Keep weather on journal entries and defer
+  Timeline weather beyond 9a. In 8e-5, leave `weatherC` and `weatherIcon` null on committed crop events.
+  If Timeline weather is added later, read it from the linked entry only when weather is available and
+  the dates match. Reason: Done remains available without weather under D-097, so a later sync can fill
+  it in. Alternatives considered: copy weather at Done or display linked entry weather in 9a.
+
+## 12. Outcomes & retrospective
+
+To be completed at the retrospective by the retro-writer after merge.
