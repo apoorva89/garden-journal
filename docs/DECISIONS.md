@@ -1362,3 +1362,64 @@ it preserves the entire source order.
 
 **Consequences** — Both screens can reorder the same results when the crop changes
 without another database read or a stored crop type field on events.
+
+---
+
+### D-125 — Date edit with a pending extraction: silent re-resolution
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-22
+**Phase:** 12a, 8f-3
+
+**Context:** D-096 makes a review stale when `entry.updatedAt` is later than
+`pendingExtraction.createdAt`. D-085 bumps `updatedAt` on date edits. The entry
+date is passed to `buildExtractionRequest` for relative-date resolution (D-093);
+if the date changes, extracted events with relative date references resolve
+differently against the new date. Currently there is no UI for a user to manually
+set a card's `resolvedDate`; it is always system-set.
+
+**Decision:** When an entry's date is edited and a `PendingExtraction` exists for
+that entry, the date-save transaction re-runs `resolveExtractedEvents` with the
+new entry date and writes the updated `resolvedDate` values to the pending cards.
+It also advances `PendingExtraction.createdAt` to match the new `entry.updatedAt`,
+so the D-096 staleness check does not fire for the date change alone. No stale
+prompt is shown and no AI call is made.
+
+**Alternatives:** Treating a date edit as making the review stale (adds Keep/Re-run
+friction for a non-text change). Scanning the entry text for relative date keywords
+before deciding whether to re-resolve (heuristic, fragile, and unnecessary given
+`resolveExtractedEvents` is a cheap pure function).
+
+**Consequences:** 8f-3's Done-when list gains one criterion covering the date-edit
+case. 12a's date-save transaction must re-resolve pending cards and advance
+`PendingExtraction.createdAt`. If a card date-editing UI is ever added, a flag
+distinguishing user-set from system-set `resolvedDate` will be needed before this
+rule can be safely maintained.
+
+---
+
+### D-126 — 12b committed-event proposal is a separate step after the date save
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-22
+**Phase:** 12b
+
+**Context:** When an entry's date is edited and the entry has committed events,
+those events carry dates from the old entry date. D-089 restricts committed event
+date changes to the 12b proposal mechanism. The choice was between an atomic
+save-and-proposal (Option A) and a separate step after the save (Option B).
+
+**Decision:** Option B. The entry date saves immediately, including any pending-
+extraction re-resolution (D-125). The 12b committed-event date proposal appears as
+a separate step afterward. Cancelling the proposal leaves the entry date updated
+and the committed events on their old dates. If the entry also has a pending
+extraction, the date save re-resolves it (D-125) before the proposal is shown —
+the two flows do not overlap.
+
+**Alternatives:** Option A (atomic): cleaner cancel semantics, but adds significant
+complexity to the save path for an operation expected to be rare.
+
+**Consequences:** Date edits on entries with committed events leave a brief window
+where the entry date and event dates are mismatched. This is acceptable given the
+infrequency. The entry's `updatedAt` is updated by the date save, before the
+proposal appears.

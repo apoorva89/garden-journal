@@ -633,15 +633,11 @@ Done when:
 
 ### 8f-3: Staleness check
 
-<!-- UNCONFIRMED U-25: how a date edit affects a pending review is open. This list covers text and `nextSeasonNote` edits only. -->
-
 **Status:** Not started. **Depends on:** 8f-2, 12a.
-**Decisions:** `DECISIONS.md` D-096, D-072, D-085, D-086.
+**Decisions:** `DECISIONS.md` D-096, D-072, D-085, D-086, D-125.
 **Architecture:** `ARCHITECTURE.md` §4.
 
-Scope: when a review is reopened and the entry was edited after the extraction was created (the entry's `updatedAt` is later than the `PendingExtraction`'s `createdAt`), the review is stale. Its cards stay visible, Confirm and Done are disabled, and the user chooses Keep or Re-run. Keep records an acknowledgement on the `PendingExtraction` (8e-1) and makes no API call. Re-run behaves as in 8f-2, including the warning. `updatedAt` changes on edits to text, `nextSeasonNote` and date (12a), and not on photo or tag changes. Entry text stays read-only inside the review view.
-
-Decision needed before the exec plan is approved: how a date edit affects a pending review. It is decided together with 12b.
+Scope: when a review is reopened and the entry was edited after the extraction was created (the entry's `updatedAt` is later than the `PendingExtraction`'s `createdAt`), the review is stale. Its cards stay visible, Confirm and Done are disabled, and the user chooses Keep or Re-run. Keep records an acknowledgement on the `PendingExtraction` (8e-1) and makes no API call. Re-run behaves as in 8f-2, including the warning. `updatedAt` changes on edits to text, `nextSeasonNote` and date (12a), and not on photo or tag changes. Entry text stays read-only inside the review view. A date edit is handled differently: see D-125 and 12a.
 
 Done when:
 
@@ -651,6 +647,7 @@ Done when:
 - Re-run from the notice behaves as in 8f-2, including the warning.
 - Changing a photo's tags in the review view does not make the review stale.
 - Reopening a review whose entry was not edited shows no notice.
+- A date edit on an entry with a pending extraction updates each pending card's `resolvedDate` using the new entry date, advances `PendingExtraction.createdAt` to match `entry.updatedAt`, and shows no stale notice.
 
 ---
 
@@ -704,42 +701,38 @@ Phase 12 is split into two sub-phases. The entry detail view already exists: tap
 
 ### 12a: Entry edit rules and weather refresh
 
-<!-- UNCONFIRMED U-25: how a date edit affects a pending review and committed events. -->
-
 **Status:** Not started. **Depends on:** 3, 4, 8c, 8e-1.
-**Decisions:** `DECISIONS.md` D-049, D-090, D-024, D-025, D-085, D-045, D-097, D-087, D-074.
+**Decisions:** `DECISIONS.md` D-049, D-090, D-024, D-025, D-085, D-045, D-097, D-087, D-074, D-125.
 **Architecture:** `ARCHITECTURE.md` §3, §4, §9.
 
 Scope: bring the detail view's edit path in line with `DECISIONS.md` D-049 and D-085. Its save path does not currently update `updatedAt`.
 
 - `updatedAt` is updated by edits to the text, `nextSeasonNote` and date. Photo changes do not update it, because photos are not extraction input.
 - A date edit stays within the entry's current year. It uses the existing `updateJournalEntryAndPhotoDates` cascade, extended to the entry's `GeneralNote` dates (`ARCHITECTURE.md` §3), and clears the entry's weather.
+- A date edit on an entry with a pending extraction re-runs `resolveExtractedEvents` with the new date, writes updated `resolvedDate` values to the pending cards, and advances `PendingExtraction.createdAt` to match `entry.updatedAt`, all in the same transaction as the date save (D-125).
 - A "Refresh weather" action on the detail view. The user starts it. It runs only the weather step for the entry's current date, makes no AI request, and clears `needsSync` only if the `DECISIONS.md` D-097 rule is then met. It never sets it.
 - Edits never set `needsSync`, so an edited entry is never sent back through extraction.
 - Removing a photo also removes its references from the entry's committed events.
 
-Out of scope: editing committed event dates (12b), and handling of a pending review after an edit (8f-3).
-
-Decision needed before the exec plan is approved: how a date edit affects a pending review.
+Out of scope: editing committed event dates (12b), and handling of a pending review after a text or `nextSeasonNote` edit (8f-3).
 
 Done when:
 
 - Saving an edit to the text, `nextSeasonNote` or date sets `updatedAt` to a later value. Changing, adding or removing a photo leaves it unchanged.
 - A date edit accepts only dates in the entry's current year. Saving it updates the entry's `date` and `yearMonth`, every photo's `entryDate` and the `date` of each of the entry's `GeneralNote`s in one transaction, and the entry appears under the new month on the Journal tab. If any write fails, nothing is changed.
 - Saving a date edit clears the entry's weather. Saving an edit that leaves the date unchanged keeps it.
+- A date edit on an entry with a pending extraction updates each pending card's `resolvedDate` and advances `PendingExtraction.createdAt` to match the new `updatedAt`, with no stale notice shown.
 - "Refresh weather" fetches weather for the entry's current date from the stored coordinates, sends no AI request, and clears `needsSync` if the entry then has weather and either no text or `extractionReviewedAt`, otherwise leaves it as it was. With no coordinates it shows a message pointing to Settings. A failed fetch leaves the entry without weather.
 - Saving an edit makes no network request and leaves `needsSync` as it was: set stays set, absent stays absent.
 - Removing a photo removes its references from every committed event of the entry in the same transaction.
 
 ### 12b: Committed event dates
 
-<!-- UNCONFIRMED U-25: whether the proposal is part of the date save, what Cancel does, and how it interacts with a pending review. The Done when list is provisional. -->
-
 **Status:** Not started. **Depends on:** 12a, 8e-1, 8e-5.
-**Decisions:** `DECISIONS.md` D-049, D-026.
+**Decisions:** `DECISIONS.md` D-049, D-026, D-089, D-125, D-126.
 **Architecture:** `ARCHITECTURE.md` §3.
 
-Scope: when an entry's date is edited and the entry has committed events, the app proposes a new date for each event, moved by the same number of days as the entry date. The user confirms the proposal or sets each date themselves. This is the only way committed event dates change. An event's date cannot leave its current year, and its crop instance and `year` are not changed. Events are found through `CropEvent.entryId`.
+Scope: when an entry's date is edited and the entry has committed events, the entry date saves immediately (D-126). The app then shows a proposal listing each committed event with its current and proposed date, moved by the same number of days as the entry date. The user confirms the proposal or sets each date themselves. This is the only way committed event dates change (D-089). An event's date cannot leave its current year, and its crop instance and `year` are not changed. Events are found through `CropEvent.entryId`. If the entry also has a pending extraction, the date save has already re-resolved it (D-125) before the proposal is shown.
 
 Out of scope: editing or deleting committed events in any other way.
 
@@ -750,6 +743,8 @@ Done when:
 - Confirming writes the dates the user accepted or set. Each event keeps its crop instance and `year`.
 - A date outside the event's current year cannot be chosen, and none is proposed.
 - Only events committed from that entry are listed. An entry with no committed events shows no proposal.
+- Cancelling the proposal leaves the entry date updated and the committed events on their old dates.
+- If the entry also has a pending extraction when the date is edited, the proposal appears only after the extraction re-resolution has completed.
 
 ---
 
