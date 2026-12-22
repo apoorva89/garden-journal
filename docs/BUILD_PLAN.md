@@ -647,7 +647,7 @@ Done when:
 - Re-run from the notice behaves as in 8f-2, including the warning.
 - Changing a photo's tags in the review view does not make the review stale.
 - Reopening a review whose entry was not edited shows no notice.
-- A date edit on an entry with a pending extraction updates each pending card's `resolvedDate` using the new entry date, advances `PendingExtraction.createdAt` to match `entry.updatedAt`, and shows no stale notice.
+- A date edit on an entry with a pending extraction patches only `resolvedDate` on each pending card (other fields unchanged), advances `PendingExtraction.createdAt` to match `entry.updatedAt`, and shows no stale notice.
 
 ---
 
@@ -709,7 +709,7 @@ Scope: bring the detail view's edit path in line with `DECISIONS.md` D-049 and D
 
 - `updatedAt` is updated by edits to the text, `nextSeasonNote` and date. Photo changes do not update it, because photos are not extraction input.
 - A date edit stays within the entry's current year. It uses the existing `updateJournalEntryAndPhotoDates` cascade, extended to the entry's `GeneralNote` dates (`ARCHITECTURE.md` §3), and clears the entry's weather.
-- A date edit on an entry with a pending extraction re-runs `resolveExtractedEvents` with the new date, writes updated `resolvedDate` values to the pending cards, and advances `PendingExtraction.createdAt` to match `entry.updatedAt`, all in the same transaction as the date save (D-125).
+- A date edit on an entry with a pending extraction calls `resolveDate` on each pending card's `extracted.eventDate` against the new entry date, patches only `resolvedDate` on each existing card (all other fields — status, edits, resolved IDs — are preserved as-is), and advances `PendingExtraction.createdAt` to match `entry.updatedAt`, all in the same transaction as the date save (D-125).
 - A "Refresh weather" action on the detail view. The user starts it. It runs only the weather step for the entry's current date, makes no AI request, and clears `needsSync` only if the `DECISIONS.md` D-097 rule is then met. It never sets it.
 - Edits never set `needsSync`, so an edited entry is never sent back through extraction.
 - Removing a photo also removes its references from the entry's committed events.
@@ -721,7 +721,7 @@ Done when:
 - Saving an edit to the text, `nextSeasonNote` or date sets `updatedAt` to a later value. Changing, adding or removing a photo leaves it unchanged.
 - A date edit accepts only dates in the entry's current year. Saving it updates the entry's `date` and `yearMonth`, every photo's `entryDate` and the `date` of each of the entry's `GeneralNote`s in one transaction, and the entry appears under the new month on the Journal tab. If any write fails, nothing is changed.
 - Saving a date edit clears the entry's weather. Saving an edit that leaves the date unchanged keeps it.
-- A date edit on an entry with a pending extraction updates each pending card's `resolvedDate` and advances `PendingExtraction.createdAt` to match the new `updatedAt`, with no stale notice shown.
+- A date edit on an entry with a pending extraction patches only `resolvedDate` on each pending card (other fields unchanged) and advances `PendingExtraction.createdAt` to match the new `updatedAt`, with no stale notice shown.
 - "Refresh weather" fetches weather for the entry's current date from the stored coordinates, sends no AI request, and clears `needsSync` if the entry then has weather and either no text or `extractionReviewedAt`, otherwise leaves it as it was. With no coordinates it shows a message pointing to Settings. A failed fetch leaves the entry without weather.
 - Saving an edit makes no network request and leaves `needsSync` as it was: set stays set, absent stays absent.
 - Removing a photo removes its references from every committed event of the entry in the same transaction.
