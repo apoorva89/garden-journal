@@ -127,3 +127,9 @@ it('reviewOutcomeValue derives the outcome from status, extracted, and edits', (
   expect(reviewOutcomeValue?.(edited)).toBe('confirmed_after_edit')
   expect(reviewOutcomeValue?.(confirmed)).toBe('confirmed_as_is')
 })
+
+it('reviewOutcomeValue rejects a pending card', () => {
+  expect(() => reviewOutcomeValue(review('general', null, 'pending'))).toThrow(
+    'Cannot record an outcome for a pending card',
+  )
+})

@@ -1430,6 +1430,8 @@ where the entry date and event dates are mismatched. This is acceptable given th
 infrequency. The entry's `updatedAt` is updated by the date save, before the
 proposal appears.
 
+---
+
 ### D-127 — Done commits in one transaction via `commitReview`
 **Type:** Technical
 **Status:** Current
@@ -1460,3 +1462,18 @@ function. A separate `lib/review/reviewOutcome.ts` module — rejected, one smal
 in `cardState.ts`.
 **Consequences:** Done is atomic; dismissed and edited cards stay measurable via the outcome store
 after the `PendingExtraction` is deleted (D-086). 9a reads committed events by `CropEvent.entryId`.
+
+---
+
+### D-128 — Defer Timeline weather beyond 9a
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-22
+**Phase:** 8e-5
+**Context:** Done can run before weather arrives (D-097). A later sync can fill in the
+journal entry’s weather, and an event may have a different date from its entry.
+**Decision:** Keep weather on journal entries. At commit, leave both `CropEvent.weatherC`
+and `CropEvent.weatherIcon` null. Defer Timeline weather beyond 9a.
+**Alternatives:** Copy weather at Done or display linked entry weather in 9a.
+**Consequences:** If the Timeline later shows weather, read it from the linked entry
+only when weather is available and the entry and event dates match.

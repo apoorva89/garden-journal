@@ -792,6 +792,7 @@ export async function commitReview(
     }
 
     entry.extractionReviewedAt = new Date().toISOString()
+    // With extractionReviewedAt set, only weather remains to check in applyNeedsSyncRule (D-097).
     if (entry.weatherC != null) delete entry.needsSync
     else entry.needsSync = 1
     await entries.put(entry)

@@ -207,6 +207,8 @@ None.
 
 - 2026-12-22T19:39:45Z Playwright passed 314 tests in development. Both production-only skips passed in the four-test service worker run against the static export. Unit 1 AC-1 through AC-9 pass. Unit 2 awaits merge.
 
+- 2026-12-22T20:02:43Z Addressed Unit 1 review gaps A1, A2, B1 and B2 with pending-card coverage, a D-097 comment, the D-127 separator and D-128. Lint, typecheck, 203 unit tests and both build steps passed. Playwright passed 314 development tests and all four production service worker tests, including the two skipped in development.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-22T18:43:26Z Resolved 2026-12-22T19:36:57Z in 54e9f50 — AC-8 at lib/__tests__/db.test.ts:981 reports “Compared values have no visual difference.” The strict comparison uses the original create result against an IndexedDB clone. Suspect cross-realm prototypes under vmForks. The approved assertion passed without a pre-read.
