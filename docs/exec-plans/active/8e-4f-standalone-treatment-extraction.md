@@ -91,6 +91,10 @@ None.
 - 2026-12-21 20:01 PST — Committed the prompt change in e6c8c6d. AC-1 and AC-4 passed. AC-2 again preserved the unlinked card and AC-3 again resolved only the known label. All 22 focused tests and 193 full-suite unit tests passed, along with lint, typecheck, static export and service worker build.
 
 - 2026-12-21 20:01 PST — Recorded verification in this plan. Playwright passed 314 tests in development. Both production-only registration cases passed against the static export (4/4 service worker tests).
+- 2026-12-22 — PR created from commit 0d9a38a. CI passed: test gate (6m24s, job 157347786735) and deploy gate (11s, job 157351031792), run 50968479652.
+- 2026-12-22 — Reviewer A: APPROVED. Two non-blocking observations: (1) `serve` not in PATH in the production test server run — workaround recorded in §10, worth verifying CI has `serve`; (2) `expect.soft` assertions in AC-1 test are coupled to specific prompt wording patterns — a benign reword could fail the suggestion-clause match, by design per plan §2.
+- 2026-12-22 — Reviewer B: APPROVED. No findings. Confirmed scope, invariants (I-15, I-16, I-17), decision documentation (D-120, D-093), no new dependencies, security (data-tag boundary intact), and working rules (single-line SYSTEM_PROMPT edit, no DB access).
+- 2026-12-22 — Human signoff: APPROVED.
 
 ## 10. Surprises & discoveries
 
@@ -104,4 +108,43 @@ None.
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+A single-bullet replacement in `SYSTEM_PROMPT` (`lib/ai/requestBuilder.ts`) removes the mandatory Treatment-Problem link rule and replaces it with guidance that permits a Treatment with `linkedProblemRef: null` when no open Problem matches, while still suggesting the matching open-Problem label when one does (D-063 retained). D-093 is superseded; D-120's extraction progression is complete on the extraction side. No schema, resolver, provider, or UI code changed. Four new unit-test assertions cover the new behaviour (AC-1, AC-4) and document the resolver's handling of standalone Treatment cards (AC-2, AC-3 regression coverage).
+
+### What went well
+
+- Scope was minimal and precisely bounded. The plan correctly pre-identified AC-2 and AC-3 as regression tests expected to pass on first run, so the TDD evidence showed exactly one source-driven failure (AC-1) before the fix — unambiguous for reviewers.
+- Both automated reviewers found zero blocking items. Human approved immediately.
+- CI test and deploy jobs passed. Local checks passed, including 193 unit tests, 314 development Playwright cases, the static export and the service worker build. After the server workaround described in §10, all four production service worker checks passed, including the two production-only cases.
+- No documentation changes were needed: D-120 and D-093 were already aligned before the phase began.
+
+### What was harder than expected
+
+- Production test server exited 127 because `serve` was missing from PATH. Resolved with a cached-executable workaround in a single step, but recorded in §10 as a potential CI environment gap.
+- Plan went through direct user correction at Step 3 rather than a full plan-reviewer cycle (Step 2 re-review waived; orchestration-breaks 2026-12-22T03:53:39Z). Minor variance; both automated reviewers confirmed the final plan in retrospect.
+
+### Process changes
+
+None. No entries in the orchestration-breaks log for this run are labeled `PROCESS IMPROVEMENT`.
+
+### Workflow evidence
+
+**Reviewer findings**
+- Reviewer A, non-blocking (1): `serve` missing from PATH in production test run — noted as a CI environment gap worth verifying; local workaround used (§10). No code change required. **VERIFIED** (§10 entry; PR reviewer A comment)
+- Reviewer A, non-blocking (2): AC-1's `expect.soft` assertions key on specific prompt wording patterns; a benign reword could fail the suggestion-clause match. Observation only; coupling is intentional per plan §2. No action taken. **VERIFIED** (PR reviewer A comment)
+- Reviewer B: No findings. **VERIFIED** (PR reviewer B comment)
+
+**Human calls**
+- 2026-12-22T03:53:39Z: User approved the plan with direct inline corrections and waived the Step 2 re-review; changes were minor enough for direct approval. Both automated reviewers subsequently confirmed the plan in their verdicts. **VERIFIED** (orchestration-breaks)
+- 2026-12-22T03:56:13Z: User accepted NEEDS-HUMAN on AC-2–AC-4 passing on first run and authorized proceeding to Step 4b. Plan §4 pre-documented this expected outcome; user approval confirmed it was not a coverage gap. **VERIFIED** (orchestration-breaks)
+- Human FLOW-VERDICT: APPROVED. **VERIFIED** (PR human comment)
+
+**Pre-merge manual testing**
+None. §4 defines no manual ACs ("None here"); all four ACs are automated unit tests.
+
+**Verification coverage**
+None. All CI gates passed: test (pass, 6m24s, job 157347786735) and deploy (pass, 11s, job 157351031792), run 50968479652. **VERIFIED** (CI check results supplied in task)
+
+**Improvements and follow-through**
+None. No process changes proposed for this phase.
