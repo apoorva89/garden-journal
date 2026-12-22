@@ -1,5 +1,5 @@
-import { describe, it, expect, expectTypeOf } from 'vitest'
-import { IDBFactory } from 'fake-indexeddb'
+import { describe, it, expect, expectTypeOf, vi } from 'vitest'
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import {
   openGardenDB,
   createJournalEntry,
@@ -28,7 +28,7 @@ import {
   savePendingExtraction,
 } from '../db'
 import * as gardenDb from '../db'
-import type { CropEvent, PendingExtraction } from '../db'
+import type { EventReview, CropEvent, PendingExtraction } from '../db'
 import type { ExtractedEvent } from '../ai/extractionSpec'
 
 function freshDb() {
@@ -805,4 +805,178 @@ it('getCropTypeIdsForInstances returns only distinct found IDs and handles empty
   expect(await gardenDb.getCropTypeIdsForInstances([tomato.id, 'missing', pea.id, tomato.id], db))
     .toEqual(new Map([[tomato.id, 'tomato'], [pea.id, 'pea']]))
   expect(await gardenDb.getCropTypeIdsForInstances([], db)).toEqual(new Map())
+})
+
+async function reviewFixture(weatherC: number | null = null) {
+  const db = await freshDb()
+  const createdAt = '2026-01-02T12:00:00Z'
+  const entry = await createJournalEntry({
+    date: '2026-01-02', text: 'Garden notes', nextSeasonNote: '', weatherC,
+    weatherIcon: null, photoIds: [], createdAt,
+  }, db)
+  const crop = await createCropType({
+    name: 'Tomato', lessons: [{ id: 'old', text: 'Start early', createdAt }],
+  }, db)
+  const instance = await createCropInstance({
+    cropTypeId: crop.id, variety: '', year: 2026, source: { type: 'seed' }, createdAt,
+  }, db)
+  function card(id: string, eventType: ExtractedEvent['eventType'] = 'observation'): EventReview {
+    const general = eventType === 'general'
+    return {
+      id, status: 'confirmed', extracted: { ...extractedObservation, eventType, notes: id },
+      resolvedDate: entry.date, resolvedLinkedProblemId: null,
+      resolvedCropTypeId: general ? null : crop.id,
+      resolvedInstanceId: general || eventType === 'lesson' ? null : instance.id,
+    }
+  }
+  const seed = (events: EventReview[]) =>
+    savePendingExtraction({ entryId: entry.id, events, createdAt, usage: null }, db)
+  const commit = (ids: string[] = []) => gardenDb.commitReview?.(entry.id, new Set(ids), db)
+  return { db, entry, crop, instance, card, seed, commit }
+}
+
+it('commitReview writes a CropEvent for a confirmed standard card using edited values and nothing for a dismissed card', async () => {
+  const { db, entry, instance, card, seed, commit } = await reviewFixture()
+  await seed([
+    { ...card('original'), resolvedDate: '2025-12-31', edits: { eventType: 'harvest', notes: 'Last fruit' } },
+    { ...card('ignored'), status: 'dismissed' },
+  ])
+  const result = await commit()
+  const events = await db.getAll('cropEvents')
+  expect(events).toMatchObject([{
+    entryId: entry.id, cropInstanceId: instance.id, date: '2025-12-31', year: 2025,
+    type: 'harvest', notes: 'Last fruit', linkedProblemId: null, photos: [], resolved: false,
+  }])
+  expect(result?.cropEvents).toEqual(events)
+})
+
+it('commitReview routes general and lesson cards to GeneralNote and CropType.lessons', async () => {
+  const { db, entry, crop, card, seed, commit } = await reviewFixture()
+  await seed([
+    { ...card('a', 'general'), edits: { notes: 'Rain' } },
+    { ...card('b', 'lesson'), resolvedCropTypeId: null, resolvedDate: '2026-01-01', edits: { notes: 'Mulch' } },
+    { ...card('c', 'lesson'), edits: { notes: 'Stake tomatoes' } },
+  ])
+  const result = await commit()
+  const notes = await db.getAll('generalNotes')
+  expect(notes).toHaveLength(2)
+  const general = notes.find(note => note.text === 'Rain')
+  expect(general).toMatchObject({ entryId: entry.id, date: entry.date })
+  expect(general).not.toHaveProperty('isLesson')
+  expect(notes).toContainEqual(expect.objectContaining({
+    entryId: entry.id, date: '2026-01-01', text: 'Mulch', isLesson: true,
+  }))
+  const crops = await db.getAll('cropTypes')
+  expect(crops).toMatchObject([{ id: crop.id, lessons: [...crop.lessons, { text: 'Stake tomatoes' }] }])
+  expect(result?.generalNotes).toHaveLength(2)
+  expect(result?.generalNotes).toEqual(expect.arrayContaining(notes))
+  expect(result?.updatedCropTypes).toEqual(crops)
+})
+
+it('commitReview links a Treatment to its Problem and marks the Problem resolved only when requested', async () => {
+  for (const resolve of [false, true]) {
+    const { db, instance, entry, card, seed, commit } = await reviewFixture()
+    const problem = await createCropEvent({
+      ...cropEventInput, cropInstanceId: instance.id, date: '2026-01-01', type: 'problem',
+    }, db)
+    await seed([
+      card('alone', 'treatment'),
+      { ...card('linked', 'treatment'), resolvedLinkedProblemId: problem.id },
+    ])
+    const result = await commit(resolve ? ['linked'] : [])
+    const events = await gardenDb.getCropEventsByEntryId(entry.id, db)
+    expect(events).toHaveLength(2)
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'treatment', notes: 'alone', linkedProblemId: null }),
+      expect.objectContaining({ type: 'treatment', notes: 'linked', linkedProblemId: problem.id }),
+    ]))
+    const stored = await getCropEventById(problem.id, db)
+    expect(stored?.resolved).toBe(resolve)
+    if (resolve) expect(result?.resolvedProblems).toEqual([stored])
+  }
+})
+
+it('commitReview commits a manually added card with the entry date', async () => {
+  const { db, entry, card, seed, commit } = await reviewFixture()
+  await seed([{ ...card('manual'), extracted: null, edits: { eventType: 'problem', notes: 'Rust' } }])
+  await commit()
+  expect(await db.getAll('cropEvents')).toMatchObject([{ date: entry.date, year: 2026 }])
+})
+
+it('commitReview writes one outcome per card with the derived value and snapshot', async () => {
+  const { db, entry, card, seed, commit } = await reviewFixture()
+  const cards: EventReview[] = [
+    card('unchanged'),
+    { ...card('before'), edits: { notes: 'after' } },
+    { ...card('dismissed'), status: 'dismissed', edits: { notes: 'discard' } },
+    { ...card('manual'), extracted: null, edits: { eventType: 'harvest', notes: 'Beans' } },
+  ]
+  await seed(cards)
+  const result = await commit()
+  const outcomes = await db.getAll('reviewOutcomes')
+  expect(outcomes).toHaveLength(4)
+  const values = ['confirmed_as_is', 'confirmed_after_edit', 'dismissed', 'added_manually']
+  cards.forEach(({ extracted, edits }, index) => {
+    const record = outcomes.find(item => item.outcome === values[index])
+    expect(record).toMatchObject({ entryId: entry.id, extracted })
+    expect(record?.edits).toEqual(edits)
+  })
+  expect(result?.reviewOutcomes).toHaveLength(4)
+  expect(result?.reviewOutcomes).toEqual(expect.arrayContaining(outcomes))
+})
+
+it('commitReview finalizes the entry, clears needsSync only with weather, and deletes the PendingExtraction', async () => {
+  for (const weather of [0, null]) {
+    const { db, entry, card, seed, commit } = await reviewFixture(weather)
+    const pending = await seed([card('confirmed')])
+    const result = await commit()
+    const stored = await db.get('journalEntries', entry.id)
+    expect(stored?.extractionReviewedAt).toEqual(expect.stringMatching(/.+/))
+    if (weather === null) expect(stored?.needsSync).toBe(1)
+    else expect(stored).not.toHaveProperty('needsSync')
+    expect(await getPendingExtractionByEntryId(entry.id, db)).toBeUndefined()
+    expect(result?.entry).toEqual(stored)
+    expect(result?.deletedPendingExtraction).toEqual(pending)
+  }
+})
+
+it('commitReview on an empty extraction finalizes the entry and writes no records', async () => {
+  for (const weather of [0, null]) {
+    const { db, entry, crop, seed, commit } = await reviewFixture(weather)
+    await seed([])
+    await commit()
+    const stored = await db.get('journalEntries', entry.id)
+    expect(stored?.extractionReviewedAt).toEqual(expect.stringMatching(/.+/))
+    if (weather === null) expect(stored?.needsSync).toBe(1)
+    else expect(stored).not.toHaveProperty('needsSync')
+    expect(await getPendingExtractionByEntryId(entry.id, db)).toBeUndefined()
+    expect(await db.getAll('cropEvents')).toEqual([])
+    expect(await db.getAll('generalNotes')).toEqual([])
+    expect(await db.getAll('cropTypes')).toEqual([crop])
+    expect(await db.getAll('reviewOutcomes')).toEqual([])
+  }
+})
+
+it('a failed write in commitReview rolls back every write in the transaction', async () => {
+  const { db, entry, crop, card, seed, commit } = await reviewFixture(18)
+  const pending = await seed([card('event'), card('note', 'general'), card('tip', 'lesson')])
+  const original = IDBObjectStore.prototype.delete
+  const deletion = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(
+    function (this: IDBObjectStore, key) {
+      if (this.name === 'pendingExtractions') throw new Error('Forced deletion failure')
+      return original.call(this, key)
+    },
+  )
+  try {
+    await expect(Promise.resolve(commit())).rejects.toThrow()
+    expect(deletion).toHaveBeenCalledWith(entry.id)
+  } finally {
+    deletion.mockRestore()
+  }
+  expect(await db.getAll('cropEvents')).toEqual([])
+  expect(await db.getAll('generalNotes')).toEqual([])
+  expect(await db.getAll('reviewOutcomes')).toEqual([])
+  expect(await db.getAll('cropTypes')).toEqual([crop])
+  expect(await getPendingExtractionByEntryId(entry.id, db)).toEqual(pending)
+  expect(await db.get('journalEntries', entry.id)).toStrictEqual(entry)
 })
