@@ -1,4 +1,4 @@
-import type { EventReview } from '@/lib/db'
+import type { EventReview, ReviewOutcomeValue } from '@/lib/db'
 
 export function effectiveEvent({ extracted, edits }: EventReview) {
   return { ...extracted, ...edits }
@@ -14,4 +14,11 @@ export function canConfirm(review: EventReview): boolean {
 
 export function isReviewComplete(events: EventReview[]): boolean {
   return events.every((review) => review.status !== 'pending')
+}
+
+export function reviewOutcomeValue({ status, extracted, edits }: EventReview): ReviewOutcomeValue {
+  if (status === 'pending') throw new Error('Cannot record an outcome for a pending card')
+  if (status === 'dismissed') return 'dismissed'
+  if (extracted === null) return 'added_manually'
+  return edits ? 'confirmed_after_edit' : 'confirmed_as_is'
 }

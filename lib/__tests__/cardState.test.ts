@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import type { EventReview } from '../db'
 
 interface CardStatePredicates {
+  reviewOutcomeValue(review: EventReview): string
   effectiveEvent(
     review: Omit<EventReview, 'extracted'> & { extracted: EventReview['extracted'] | null },
   ): Partial<NonNullable<EventReview['extracted']>>
@@ -13,7 +14,7 @@ interface CardStatePredicates {
 
 // Allow the assertions to run before the planned module exists.
 const modules = import.meta.glob<CardStatePredicates>('../review/cardState.ts', { eager: true })
-const { canConfirm, effectiveEvent, isReviewComplete } = modules['../review/cardState.ts'] ?? {}
+const { canConfirm, effectiveEvent, isReviewComplete, reviewOutcomeValue } = modules['../review/cardState.ts'] ?? {}
 
 function review(
   eventType: NonNullable<EventReview['extracted']>['eventType'] = 'observation',
@@ -116,4 +117,19 @@ it('canConfirm gates a manually added card on event type and notes', () => {
   for (const blank of ['', ' \t\n ']) {
     expect.soft(canConfirm({ ...manual, edits: { eventType: 'general', notes: blank } })).toBe(false)
   }
+})
+
+it('reviewOutcomeValue derives the outcome from status, extracted, and edits', () => {
+  const confirmed = review('general', null, 'confirmed')
+  const edited = { ...confirmed, edits: { notes: 'Changed' } }
+  expect(reviewOutcomeValue?.({ ...edited, status: 'dismissed' })).toBe('dismissed')
+  expect(reviewOutcomeValue?.({ ...edited, extracted: null })).toBe('added_manually')
+  expect(reviewOutcomeValue?.(edited)).toBe('confirmed_after_edit')
+  expect(reviewOutcomeValue?.(confirmed)).toBe('confirmed_as_is')
+})
+
+it('reviewOutcomeValue rejects a pending card', () => {
+  expect(() => reviewOutcomeValue(review('general', null, 'pending'))).toThrow(
+    'Cannot record an outcome for a pending card',
+  )
 })
