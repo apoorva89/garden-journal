@@ -6,7 +6,7 @@ export function orderProblemsForLink(
   problems: ProblemForLink[],
   selectedCropTypeId?: string | null,
 ): ProblemForLink[] {
-  if (selectedCropTypeId == null) return problems
+  if (selectedCropTypeId == null) return [...problems]
 
   const matches: ProblemForLink[] = []
   const others: ProblemForLink[] = []
