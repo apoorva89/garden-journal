@@ -187,6 +187,14 @@ None.
 - 2026-12-21 15:56 PST — Recorded implementation and verification in the active plan.
   Remote CI, independent review and on-device checks remain pending.
 
+- 2026-12-21 — PR #143 review. Reproduced input mutation in dcbf940 and fixed it in
+  2f535f5. Derived ProblemForLink from the read helper in 3912215 to remove the type
+  cycle. Lint, typecheck, 190 unit tests and the production build passed.
+  The Chromium backdrop swipe test timed out waiting for Save on the first run. It passed
+  three isolated runs and the full rerun (314 passed, two production-only skips).
+  The user reports two device checks verified (empty state and manual Treatment add)
+  and five deferred to 8e-5.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-21 15:54 PST — Resolved. The older manual-card test at cardState.test.ts:112 still
@@ -195,6 +203,12 @@ None.
   unavailable. Switched to the repository's local dev-server configuration.
   Ran the service worker spec separately with Next's bundled serve-handler supplying
   the missing command for that run only. All four checks passed without installing packages.
+
+- 2026-12-21 — Review A1. The AC-1 test in b191c97 already covered unlinked manual
+  Treatments. The separate assertion at cardState.test.ts:112 changed alongside the
+  implementation in f34310a and never failed in a committed test revision. History preserved.
+- 2026-12-21 — Review B1. D-120 supersedes the Fix link requirement in D-122.
+  Its status correction needs a follow-up because §3 limits decision edits to D-124 and D-118.
 
 ## 11. Decision log
 
