@@ -112,7 +112,7 @@ export default function NewEntryPage() {
         <div className="px-4 pt-5 pb-3">
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-forest/40 bg-forest/5 px-4 text-sm font-semibold text-forest active:bg-forest/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-forest/40 bg-forest/5 px-4 text-sm font-semibold text-forest active:bg-forest/15 focus-visible:outline-2 focus-visible:outline-forest focus-visible:outline-offset-2"
             onClick={() => {
               const input = dateInput.current
               if (!input) return
@@ -129,7 +129,7 @@ export default function NewEntryPage() {
               <rect x="3" y="5" width="18" height="16" rx="3" />
               <path d="M7 3v4m10-4v4M3 11h18" />
             </svg>
-            <span className="sr-only">Change entry date </span>
+            <span className="sr-only">Change entry date</span>{' '}
             {weekday}, {day} {monthName} {year}
           </button>
           <input
@@ -139,6 +139,7 @@ export default function NewEntryPage() {
             value={date}
             max={todayStr()}
             onChange={(e) => e.target.value && setDate(e.target.value)}
+            onBlur={() => setShowDateField(false)}
             tabIndex={showDateField ? 0 : -1}
             className={showDateField ? 'mt-2 block rounded-lg border border-forest/40 p-2 text-forest' : 'sr-only'}
           />
