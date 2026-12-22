@@ -2,6 +2,7 @@ import { openDB, unwrap } from 'idb'
 import type { IDBPDatabase, DBSchema } from 'idb'
 import { nanoid } from 'nanoid'
 import type { ExtractedEvent } from './ai/extractionSpec'
+import { effectiveEvent, reviewOutcomeValue } from './review/cardState'
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -720,4 +721,90 @@ export async function addApiUsageLog(
   const record: ApiUsageLog = { ...log, id: nanoid() }
   await d.put('apiUsageLogs', record)
   return record
+}
+
+export async function commitReview(
+  entryId: string,
+  markResolved: ReadonlySet<string>,
+  database?: GardenDB,
+) {
+  const d = await resolveDb(database)
+  const tx = d.transaction([
+    'cropEvents', 'generalNotes', 'cropTypes', 'journalEntries', 'pendingExtractions', 'reviewOutcomes',
+  ], 'readwrite')
+  const entries = tx.objectStore('journalEntries')
+  const extractions = tx.objectStore('pendingExtractions')
+  const events = tx.objectStore('cropEvents')
+  const crops = tx.objectStore('cropTypes')
+  const cropEvents: CropEvent[] = []
+  const generalNotes: GeneralNote[] = []
+  const reviewOutcomes: ReviewOutcome[] = []
+  const updatedCropTypes = new Map<string, CropType>()
+  const resolvedProblems = new Map<string, CropEvent>()
+
+  try {
+    const entry = await entries.get(entryId)
+    if (!entry) throw new Error(`JournalEntry not found: ${entryId}`)
+    const pending = await extractions.get(entryId)
+    if (!pending) throw new Error(`PendingExtraction not found: ${entryId}`)
+
+    for (const review of pending.events) {
+      const outcome: ReviewOutcome = {
+        id: nanoid(), entryId, outcome: reviewOutcomeValue(review), extracted: review.extracted,
+        ...(review.edits && { edits: review.edits }),
+      }
+      await tx.objectStore('reviewOutcomes').add(outcome)
+      reviewOutcomes.push(outcome)
+      if (review.status !== 'confirmed') continue
+
+      const { eventType, notes } = effectiveEvent(review)
+      if (!eventType || notes === undefined) throw new Error(`Incomplete card: ${review.id}`)
+      const { resolvedDate: date, resolvedCropTypeId, resolvedInstanceId } = review
+      if (eventType === 'lesson' && resolvedCropTypeId !== null) {
+        const crop = await crops.get(resolvedCropTypeId)
+        if (!crop) throw new Error(`CropType not found: ${resolvedCropTypeId}`)
+        crop.lessons.push({ id: nanoid(), text: notes, createdAt: new Date().toISOString() })
+        await crops.put(crop)
+        updatedCropTypes.set(crop.id, crop)
+      } else if (eventType === 'general' || eventType === 'lesson') {
+        const note: GeneralNote = {
+          id: nanoid(), entryId, date, text: notes, ...(eventType === 'lesson' && { isLesson: true }),
+        }
+        await tx.objectStore('generalNotes').add(note)
+        generalNotes.push(note)
+      } else {
+        if (resolvedInstanceId === null) throw new Error(`Missing instance for card: ${review.id}`)
+        const linkedProblemId = eventType === 'treatment' ? review.resolvedLinkedProblemId : null
+        const event: CropEvent = {
+          id: nanoid(), entryId, cropInstanceId: resolvedInstanceId, date, year: Number(date.slice(0, 4)),
+          type: eventType, notes, linkedProblemId, photos: [], weatherC: null, weatherIcon: null, resolved: false,
+        }
+        await events.add(event)
+        cropEvents.push(event)
+        if (linkedProblemId !== null && markResolved.has(review.id)) {
+          const problem = await events.get(linkedProblemId)
+          if (problem?.type !== 'problem') throw new Error(`Problem not found: ${linkedProblemId}`)
+          problem.resolved = true
+          await events.put(problem)
+          resolvedProblems.set(problem.id, problem)
+        }
+      }
+    }
+
+    entry.extractionReviewedAt = new Date().toISOString()
+    if (entry.weatherC != null) delete entry.needsSync
+    else entry.needsSync = 1
+    await entries.put(entry)
+    await extractions.delete(entryId)
+    await tx.done
+    return {
+      entry, deletedPendingExtraction: pending, cropEvents, generalNotes, reviewOutcomes,
+      updatedCropTypes: [...updatedCropTypes.values()], resolvedProblems: [...resolvedProblems.values()],
+    }
+  } catch (error) {
+    // Synchronous exceptions need an explicit abort. A failed request may already have aborted.
+    try { tx.abort() } catch { /* transaction already finished */ }
+    await tx.done.catch(() => undefined)
+    throw error
+  }
 }

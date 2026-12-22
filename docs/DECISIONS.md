@@ -1429,3 +1429,34 @@ complexity to the save path for an operation expected to be rare.
 where the entry date and event dates are mismatched. This is acceptable given the
 infrequency. The entry's `updatedAt` is updated by the date save, before the
 proposal appears.
+
+### D-127 — Done commits in one transaction via `commitReview`
+**Type:** Technical
+**Status:** Current
+**Date:** 2026-12-22
+**Phase:** 8e-5
+**Context:** Tapping Done must commit every confirmed review card, record an outcome per card,
+finalize the entry, and delete the `PendingExtraction`, with an all-or-nothing guarantee
+(build plan 8e-5; D-041, D-086, D-097). The commit spans six stores and includes a lesson append,
+which `addLessonToCropType` (D-033) normally performs in its own transaction.
+**Decision:** `commitReview` in `lib/db.ts` performs the whole commit in one `readwrite`
+transaction over `cropEvents`, `generalNotes`, `cropTypes`, `journalEntries`, `pendingExtractions`,
+and `reviewOutcomes`. It reads the entry and `PendingExtraction` inside the transaction, writes a
+`CropEvent`/`GeneralNote`/lesson for each confirmed card by its effective event type, writes one
+`ReviewOutcome` per card, sets `extractionReviewedAt` and reapplies the D-097 `needsSync` rule,
+deletes the `PendingExtraction`, and returns every affected record — the updated entry, the created
+`CropEvent`/`GeneralNote`/`ReviewOutcome` records, any `CropType` updated by a lesson append, any
+problem `CropEvent` marked resolved, and the deleted `PendingExtraction` (invariant 11, D-036). The lesson append
+is performed inside this transaction, not by calling `addLessonToCropType`, so it rolls back with
+the rest. The outcome value is derived by the pure `reviewOutcomeValue(review)` in
+`lib/review/cardState.ts` (extending the D-115 module): `dismissed` for a dismissed card,
+`added_manually` for a confirmed card with null `extracted`, `confirmed_after_edit` for a confirmed
+card with `edits`, else `confirmed_as_is`. Committed `CropEvent`s carry `photos: []` (8e-6) and
+null weather.
+**Alternatives:** Chaining existing single-store mutators — rejected, each opens its own
+auto-commit transaction, so a mid-chain failure leaves a partial commit. Changing
+`addLessonToCropType` to take an external transaction — rejected, needless churn to a shared
+function. A separate `lib/review/reviewOutcome.ts` module — rejected, one small pure function fits
+in `cardState.ts`.
+**Consequences:** Done is atomic; dismissed and edited cards stay measurable via the outcome store
+after the `PendingExtraction` is deleted (D-086). 9a reads committed events by `CropEvent.entryId`.
