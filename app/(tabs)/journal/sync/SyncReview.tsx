@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { nanoid } from 'nanoid'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import EditEvent from '@/components/journal/EditEvent'
 import InstanceQuickCreate from '@/components/crops/InstanceQuickCreate'
 import { SYNC_FRAGMENT, useSyncFragment } from '@/components/journal/syncFragment'
 import {
+  commitReview,
   getJournalEntryById,
   getPendingExtractionByEntryId,
   getAllCropTypes,
@@ -72,6 +73,10 @@ export default function SyncReview() {
 }
 
 function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean }) {
+  const router = useRouter()
+  const returnHref = fromSync ? `/journal${SYNC_FRAGMENT}` : '/journal'
+  const [markResolved, setMarkResolved] = useState(new Set<string>())
+  const [commitFailed, setCommitFailed] = useState(false)
   const [data, setData] = useState<ReviewData | null>(null)
   const [empty, setEmpty] = useState(!id)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -151,6 +156,30 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
 
   const cards = editing?.draft ? [...extraction.events, editing.draft] : extraction.events
 
+  function selectResolution(reviewId: string, checked: boolean) {
+    setMarkResolved((current) => {
+      const next = new Set(current)
+      if (checked) next.add(reviewId)
+      else next.delete(reviewId)
+      return next
+    })
+  }
+
+  async function finishReview() {
+    if (saving || !isReviewComplete(cards)) return
+    setSaving(true)
+    setSaveFailed(false)
+    setCommitFailed(false)
+    try {
+      await commitReview(entry.id, markResolved)
+    } catch {
+      setCommitFailed(true)
+      setSaving(false)
+      return
+    }
+    router.replace(returnHref)
+  }
+
   function addMissedEvent() {
     const draft: EventReview = {
       id: nanoid(),
@@ -168,6 +197,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     if (saving) return
     setSaving(true)
     setSaveFailed(false)
+    setCommitFailed(false)
     try {
       // Uses extraction.events (not cards) so an unsaved draft is never persisted
       // by a status action — the draft must go through saveEdit first.
@@ -177,6 +207,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           review.id === reviewId ? { ...review, status } : review,
         ),
       })
+      if (status === 'pending') selectResolution(reviewId, false)
       setData({ entry, extraction: saved, cropTypes, problemsById })
     } catch {
       setSaveFailed(true)
@@ -203,6 +234,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       )
       : updated
     const saved = await savePendingExtraction(resolved)
+    selectResolution(edited.id, false)
     const updatedProblems = new Map(problemsById)
     if (problem) updatedProblems.set(problem.id, problem)
     setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems })
@@ -213,7 +245,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   return (
     <div className="p-4 flex flex-col gap-4 text-ink">
       <Link
-        href={fromSync ? `/journal${SYNC_FRAGMENT}` : '/journal'}
+        href={returnHref}
         className="inline-flex min-h-11 self-start items-center font-medium underline"
       >
         {fromSync ? 'Back to Sync' : 'Back to Journal'}
@@ -241,6 +273,17 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
             <p>{notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
             <p className="capitalize text-sm text-muted">{review.status}</p>
+            {review.status === 'confirmed' && eventType === 'treatment' && review.resolvedLinkedProblemId !== null && (
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={markResolved.has(review.id)}
+                  disabled={saving}
+                  onChange={(event) => selectResolution(review.id, event.target.checked)}
+                />
+                Mark resolved
+              </label>
+            )}
             {missingInstanceCrop(review) !== null && (
               <button
                 type="button"
@@ -321,10 +364,12 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       <button type="button" className={cardButtonClass} disabled={saving} onClick={addMissedEvent}>
         Add missed event
       </button>
+      {commitFailed && <p role="alert">Could not save the review. Try again.</p>}
       {saveFailed && <p role="alert">Could not save the card status. Try again.</p>}
       <button
         type="button"
         className="min-h-11 rounded-full bg-leaf px-4 text-sm font-semibold text-surface disabled:opacity-50"
+        onClick={finishReview}
         disabled={saving || !isReviewComplete(cards)}
       >
         Done
