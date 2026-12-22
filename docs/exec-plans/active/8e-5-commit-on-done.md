@@ -216,7 +216,13 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 - [x] 2026-12-22T20:02:43Z — `c6e7027` completed the fix round recorded above. The fix report classified A1, A2, B1 and B2 as gaps, left A3 unchanged and reported both commits pushed.
 - [x] Round 2 at `c6e7027` — A approved the adjusted rollback assertions and coverage. B verified the first-round dispositions and approved. The human signed off on the same SHA. CI passed [test](https://github.com/apoorva89/garden-journal/actions/runs/51156648525/job/157990836381) and [deploy](https://github.com/apoorva89/garden-journal/actions/runs/51156648525/job/157995120503).
 
+- 2026-12-22T20:41:41Z Unit 2 follows the Unit 1 merge at bec7c1e. All six Chromium cases for AC-10–AC-14 failed at ad610a7 before implementation. Wired Done and Mark resolved in SyncReview. Lint, typecheck, 203 unit tests and the isolated static export and service worker build passed.
+
+- 2026-12-22T20:44:14Z Committed Unit 2 in f888ee4. Production Playwright passed 334/336 with four workers. Both WebKit failures passed serially. A separate single-worker production run passed all 12 AC-10–AC-14 cases without retries across Chromium and WebKit. Installed-device checks remain pending.
+
 ## 10. Surprises & discoveries
+
+- 2026-12-22T20:41:41Z AC-11 intermittently fails in development WebKit at sync.spec.ts:1643. After the storage assertions pass, page.goto(reviewUrl) races the successful navigation to /journal/. One of two unchanged WebKit repeats passed. The production four-worker run reproduced this race and a separate service worker controller timeout at line 903. Both passed with the configured CI worker count of one. Verification is unblocked, but parallel timing remains intermittent. The supplied tests are unchanged. AC-11 could wait for the return URL before reopening.
 
 - 2026-12-22T18:43:26Z Resolved 2026-12-22T19:36:57Z in 54e9f50 — AC-8 at lib/__tests__/db.test.ts:981 reports “Compared values have no visual difference.” The strict comparison uses the original create result against an IndexedDB clone. Suspect cross-realm prototypes under vmForks. The approved assertion passed without a pre-read.
 
@@ -298,6 +304,8 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
   and D-128 decision log updates. These additions leave runtime behaviour unchanged.
 
 - 2026-12-22 (`c6e7027`, PR #151 A3) — Keep returning the updated crop supplied to `put`. AC-2 compares it with the stored clone, so a second read would add work without changing the return contract.
+
+- 2026-12-22: Use router.replace with the existing Back destination so Done returns to Sync or Journal without adding a completed review to history. A fixed Journal destination would lose the Sync context. Keep selected review IDs in component state, clear them on undo or edit, and retain them after a failed commit. Persisting selections would change the storage contract and carrying them across edits could resolve a different problem. Reuse the saving guard to prevent concurrent card changes and duplicate submissions.
 
 ## 12. Outcomes & retrospective
 
