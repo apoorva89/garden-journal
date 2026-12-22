@@ -978,5 +978,7 @@ it('a failed write in commitReview rolls back every write in the transaction', a
   expect(await db.getAll('reviewOutcomes')).toEqual([])
   expect(await db.getAll('cropTypes')).toEqual([crop])
   expect(await getPendingExtractionByEntryId(entry.id, db)).toEqual(pending)
-  expect(await db.get('journalEntries', entry.id)).toStrictEqual(entry)
+  const stored = await db.get('journalEntries', entry.id)
+  expect(stored).toEqual(entry)
+  expect(stored).not.toHaveProperty('extractionReviewedAt')
 })
