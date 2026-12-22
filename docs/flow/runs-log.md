@@ -15,3 +15,4 @@ One line per completed phase run. Added by Step 9.
 | 2026-12-16 | 8e-4d-rename-fix-to-treatment |
 | 2026-12-22 | 8e-4e-optional-problem-linkage |
 | 2026-12-22 | 8e-4f-standalone-treatment-extraction |
+| 2026-12-22 | 8e-5-commit-on-done-unit-1 |

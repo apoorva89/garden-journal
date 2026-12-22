@@ -209,9 +209,18 @@ None.
 
 - 2026-12-22T20:02:43Z Addressed Unit 1 review gaps A1, A2, B1 and B2 with pending-card coverage, a D-097 comment, the D-127 separator and D-128. Lint, typecheck, 203 unit tests and both build steps passed. Playwright passed 314 development tests and all four production service worker tests, including the two skipped in development.
 
+PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
+
+- [x] Round 1 at `5a35c04` — A approved AC-1 through AC-9 and raised A1–A3. B approved scope and invariants and raised B1–B2. Neither found a blocker.
+- [x] 2026-12-22T19:59:06Z — `1362b2e` recorded the human-approved follow-ups in §3 and §11.
+- [x] 2026-12-22T20:02:43Z — `c6e7027` completed the fix round recorded above. The fix report classified A1, A2, B1 and B2 as gaps, left A3 unchanged and reported both commits pushed.
+- [x] Round 2 at `c6e7027` — A approved the adjusted rollback assertions and coverage. B verified the first-round dispositions and approved. The human signed off on the same SHA. CI passed [test](https://github.com/apoorva89/garden-journal/actions/runs/51156648525/job/157990836381) and [deploy](https://github.com/apoorva89/garden-journal/actions/runs/51156648525/job/157995120503).
+
 ## 10. Surprises & discoveries
 
 - 2026-12-22T18:43:26Z Resolved 2026-12-22T19:36:57Z in 54e9f50 — AC-8 at lib/__tests__/db.test.ts:981 reports “Compared values have no visual difference.” The strict comparison uses the original create result against an IndexedDB clone. Suspect cross-realm prototypes under vmForks. The approved assertion passed without a pre-read.
+
+Neither review round nor the fix round on PR #151 introduced a blocker.
 
 ## 11. Decision log
 
@@ -288,6 +297,66 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
   §3 now includes pending-card coverage, a D-097 comment, and the D-127 formatting
   and D-128 decision log updates. These additions leave runtime behaviour unchanged.
 
+- 2026-12-22 (`c6e7027`, PR #151 A3) — Keep returning the updated crop supplied to `put`. AC-2 compares it with the stored clone, so a second read would add work without changing the return contract.
+
 ## 12. Outcomes & retrospective
 
-To be completed at the retrospective by the retro-writer after merge.
+### Unit 1 outcome
+
+[PR #151](https://github.com/apoorva89/garden-journal/pull/151) delivered the six-store commit and outcome helper (AC-1–AC-9). Unit 2 remains pending until Unit 1 merges. The Done handler, Mark resolved control and AC-10–AC-14 are still outstanding. No new follow-up issue was documented. Existing [#149](https://github.com/apoorva89/garden-journal/issues/149) supplied D-128.
+
+### What went well
+
+All nine acceptance tests failed before implementation (`24c5ba2`, §9). AC-8 forced the final delete to fail after earlier writes, then checked all six stores. Both reviewers approved both rounds. The four approved follow-ups changed tests and documentation only.
+
+### What was harder than expected
+
+AC-8 passed under forks but failed under vmForks with visually identical values. The suspected cause was a prototype difference across realms (§10). The approved comparison checks stored values and separately proves the review timestamp is absent. Review also caught that D-128 had reached §11 without reaching the durable decision log.
+
+### Process changes
+
+The user declined both recommendations for Unit 1. The template and runbook remain unchanged.
+
+1. In `docs/exec-plans/TEMPLATE.md` §7, require a check after resolving §8 questions that every new numbered §11 decision appears in §3 under `docs/DECISIONS.md`, with its owning unit and the standard separator.
+2. In `docs/flow/RUNBOOK.md` Step 4a, tell test writers comparing fake-indexeddb clones with input objects to use structural equality plus explicit absence assertions for omitted keys. Reserve strict prototype checks for criteria that require them.
+
+### Workflow evidence
+
+**Reviewer findings** — PR #151, round 1 at `5a35c04` and round 2 at `c6e7027`.
+
+- A1 — Pending rejection covered in `c6e7027`. A accepted the post-source test as coverage of existing behaviour in round 2.
+- A2 — Documented why D-097 reduces to a weather check after finalization (`c6e7027`).
+- A3 — Returned crop matches the stored value. No change (§11, AC-2).
+- B1 — Added D-128 to `docs/DECISIONS.md` (`c6e7027`).
+- B2 — Restored the separator before D-127 (`c6e7027`).
+- Round 2 A — Missing records, incomplete cards, missing instances and invalid problems lack direct guard tests. Accepted outside AC-1–AC-9. AC-8 covers rollback.
+- Round 2 B — **VERIFIED** `lib/db.ts` at `c6e7027` already awaits both `entries.put` and `extractions.delete` before `tx.done`. No change needed.
+- Round 2 B — Direct invocation in the pending-card test differs from the optional calls in AC-9. Accepted as a style observation.
+
+**Human calls**
+
+- Step 3, 2026-12-22T18:18:19Z — Requested direct corrections and approval, bypassing another revision and review cycle. The branch incorporated D-125 and D-126 before approval (orchestration log).
+- [#149](https://github.com/apoorva89/garden-journal/issues/149) — Deferred Timeline weather beyond 9a because weather can arrive after Done and dates can differ. Event weather stays null (§11 D-128).
+- Step 4c, 2026-12-22T19:36:30Z — Resolved the AC-8 stop by approving structural equality and an absence check without an extra read. Default-pool verification passed (`54e9f50`).
+
+**Pre-merge manual testing**
+
+None.
+
+**Verification coverage**
+
+None.
+
+**Workflow friction**
+
+- The Step 3.5 log at 18:29:24Z records stale Q-1 and 9a references after #149. The Step 4c stop is documented in §10.
+- **UNKNOWN** The supplied PR export omits comment dates. §9 uses reviewed SHAs for ordering.
+
+**Improvements and follow-through**
+
+- 1 — proposed. No later-phase evidence.
+- 2 — proposed. No later-phase evidence.
+
+**Feature outcomes**
+
+- `1c38751` and AC-1–AC-9 establish persistence, finalization and rollback at the library boundary. User-facing behaviour awaits Unit 2 (§4).
