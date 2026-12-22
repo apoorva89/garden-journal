@@ -1297,7 +1297,7 @@ The patterns appear mismatched to the app's URL structure at first glance: all p
 
 ### D-122 — Manually added review cards and their Confirm gate
 **Type:** Technical
-**Status:** Current
+**Status:** Current, with the mandatory Fix/Treatment link requirement superseded by D-120 in 8e-4e.
 **Date:** 2026-12-14
 **Phase:** 8e-4c
 **Context:** The review loop showed only events the AI extracted; a gardener needs to add an event
