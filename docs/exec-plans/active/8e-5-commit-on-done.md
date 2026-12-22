@@ -87,7 +87,8 @@ the Done button and Mark resolved UI (app layer). Unit 2 depends on Unit 1 merge
 
 **lib/**
 - `lib/db.ts` — modified `[Unit 1]`. Adds `commitReview`, a composite transaction function over
-  existing stores. No schema, store, index, or stored-field change.
+  existing stores. Document why the inline sync check matches D-097 after review.
+  No schema, store, index, or stored-field change.
 - `lib/review/cardState.ts` — modified `[Unit 1]`. Adds the pure function `reviewOutcomeValue(review)`
   that derives a `ReviewOutcomeValue` from `status`, `extracted`, and `edits`. Imported by
   `commitReview`.
@@ -101,6 +102,7 @@ the Done button and Mark resolved UI (app layer). Unit 2 depends on Unit 1 merge
 - `lib/__tests__/db.test.ts` — modified `[Unit 1]`. Unit tests for `commitReview` (AC-1 … AC-8)
   against `fake-indexeddb`.
 - `lib/__tests__/cardState.test.ts` — modified `[Unit 1]`. Unit tests for `reviewOutcomeValue` (AC-9).
+  Also verify that the helper rejects pending cards.
 
 **e2e/**
 - `e2e/sync.spec.ts` — modified `[Unit 2]`. A new `describe` block, "Commit on Done", holds
@@ -120,6 +122,7 @@ the Done button and Mark resolved UI (app layer). Unit 2 depends on Unit 1 merge
     `PendingExtraction`, all in one transaction.
 - `docs/DECISIONS.md` — add D-127 (see §11), the single-transaction Done commit and the
   `reviewOutcomeValue` location `[Unit 1]`.
+  Include the standard separator before D-127 and record D-128 from §11 in the same unit.
 
 ## 4. Acceptance criteria
 
@@ -278,6 +281,10 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
   If Timeline weather is added later, read it from the linked entry only when weather is available and
   the dates match. Reason: Done remains available without weather under D-097, so a later sync can fill
   it in. Alternatives considered: copy weather at Done or display linked entry weather in 9a.
+
+- 2026-12-22: The user approved the four actionable review findings on PR #151.
+  §3 now includes pending-card coverage, a D-097 comment, and the D-127 formatting
+  and D-128 decision log updates. These additions leave runtime behaviour unchanged.
 
 ## 12. Outcomes & retrospective
 
