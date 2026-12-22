@@ -119,6 +119,8 @@ No extraction, schema, or commit behaviour changes here (those are 8e-4f and 8e-
   signatures or the augmented type, so a permanent entry is needed for cross-phase consumers
   (cf. D-108 for `resolveExtractedEvents`). If D-118's status line needs a wording touch to reflect
   the gate being removed as of this phase, make it here; do not renumber.
+  Update D-122’s status to show that D-120 supersedes the mandatory Fix/Treatment
+  link requirement in 8e-4e. Preserve the original decision text and all other requirements.
 
 ## 4. Acceptance criteria
 
@@ -258,6 +260,10 @@ None.
 - 2026-12-21 — D-8. Keep the picker enabled when only a saved, closed Problem remains so
   the gardener can still clear it. Disabling the entire picker on an empty open list would
   prevent clearing that link. The closed option itself remains disabled.
+
+- 2026-12-21 — D-9. The user approved amending §3 to address review B1 in PR #143.
+  Mark the superseded link requirement in D-122’s status so readers can distinguish
+  the current Confirm rules from the original 8e-4c decision.
 
 ## 12. Outcomes & retrospective
 
