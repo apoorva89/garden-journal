@@ -220,7 +220,11 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 
 - 2026-12-22T20:44:14Z Committed Unit 2 in f888ee4. Production Playwright passed 334/336 with four workers. Both WebKit failures passed serially. A separate single-worker production run passed all 12 AC-10–AC-14 cases without retries across Chromium and WebKit. Installed-device checks remain pending.
 
+- 2026-12-22T20:57:19Z Unit 2 follow-up after Claude's investigation. Both WebKit failures reproduced in the four-worker production suite (334/336). With the AC-11 navigation assertion, lint and typecheck passed, AC-11 passed 10 WebKit repetitions and the suite passed 335/336 with retries disabled.
+
 ## 10. Surprises & discoveries
+
+- 2026-12-22T20:57:19Z AC-11 race addressed. The existing offline test at sync.spec.ts:903 passed 10 focused WebKit runs but timed out waiting five seconds for service worker control in both full runs before opening Review. Cause unknown. This test lies outside AC-10–AC-14 and remains unchanged.
 
 - 2026-12-22T20:41:41Z AC-11 intermittently fails in development WebKit at sync.spec.ts:1643. After the storage assertions pass, page.goto(reviewUrl) races the successful navigation to /journal/. One of two unchanged WebKit repeats passed. The production four-worker run reproduced this race and a separate service worker controller timeout at line 903. Both passed with the configured CI worker count of one. Verification is unblocked, but parallel timing remains intermittent. The supplied tests are unchanged. AC-11 could wait for the return URL before reopening.
 
@@ -229,6 +233,8 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 Neither review round nor the fix round on PR #151 introduced a blocker.
 
 ## 11. Decision log
+
+- 2026-12-22: Wait for the Journal URL before reopening Review in AC-11. The database write can precede navigation. Checking the intended destination also catches misrouting that a generic URL change would miss.
 
 - 2026-12-22: Per user approval, compare the stored entry with toEqual and explicitly assert that extractionReviewedAt is absent. This checks rollback across clone boundaries and avoids the proposed extra pre-read for strict equality.
 

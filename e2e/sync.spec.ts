@@ -1640,6 +1640,7 @@ test.describe('Interactive review: Edit Event screen', () => {
       expect.objectContaining({ entryId: id, cropInstanceId: tomatoInstance.id, type: 'observation', notes: originalNotes }),
     ])
     expect((await storedReviewData(page)).extractions).toEqual([])
+    await expect(page).toHaveURL(/\/journal\/?$/)
     await page.goto(reviewUrl)
     await expect(page.getByText('No extraction to review')).toBeVisible()
     await expect(article(page)).toHaveCount(0)
