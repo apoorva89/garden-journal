@@ -20,6 +20,9 @@ it('orderProblemsForLink puts same-crop problems first and is stable', () => {
   const [pea, first, missing, second, bean] = original
   expect(order(problems, 'tomato')).toEqual([first, second, pea, missing, bean])
   expect(problems).toEqual(original)
-  expect(order(problems, null)).toEqual(original)
-  expect(order(problems)).toEqual(original)
+  for (const result of [order(problems, null), order(problems)]) {
+    expect(result).toEqual(original)
+    result.pop()
+    expect(problems).toEqual(original)
+  }
 })
