@@ -1,7 +1,7 @@
 'use client'
 
 import Modal from '@/components/Modal'
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createEntryPhoto, createJournalEntry, updateJournalEntry } from '@/lib/db'
 import { resizeToBlob } from '@/lib/resizeImage'
@@ -25,6 +25,8 @@ interface LocalPhoto {
 
 export default function NewEntryPage() {
   const router = useRouter()
+  const dateInput = useRef<HTMLInputElement>(null)
+  const [showDateField, setShowDateField] = useState(false)
   const [date, setDate] = useState(todayStr)
   const [text, setText] = useState('')
   const [nextSeasonNote, setNextSeasonNote] = useState('')
@@ -108,17 +110,38 @@ export default function NewEntryPage() {
       <div className="pb-24 min-h-screen bg-cream">
         {/* Date header */}
         <div className="px-4 pt-5 pb-3">
-          <div className="relative inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-forest">
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-forest/40 bg-forest/5 px-4 text-sm font-semibold text-forest active:bg-forest/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+            onClick={() => {
+              const input = dateInput.current
+              if (!input) return
+              try {
+                input.showPicker()
+              } catch {
+                // Older browsers may lack showPicker or disallow it.
+                setShowDateField(true)
+                input.focus()
+              }
+            }}
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 11h18" />
+            </svg>
+            <span className="sr-only">Change entry date </span>
             {weekday}, {day} {monthName} {year}
-            <span className="text-[10px] text-mushroom normal-case tracking-normal font-normal">✎</span>
-            <input
-              type="date"
-              value={date}
-              max={todayStr()}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="absolute inset-0 opacity-0 cursor-pointer"
-            />
-          </div>
+          </button>
+          <input
+            ref={dateInput}
+            aria-label="Entry date"
+            type="date"
+            value={date}
+            max={todayStr()}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            tabIndex={showDateField ? 0 : -1}
+            className={showDateField ? 'mt-2 block rounded-lg border border-forest/40 p-2 text-forest' : 'sr-only'}
+          />
         </div>
 
         {/* Text area */}

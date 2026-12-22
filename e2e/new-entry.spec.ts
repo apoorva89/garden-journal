@@ -156,3 +156,33 @@ test('entry feed is ordered newest date first', async ({ page }) => {
   await expect(cards.first()).toContainText('Newer entry')
   await expect(cards.nth(1)).toContainText('Older entry')
 })
+
+test('date pill opens the native picker by tap and keyboard', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+  const date = page.locator('input[type="date"]')
+  await date.evaluate(input => {
+    Object.defineProperty(input, 'showPicker', {
+      value: () => input.setAttribute('data-opened', 'yes'),
+    })
+  })
+  const pill = page.getByRole('button', { name: /Change entry date/ })
+  await expect(pill).toBeVisible()
+  await expect(pill).toHaveCSS('border-top-style', 'solid')
+  await pill.locator('svg').click()
+  await expect(date).toHaveAttribute('data-opened', 'yes')
+  await date.evaluate(input => input.removeAttribute('data-opened'))
+  await pill.press('Enter')
+  await expect(date).toHaveAttribute('data-opened', 'yes')
+})
+
+test('date pill exposes the native field if showPicker is unavailable', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+  const date = page.locator('input[type="date"]')
+  await date.evaluate(input => Object.defineProperty(input, 'showPicker', { value: undefined }))
+  const pill = page.getByRole('button', { name: /Change entry date/ })
+  await pill.click()
+  await expect(date).toBeInViewport()
+  await expect(date).toBeFocused()
+  await date.fill('2020-01-02')
+  await expect(pill).toContainText('Thursday, 2 January 2020')
+})
