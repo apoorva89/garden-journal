@@ -1,6 +1,6 @@
-import type { CropEvent } from '../db'
+import type { getOpenProblemsForLinking } from '../db'
 
-export type ProblemForLink = CropEvent & { resolvedCropTypeId: string | null }
+export type ProblemForLink = Awaited<ReturnType<typeof getOpenProblemsForLinking>>[number]
 
 export function orderProblemsForLink(
   problems: ProblemForLink[],

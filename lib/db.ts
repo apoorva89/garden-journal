@@ -1,6 +1,5 @@
 import { openDB, unwrap } from 'idb'
 import type { IDBPDatabase, DBSchema } from 'idb'
-import type { ProblemForLink } from './review/problemLink'
 import { nanoid } from 'nanoid'
 import type { ExtractedEvent } from './ai/extractionSpec'
 
@@ -635,7 +634,7 @@ export async function getAllOpenProblems(targetYear: number, database?: GardenDB
   return allProblems.filter((e) => e.resolved === false && e.year === targetYear)
 }
 
-export async function getOpenProblemsForLinking(targetYear: number, database?: GardenDB): Promise<ProblemForLink[]> {
+export async function getOpenProblemsForLinking(targetYear: number, database?: GardenDB) {
   const problems = await getAllOpenProblems(targetYear, database)
   const cropIds = await getCropTypeIdsForInstances(problems.map(problem => problem.cropInstanceId), database)
   return problems.map(problem => ({
