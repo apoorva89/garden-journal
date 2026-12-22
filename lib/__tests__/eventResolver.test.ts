@@ -28,6 +28,25 @@ describe('resolveExtractedEvents', () => {
     expect(review.extracted).toEqual(extracted)
     expect(review.extracted.linkedProblemRef).toBe('P1')
   })
+  it('standalone treatment response with a null ref reaches review unlinked', () => {
+    const extracted = ExtractedEventSchema.parse(event({
+      eventType: 'treatment', matchedRosterName: 'Tomatoes', linkedProblemRef: null,
+      notes: 'Sprayed tomatoes with neem oil.',
+    }))
+    const reviews = resolve([structuredClone(extracted)], { P1: 'unrelated-problem' })
+    expect(reviews).toHaveLength(1)
+    expect(reviews[0]).toMatchObject({ status: 'pending', resolvedLinkedProblemId: null })
+    expect(reviews[0].extracted).toEqual(extracted)
+  })
+  it('treatment response resolves a known label to its committed id and leaves an unknown label unlinked', () => {
+    const extracted = ExtractedEventSchema.parse(event({
+      eventType: 'treatment', linkedProblemRef: 'P2', notes: 'Applied neem oil.',
+    }))
+    const known = resolve([structuredClone(extracted)], { P1: 'other-id', P2: 'committed-id' })
+    const unknown = resolve([structuredClone(extracted)], { P1: 'other-id' })
+    expect(known).toMatchObject([{ resolvedLinkedProblemId: 'committed-id' }])
+    expect(unknown).toMatchObject([{ resolvedLinkedProblemId: null }])
+  })
   it('treatment resolves known refs only', () => {
     const events = ['P1', 'P9'].map(linkedProblemRef =>
       ExtractedEventSchema.parse({ ...event(), eventType: 'treatment', linkedProblemRef }))

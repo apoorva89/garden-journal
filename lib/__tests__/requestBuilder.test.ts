@@ -147,7 +147,27 @@ describe('buildExtractionRequest', () => {
     expect((request.tool.input_schema.properties.events as any).items).toEqual(expectedItemSchema)
   })
 
-  it('Treatment retains the Problem rule', () => {
+  it('system prompt permits a standalone Treatment with a null problem reference and still suggests a matching open-Problem label', () => {
+    const { request } = buildExtractionRequest({
+      entryText: 'Sprayed tomatoes with neem oil.',
+      entryDate: '2026-06-15',
+      nextSeasonNote: '',
+      roster: [],
+      openProblems: [],
+    })
+
+    const rules = request.system.replace(/["']/g, '')
+    expect.soft(rules).not.toMatch(/treatments?[^.!?\n]*(?:requires?|must have|must be linked|only if)[^.!?\n]*problem/i)
+    expect.soft(rules).not.toMatch(/(?:do not|never)[^.!?\n]*treatments?[^.!?\n]*without[^.!?\n]*problem/i)
+    const guidance = rules.split(/\n- /).filter(rule => /treatment|linkedProblemRef/i.test(rule))
+    const clauses = guidance.flatMap(rule => rule.split(/[.;\n]/))
+    expect.soft(clauses).toContainEqual(expect.stringMatching(
+      /^(?=.*\bno\b)(?=.*match)(?=.*open[- ]problem)(?=.*linkedProblemRef)(?=.*\bnull\b)/i))
+    expect.soft(clauses).toContainEqual(expect.stringMatching(
+      /^(?!.*\bno\b)(?=.*match)(?=.*open[- ]problem)(?=.*\blabel\b)(?=.*\b(?:suggest|use|set|return)\b)/i))
+  })
+
+  it('system prompt retains routine care and the other extraction rules', () => {
     const { request } = buildExtractionRequest({
       entryText: 'Worked in the garden.',
       entryDate: '2026-06-15',
@@ -159,10 +179,9 @@ describe('buildExtractionRequest', () => {
     expect(request.userMessage).toContain('2026-06-15')
     expect(request.system).toContain('Treatment')
     expect(request.system).not.toMatch(/\bfix\b/i)
-    expect(request.system).toMatch(/Do not create a Treatment without a linked open Problem/i)
     expect(request.system).toMatch(/more specific types are [^.]*\btreatment\b/i)
     expect(request.system).toContain('Problem')
-    expect(request.system).toContain('Routine care')
+    expect(request.system).toMatch(/Routine care [^.]*is not extracted unless otherwise noteworthy/i)
     const rules = request.system.replace(/["'`]/g, '').replace(/\s+/g, ' ')
     expect.soft(rules).toMatch(/(?:^|[.!?] | - )Use general only (?:for content with|when there is) no specific crop\./i)
     const ruleBullets = request.system.split('\n')
@@ -173,10 +192,8 @@ describe('buildExtractionRequest', () => {
     const generalRule = ruleBullets.findIndex((line) => /^- .*Use general only for content with no specific crop\./i.test(line))
     expect(observationRule).toBeGreaterThanOrEqual(0)
     expect(generalRule).toBeGreaterThan(observationRule)
-    expect(request.system).toContain('near-verbatim')
-    expect(request.system).toContain('nurseryName')
-    expect(request.system).toContain('variety')
-    expect(request.system).toContain('explicitly')
+    expect(request.system).toContain('Notes must be near-verbatim excerpts from the entry text')
+    expect(request.system).toContain('Set nurseryName and variety only when the text explicitly states them')
   })
 
   it('problem notes sent as a bounded excerpt', () => {
