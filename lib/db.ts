@@ -354,6 +354,20 @@ export async function getAllCropInstances(database?: GardenDB): Promise<CropInst
   return (await resolveDb(database)).getAll('cropInstances')
 }
 
+export async function getCropTypeIdsForInstances(
+  instanceIds: readonly string[],
+  database?: GardenDB,
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>()
+  if (!instanceIds.length) return result
+
+  const requested = new Set(instanceIds)
+  for (const instance of await getAllCropInstances(database)) {
+    if (requested.has(instance.id)) result.set(instance.id, instance.cropTypeId)
+  }
+  return result
+}
+
 export async function getCropInstanceById(id: string, database?: GardenDB): Promise<CropInstance | undefined> {
   return (await resolveDb(database)).get('cropInstances', id)
 }
@@ -618,6 +632,15 @@ export async function getAllOpenProblems(targetYear: number, database?: GardenDB
   const d = await resolveDb(database)
   const allProblems = await d.getAllFromIndex('cropEvents', 'by-type', 'problem')
   return allProblems.filter((e) => e.resolved === false && e.year === targetYear)
+}
+
+export async function getOpenProblemsForLinking(targetYear: number, database?: GardenDB) {
+  const problems = await getAllOpenProblems(targetYear, database)
+  const cropIds = await getCropTypeIdsForInstances(problems.map(problem => problem.cropInstanceId), database)
+  return problems.map(problem => ({
+    ...problem,
+    resolvedCropTypeId: cropIds.get(problem.cropInstanceId) ?? null,
+  }))
 }
 
 export async function addLessonToCropType(cropTypeId: string, text: string, database?: GardenDB): Promise<Lesson> {

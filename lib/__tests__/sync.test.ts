@@ -7,6 +7,7 @@ import {
   createCropType,
   createCropInstance,
   createCropEvent,
+  getAllOpenProblems,
   getUnsyncedEntries,
   getPendingExtractionByEntryId,
 } from '../db'
@@ -452,6 +453,39 @@ describe('runSync: persisting extraction', () => {
       { status: 'pending', extracted: response.events[1], resolvedCropTypeId: null, resolvedLinkedProblemId: null },
     ])
     expect(await db.getAll('cropEvents')).toEqual([problem])
+  })
+
+  it('batch lookup preserves open Problem context', async () => {
+    const { db, entry, sync } = await setup()
+    const names = new Map<string, string>()
+    const ids = [entry.id]
+    for (const name of ['Tomato', 'General', 'Pea']) {
+      let cropInstanceId = 'missing-instance'
+      if (name !== 'General') {
+        const crop = await createCropType({ name, lessons: [] }, db)
+        ids.push(crop.id)
+        const instance = await createCropInstance({
+          cropTypeId: crop.id, year: 2026, variety: '', source: { type: 'seed' }, createdAt: entry.createdAt,
+        }, db)
+        cropInstanceId = instance.id
+      }
+      const problem = await createCropEvent({
+        entryId: entry.id, cropInstanceId, date: entry.date, type: 'problem', notes: 'Spots ' + names.size,
+        linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
+      }, db)
+      names.set(problem.id, name)
+      ids.push(problem.id, cropInstanceId)
+    }
+    const problems = await getAllOpenProblems(2026, db)
+    expect(problems).toHaveLength(3)
+    extract.mockResolvedValueOnce(structuredClone(response))
+    await sync()
+
+    const { userMessage } = extract.mock.calls[0][0]
+    expect(userMessage.match(/P\d+ \([^)]+\): Spots \d+/g)).toEqual(problems.map((problem, i) =>
+      `P${i + 1} (${names.get(problem.id)}, ${problem.date}): ${problem.notes}`,
+    ))
+    for (const id of ids) expect(userMessage).not.toContain(id)
   })
 
   it('uses General for an open problem with a missing crop and preserves its link', async () => {

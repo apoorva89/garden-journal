@@ -1570,6 +1570,7 @@ test.describe('Interactive review: Edit Event screen', () => {
     card: EventReview = observation,
     problems: CropEvent[] = [problem],
     instances: CropInstance[] = [tomatoInstance],
+    pending: EventReview[] = [],
   ) {
     await page.goto(`${BASE}/journal/`)
     await seedDb(page, [{ id, date: '2026-06-01', text: entryText }], {
@@ -1579,7 +1580,7 @@ test.describe('Interactive review: Edit Event screen', () => {
       aiModel: 'claude-sonnet-4-6',
       apiKey: 'sk-ant-test',
     })
-    await seedPendingExtraction(page, id, false, [card], instances, problems)
+    await seedPendingExtraction(page, id, false, [card, ...pending], instances, problems)
     await page.goto(`${BASE}/journal/sync/?id=${id}`)
     await expect(page.getByText(entryText, { exact: true })).toBeVisible()
   }
@@ -1670,15 +1671,21 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(article(page).getByRole('button', { name: 'Undo confirmation' })).toBeVisible()
   })
 
-  test('Treatment card: problem linkage lists open problems, gates Confirm, and stores the linked id', async ({ page }) => {
+  const pendingProblem = { ...reviewCard('Pending mildew', 'problem', 'tomato'), resolvedInstanceId: tomatoInstance.id }
+
+  test('Treatment card: problem linkage lists open problems same-crop-first, excludes pending cards, and stores a manual selection', async ({ page }) => {
+    const pea = { ...tomatoInstance, id: 'pea-instance', cropTypeId: 'pea' }
     await openReview(page, treatment, [
+      { ...otherProblem, cropInstanceId: pea.id },
       problem,
-      otherProblem,
       { ...problem, id: 'old-problem', year: 2025, date: '2025-05-25', notes: 'Last year leaf spots' },
       { ...problem, id: 'resolved-problem', resolved: true, notes: 'Resolved leaf spots' },
-    ])
-    await expect(confirm(page)).toBeDisabled()
-    await openEdit(page)
+    ], [tomatoInstance, pea], [pendingProblem])
+    await expect(article(page).filter({ hasText: pendingProblem.extracted.notes })).toBeVisible()
+    expect((await storedCard(page))?.resolvedLinkedProblemId).toBeNull()
+    await article(page).filter({ hasText: treatment.extracted.notes }).getByRole('button', { name: 'Edit' }).click()
+    await expect(linkage(page).locator('option:checked')).toHaveText(/^no linked problem$/i)
+    await expect(linkage(page).locator('option')).toHaveText([/^no linked problem$/i, problem.notes, otherProblem.notes])
     for (const openProblem of [problem, otherProblem]) {
       await expect(linkage(page).getByRole('option', { name: openProblem.notes })).toHaveCount(1)
     }
@@ -1686,7 +1693,71 @@ test.describe('Interactive review: Edit Event screen', () => {
     await linkage(page).selectOption(problem.id)
     await saveEdit(page)
     await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(problem.id)
+    await expect(article(page).filter({ hasText: treatment.extracted.notes }).getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  })
+
+  test('the gardener can keep, change, or clear the suggested link and the choice survives reopening', async ({ page }) => {
+    await openReview(page, linkedTreatment, [problem, otherProblem])
+    await openEdit(page)
+    await expect(linkage(page)).toHaveValue(problem.id)
+    for (const choice of [problem, otherProblem, null]) {
+      if (choice === problem) await notes(page).fill('Applied neem')
+      if (choice === otherProblem) await linkage(page).selectOption(otherProblem.id)
+      if (!choice) {
+        await expect(linkage(page).getByRole('option', { name: /^no linked problem$/i })).toHaveCount(1)
+        await linkage(page).selectOption('')
+      }
+      await saveEdit(page)
+      await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBe(choice?.id ?? null)
+      await openEdit(page)
+      await expect(linkage(page).getByRole('option', { name: otherProblem.notes })).toHaveCount(1)
+      await expect(linkage(page)).toHaveValue(choice?.id ?? '')
+    }
+    await expect(linkage(page).locator('option:checked')).toHaveText(/no linked problem/i)
+  })
+
+  test('dismissing a problem card does not affect treatment confirmation; Done still gates on all cards', async ({ page }) => {
+    await openReview(page, treatment, [], [tomatoInstance], [pendingProblem])
+    const done = page.getByRole('button', { name: 'Done', exact: true })
+    const button = article(page).filter({ hasText: treatment.extracted.notes }).getByRole('button', { name: 'Confirm' })
+    await expect(done).toBeDisabled()
+    await expect(button).toBeEnabled()
+    await article(page).filter({ hasText: pendingProblem.extracted.notes }).getByRole('button', { name: 'Dismiss' }).click()
+    await expect.poll(async () => (await storedReviewData(page)).extractions[0].events[1].status).toBe('dismissed')
+    await expect(button).toBeEnabled()
+    await expect(done).toBeDisabled()
+    await button.click()
+    await expect(done).toBeEnabled()
+  })
+
+  test('clearing a suggested link enables Confirm and stores a null link', async ({ page }) => {
+    await openReview(page, linkedTreatment, [problem])
+    await openEdit(page)
+    await expect(linkage(page)).toHaveValue(problem.id)
+    await expect(linkage(page).getByRole('option', { name: /^no linked problem$/i })).toHaveCount(1)
+    await linkage(page).selectOption('')
+    await saveEdit(page)
+    await expect.poll(async () => (await storedCard(page))?.resolvedLinkedProblemId).toBeNull()
     await expect(confirm(page)).toBeEnabled()
+    await confirm(page).click()
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      status: 'confirmed', resolvedLinkedProblemId: null,
+    })
+  })
+
+  test('a saved link to a no-longer-open problem survives a notes-only save', async ({ page }) => {
+    await openReview(page, linkedTreatment, [{ ...problem, resolved: true }, otherProblem])
+    await openEdit(page)
+    await expect(linkage(page)).toBeEnabled()
+    await expect(linkage(page)).toHaveValue(problem.id)
+    const selected = linkage(page).locator('option:checked')
+    await expect(selected).toHaveText(problem.notes)
+    await expect(selected).toHaveJSProperty('disabled', true)
+    await notes(page).fill('Applied neem')
+    await saveEdit(page)
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      edits: { notes: 'Applied neem' }, resolvedLinkedProblemId: problem.id,
+    })
   })
 
   test("Treatment card shows the linked problem's notes after linking", async ({ page }) => {
@@ -1699,13 +1770,16 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(article(page).getByText(otherProblem.notes, { exact: true })).toHaveCount(0)
   })
 
-  test('Treatment card with no open problems shows the empty state and keeps Confirm disabled', async ({ page }) => {
+  test('a treatment with no open problems can be confirmed without a link', async ({ page }) => {
     await openReview(page, treatment, [{ ...problem, year: 2025, date: '2025-05-25' }])
     await openEdit(page)
     await expect(dialog(page).getByText(/no (committed )?open problems/i)).toBeVisible()
     await cancelEdit(page)
-    await expect(confirm(page)).toBeDisabled()
-    expect((await storedCard(page))?.resolvedLinkedProblemId).toBeNull()
+    await expect(confirm(page)).toBeEnabled()
+    await confirm(page).click()
+    await expect.poll(() => storedCard(page)).toMatchObject({
+      status: 'confirmed', resolvedLinkedProblemId: null,
+    })
   })
 
   test('lesson-filing control appears only for lesson events', async ({ page }) => {
@@ -1767,13 +1841,13 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(linkage(page)).toHaveValue(problem.id)
   })
 
-  test("changing a card's type to treatment in the Edit screen gates Confirm on the review card until a problem is linked", async ({ page }) => {
+  test("changing a card's type to treatment in the Edit screen allows Confirm with or without a problem", async ({ page }) => {
     await openReview(page)
     await expect(confirm(page)).toBeEnabled()
     await openEdit(page)
     await eventType(page).selectOption('treatment')
     await saveEdit(page)
-    await expect(confirm(page)).toBeDisabled()
+    await expect(confirm(page)).toBeEnabled()
 
     await openEdit(page)
     await linkage(page).selectOption(problem.id)
@@ -2405,7 +2479,23 @@ test.describe('Interactive review: add missed event', () => {
     await expect(dialog(page)).toBeHidden()
   }
 
-  test('manual Treatment requires a linked Problem', async ({ page }) => {
+  test('a manually added treatment can be confirmed without a link', async ({ page }) => {
+    await openReview(page, [], [tomatoInstance])
+    await add(page)
+    await type(page).selectOption('treatment')
+    await field(page).fill('Applied neem')
+    await dialog(page).getByRole('button', { name: 'Tomato', exact: true }).click()
+    await save(page)
+    await expect(confirm(page)).toBeEnabled()
+    await confirm(page).click()
+    await expect.poll(() => storedEvents(page)).toMatchObject([{
+      extracted: null, edits: { eventType: 'treatment', notes: 'Applied neem' },
+      resolvedCropTypeId: 'tomato', resolvedInstanceId: tomatoInstance.id,
+      status: 'confirmed', resolvedLinkedProblemId: null,
+    }])
+  })
+
+  test('manual Treatment allows an optional linked Problem', async ({ page }) => {
     const problem: CropEvent = {
       id: 'aphids', entryId: 'earlier', cropInstanceId: tomatoInstance.id,
       date: '2026-05-10', year: 2026, type: 'problem', notes: 'Aphids',
@@ -2423,7 +2513,7 @@ test.describe('Interactive review: add missed event', () => {
       extracted: null, edits: { eventType: 'treatment', notes }, resolvedCropTypeId: 'tomato',
       resolvedInstanceId: tomatoInstance.id, resolvedLinkedProblemId: null,
     }])
-    await expect(confirm(page)).toBeDisabled()
+    await expect(confirm(page)).toBeEnabled()
     await card(page).getByRole('button', { name: 'Edit' }).click()
     await dialog(page).getByRole('combobox', { name: /problem/i }).selectOption(problem.id)
     await save(page)

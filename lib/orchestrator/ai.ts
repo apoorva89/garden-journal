@@ -6,7 +6,7 @@ import { buildExtractionRequest } from '../ai/requestBuilder'
 import {
   addApiUsageLog,
   getAllCropTypes,
-  getAllCropInstances,
+  getCropTypeIdsForInstances,
   getAllOpenProblems,
   savePendingExtraction,
 } from '../db'
@@ -58,13 +58,12 @@ export async function runEntryExtraction(params: {
   database?: GardenDB
 }): Promise<PendingExtraction> {
   const { entry, settings, database } = params
-  const [roster, instances, problems] = await Promise.all([
+  const [roster, problems] = await Promise.all([
     getAllCropTypes(database),
-    getAllCropInstances(database),
     getAllOpenProblems(Number(entry.date.slice(0, 4)), database),
   ])
   const cropNames = new Map(roster.map(crop => [crop.id, crop.name]))
-  const instanceTypes = new Map(instances.map(instance => [instance.id, instance.cropTypeId]))
+  const instanceTypes = await getCropTypeIdsForInstances(problems.map(problem => problem.cropInstanceId), database)
   const openProblems = problems.map(problem => ({
     ...problem,
     cropName: cropNames.get(instanceTypes.get(problem.cropInstanceId) ?? '') ?? 'General',

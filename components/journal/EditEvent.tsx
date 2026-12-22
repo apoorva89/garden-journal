@@ -4,7 +4,8 @@ import Modal from '@/components/Modal'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ExtractedEventSchema } from '@/lib/ai/extractionSpec'
-import { createCropType, getAllOpenProblems } from '@/lib/db'
+import { createCropType, getOpenProblemsForLinking } from '@/lib/db'
+import { orderProblemsForLink, type ProblemForLink } from '@/lib/review/problemLink'
 import type { CropEvent, CropType, EventReview } from '@/lib/db'
 import { effectiveEvent } from '@/lib/review/cardState'
 
@@ -34,7 +35,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   const [createFailed, setCreateFailed] = useState(false)
   const savedProblemId = opened.eventType === 'treatment' ? review.resolvedLinkedProblemId : null
   const [problemId, setProblemId] = useState(savedProblemId)
-  const [problems, setProblems] = useState<CropEvent[]>()
+  const [problems, setProblems] = useState<ProblemForLink[]>()
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -51,7 +52,7 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
   useEffect(() => {
     if (!isTreatment) return
     let cancelled = false
-    getAllOpenProblems(year).then((openProblems) => {
+    getOpenProblemsForLinking(year).then((openProblems) => {
       if (!cancelled) {
         setProblems(openProblems)
         setLoadFailed(false)
@@ -223,20 +224,20 @@ export default function EditEvent({ review, cropTypes, onCropCreated, linkedProb
                 Linked problem
                 <select
                   className={inputClass}
-                  disabled={!problems?.length}
+                  disabled={!problems || (!problems.length && !showSavedProblem)}
                   value={problemId ?? ''}
                   onChange={(event) => setProblemId(event.target.value || null)}
                 >
-                  <option value="">Choose a problem</option>
+                  <option value="">No linked problem</option>
                   {showSavedProblem && (
                     <option value={savedProblemId} disabled>{linkedProblem?.notes ?? 'Previously linked problem'}</option>
                   )}
-                  {problems?.map((problem) => <option key={problem.id} value={problem.id}>{problem.notes}</option>)}
+                  {problems && orderProblemsForLink(problems, cropId).map((problem) => <option key={problem.id} value={problem.id}>{problem.notes}</option>)}
                 </select>
               </label>
               {loadFailed ? <p role="alert">Could not load open problems.</p> :
                 !problems ? <p>Loading open problems…</p> :
-                problems.length === 0 && <p>No open problems for {year}.</p>}
+                problems.length === 0 && <p>No open problems for {year}. You can confirm without a link.</p>}
             </div>
           )}
           {eventType === 'lesson' && (
