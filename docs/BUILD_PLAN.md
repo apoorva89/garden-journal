@@ -594,6 +594,8 @@ Done when:
 - Changing a card's photo selection stores that selection instead of the tag-based default.
 - Events with no crop get no photos attached automatically.
 
+**After this phase:** The Crop Timeline cover photo read (9a, `getLatestPhotoByCropTypeAndYear`) can be updated to use `CropEvent.photos` instead of the cross-year scan. With photos populated at commit time and scoped to the crop instance, the read becomes: get events for the instance via `by-cropInstanceId` on `cropEvents`, find the most recent one with a non-empty `photos` array, fetch that photo by ID. No schema change needed. See issue #155.
+
 ---
 
 ## Phase 8f: Failure and re-run handling
