@@ -226,6 +226,8 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 
 - 2026-12-23T01:27:32Z PR #154 verification passed workspace lint, typecheck, 203 unit tests, static export and service worker build. All 340 production Playwright cases passed in isolation with two workers and retries disabled. AC-14 remains unverified on device.
 
+- 2026-12-22 PR #154 round 2 A4 — Added independent Mark resolved reset tests for Undo and a notes-only edit. All 10 focused production cases passed across Chromium and WebKit without retries. Build, typecheck and lint of the spec passed.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-22T20:57:19Z AC-11 race addressed. The existing offline test at sync.spec.ts:903 passed 10 focused WebKit runs but timed out waiting five seconds for service worker control in both full runs before opening Review. Cause unknown. This test lies outside AC-10–AC-14 and remains unchanged.
@@ -237,6 +239,8 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 Neither review round nor the fix round on PR #151 introduced a blocker.
 
 - 2026-12-23T01:26:03Z Next.js also renders an empty route announcer with role alert. The regression tests target the commit message and count hidden matches so opening a modal cannot mask a stale alert.
+
+- 2026-12-22 A4 — The initial run used a stale export missing the checkbox. After rebuilding, the edit test showed that Save returns the linked treatment to pending. Re-confirming exposes the checkbox again.
 
 ## 11. Decision log
 
@@ -320,6 +324,8 @@ Draft durable decision to add to `docs/DECISIONS.md` on merge:
 - 2026-12-22: Use router.replace with the existing Back destination so Done returns to Sync or Journal without adding a completed review to history. A fixed Journal destination would lose the Sync context. Keep selected review IDs in component state, clear them on undo or edit, and retain them after a failed commit. Persisting selections would change the storage contract and carrying them across edits could resolve a different problem. Reuse the saving guard to prevent concurrent card changes and duplicate submissions.
 
 - 2026-12-22: Clear the Done error after an edit persists and when Add missed event opens its draft. Opening an existing card for editing alone leaves the error intact. A2 is informational. Keep the AC-11 assertion and leave #153 separate.
+
+- 2026-12-22 A4 — Keep the same linked problem through the notes edit and re-confirm without Undo so the edit test isolates the save path. Both tests require a visible, unchecked checkbox after re-confirmation.
 
 ## 12. Outcomes & retrospective
 

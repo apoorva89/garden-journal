@@ -1625,6 +1625,35 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(checkbox).not.toBeChecked()
   })
 
+  test('Mark resolved resets after Undo and re-confirming a linked treatment', async ({ page }) => {
+    await openReview(page, { ...linkedTreatment, status: 'confirmed' })
+    const checkbox = markResolved(page)
+    await checkbox.check()
+    await expect(checkbox).toBeChecked()
+
+    await article(page).getByRole('button', { name: 'Undo confirmation' }).click()
+    await expect(checkbox).toHaveCount(0)
+    await confirm(page).click()
+    await expect(checkbox).toBeVisible()
+    await expect(checkbox).not.toBeChecked()
+  })
+
+  test('Mark resolved resets after saving a notes edit on a confirmed linked treatment', async ({ page }) => {
+    await openReview(page, { ...linkedTreatment, status: 'confirmed' })
+    const checkbox = markResolved(page)
+    await checkbox.check()
+    await expect(checkbox).toBeChecked()
+
+    await openEdit(page)
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect(article(page)).toContainText(editedNotes)
+    await expect(article(page)).toContainText(problem.notes)
+    await confirm(page).click()
+    await expect(checkbox).toBeVisible()
+    await expect(checkbox).not.toBeChecked()
+  })
+
   test('Done commits confirmed cards, deletes the extraction, and reopening makes no network call', async ({ page }) => {
     await openReview(page, { ...observation, status: 'confirmed' }, [], [tomatoInstance], [
       { ...treatment, status: 'dismissed' },
