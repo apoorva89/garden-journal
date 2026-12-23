@@ -179,9 +179,12 @@ export default function NewEntryPage() {
                     />
                   </button>
                   <button
-                    onClick={() => setPhotos((prev) => prev.filter((_, j) => j !== i))}
+                    onClick={() => {
+                      setPhotos((prev) => prev.filter((_, j) => j !== i))
+                      setTagSheetIndex(null)
+                    }}
                     aria-label={`Remove ${photo.label}`}
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/60 text-white text-[11px] flex items-center justify-center leading-none"
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/60 text-white text-[11px] flex items-center justify-center leading-none active:opacity-70 before:absolute before:content-[''] before:inset-[-12px]"
                   >
                     ×
                   </button>
