@@ -228,6 +228,19 @@ PR #151 review sequence (comment timestamps unavailable, commit times in UTC)
 
 - 2026-12-22 PR #154 round 2 A4 — Added independent Mark resolved reset tests for Undo and a notes-only edit. All 10 focused production cases passed across Chromium and WebKit without retries. Build, typecheck and lint of the spec passed.
 
+PR #154 review sequence (comment timestamps unavailable, commit times in UTC)
+
+- [x] Round 1 at `c75e13c` — A verified TDD evidence (failing tests at `ad610a7` before `f888ee4`), AC-10–AC-14 render conditions and observable coverage, and DoD. No blocker. Non-blocking: `commitFailed` not cleared in `saveEdit` or `addMissedEvent`.
+- [x] Round 1 at `c75e13c` — B confirmed scope (three files, matches §3), no invariant violations, all five Unit 2 ACs covered. No blocker. Non-blocking: same `commitFailed` clearing gap.
+- [x] Human manual testing before fix round — Confirmed AC-10, AC-11 (return to Sync, removal of the Review link, Airplane mode), AC-12 (Done succeeded with either choice), AC-13 (lesson on Crop Type screen), and visual checks on installed iPhone PWA. AC-12 `resolved` storage and AC-14 commit error left pending (no timeline UI; forced write failure not feasible on device).
+- [x] 2026-12-23T01:24:59Z — `b179b9f` wrote repro tests for A1/B1 against a clean database; both Chromium cases failed as expected (expected 0 commit alerts, received 1).
+- [x] 2026-12-23T01:27:32Z — `dba9089` cleared `commitFailed` in `saveEdit` and `addMissedEvent`. All 340 production Playwright tests passed. Fix classified A1/B1 as defects resolved.
+- [x] Round 2 at `dba9089` — A approved the two regression tests and all AC coverage. Non-blocking: A4 Mark resolved reset paths (undo→re-confirm and edit→re-confirm) untested; not AC-mandated. B verified first-round dispositions; noted `setSaving(false)` not reset on success (router.replace unmounts the component — not a live defect). Both approved.
+- [x] 2026-12-23T02:57:50Z — `8be2f9b` added two independent Playwright tests for the A4 reset paths (Undo and notes-only edit). All 10 focused production cases passed across Chromium and WebKit without retries.
+- [x] Round 3 at `8be2f9b` — A verified AC coverage (all five criteria, TDD discipline, AC-14 locator tightened not weakened, no test skipped or deleted). No blocker.
+- [x] Round 3 at `8be2f9b` — B confirmed scope, invariants (I-1, I-2, I-5, I-8, I-13, I-14, I-15, I-21), working rules, and security. No blocker. Both approved.
+- [x] Human APPROVED at `8be2f9b`. CI passed: test (12m7s) and deploy (10s).
+
 ## 10. Surprises & discoveries
 
 - 2026-12-22T20:57:19Z AC-11 race addressed. The existing offline test at sync.spec.ts:903 passed 10 focused WebKit runs but timed out waiting five seconds for service worker control in both full runs before opening Review. Cause unknown. This test lies outside AC-10–AC-14 and remains unchanged.
@@ -241,6 +254,8 @@ Neither review round nor the fix round on PR #151 introduced a blocker.
 - 2026-12-23T01:26:03Z Next.js also renders an empty route announcer with role alert. The regression tests target the commit message and count hidden matches so opening a modal cannot mask a stale alert.
 
 - 2026-12-22 A4 — The initial run used a stale export missing the checkbox. After rebuilding, the edit test showed that Save returns the linked treatment to pending. Re-confirming exposes the checkbox again.
+
+All three rounds on PR #154 concluded without blockers.
 
 ## 11. Decision log
 
@@ -388,3 +403,49 @@ None.
 **Feature outcomes**
 
 - `1c38751` and AC-1–AC-9 establish persistence, finalization and rollback at the library boundary. User-facing behaviour awaits Unit 2 (§4).
+
+### Unit 2 outcome
+
+[PR #154](https://github.com/apoorva89/garden-journal/pull/154) delivered the Done handler, Mark resolved control, and AC-10–AC-14. Three review rounds and two fix rounds completed with no blockers. The fix rounds addressed `commitFailed` clearing on edit-save and add-missed-event (A1/B1) and Mark resolved reset paths (A4). Manual testing on the installed iPhone PWA covered the accessible steps of AC-10 through AC-13. AC-14 commit error remains unverified on device.
+
+### What went well (Unit 2)
+
+All six Chromium cases failed before implementation. Both stale alert tests failed before the source fix. A4 added coverage of existing behavior without changing source. Both reviewers approved all three rounds.
+
+### What was harder than expected (Unit 2)
+
+Waiting for the Journal URL before reopening Review fixed the AC-11 WebKit race. The separate service worker timeout reproduced on main (#153). The alert tests target the exact message including hidden elements to distinguish it from the route announcer and detect stale alerts behind dialogs. All ten focused A4 cases passed against a fresh export.
+
+### Process changes (Unit 2)
+
+No `PROCESS IMPROVEMENT` entries appear in the orchestration-breaks log for the Unit 2 runs. None proposed.
+
+### Workflow evidence (Unit 2)
+
+**Reviewer findings**
+
+- A1/B1 — `commitFailed` not cleared in `saveEdit` or `addMissedEvent`. Identified independently by both A and B in round 1 at `c75e13c`. Repro tests in `b179b9f`; source fix in `dba9089`. Both reviewers approved in round 2. **VERIFIED** (repro output in fix report: "expected 0 commit alerts and found one").
+- A4 — Mark resolved reset paths (undo→re-confirm and edit→re-confirm) untested; not AC-mandated. Identified by reviewer A in round 2 at `dba9089`. Two Playwright tests added in `8be2f9b` covering both paths. Reviewer A confirmed coverage in round 3.
+- Round 3 A — `updateStatus` alert clearing untested for confirm/dismiss/undo paths; edit-save and add-missed-event regressions have dedicated tests. Minor, defensive. No change made.
+- Round 3 B — Navigation normally unmounts the component after Done. The reviewer considered a silent navigation failure theoretical.
+
+**Human calls**
+
+- The user requested A4 coverage and confirmed the installed iPhone PWA as the only manual test target. Human approval applies to `8be2f9b`.
+
+**Pre-merge manual testing**
+
+- The user confirmed the Sync return path, removal of the Review link, offline completion, checkbox visibility and defaults, both checkbox choices, the Tomato lesson, layout and readability. They also confirmed Mark resolved resets after Undo and editing.
+
+**Verification coverage**
+
+- CI passed on HEAD `8be2f9b`: test (12m7s), deploy (10s).
+- Playwright verified stored event and resolution values, direct navigation and reopening, request interception and rollback. The iPhone UI cannot expose stored resolution values or force a write failure. No device network trace was taken.
+
+**Improvements and follow-through**
+
+None for Unit 2.
+
+**Feature outcomes**
+
+- `f888ee4` completes the commit path: Done writes confirmed cards to `cropEvents`/`generalNotes`/`CropType.lessons`, records one `ReviewOutcome` per card, sets `extractionReviewedAt`, applies the D-097 `needsSync` rule, and deletes the `PendingExtraction` — all in one transaction. Mark resolved (AC-10, AC-12) closes a linked problem in the same commit. Human on-device testing on the installed iPhone PWA confirmed the end-to-end flow.

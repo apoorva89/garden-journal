@@ -59,7 +59,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4d | Rename Fix to Treatment | 8e-4c | Done |
 | — | 8e-4e | Optional problem linkage | 8e-4d | Done |
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
-| 12 | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Not started |
+| — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
 | 14 | 9a | Crop Timeline: Timeline tab | 8e-5 | Not started |
 | 15 | 9a-1 | Edit saved Treatment links | 9a | Not started |
@@ -548,7 +548,7 @@ Done when:
 ### 8e-5: Commit on Done
 
 
-**Status:** Not started. **Depends on:** 8e-1, 8e-3, 8e-4f.
+**Status:** Done. **Depends on:** 8e-1, 8e-3, 8e-4f.
 **Decisions:** `DECISIONS.md` D-120, D-094, D-071, D-041, D-097, D-026, D-028, D-087, D-033, D-086.
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
