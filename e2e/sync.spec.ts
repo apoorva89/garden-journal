@@ -1678,7 +1678,10 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(page.getByText(editedNotes, { exact: true })).toBeVisible()
   })
 
-  test('a failed commit shows an error and leaves nothing committed', async ({ page }) => {
+  const commitAlert = (page: Page) => page.getByRole('alert', { includeHidden: true })
+    .filter({ hasText: 'Could not save the review. Try again.' })
+
+  async function failReviewCommit(page: Page) {
     await openReview(page, { ...observation, status: 'confirmed' }, [], [tomatoInstance], [
       { ...treatment, status: 'dismissed' },
     ])
@@ -1696,13 +1699,34 @@ test.describe('Interactive review: Edit Event screen', () => {
       }
     })
     await doneButton(page).click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(commitAlert(page)).toBeVisible()
+    return before
+  }
+
+  test('a failed commit shows an error and leaves nothing committed', async ({ page }) => {
+    const before = await failReviewCommit(page)
     await expect(article(page).getByText(originalNotes, { exact: true })).toBeVisible()
     const after = await storedReviewData(page)
     expect(after.extractions).toEqual(before.extractions)
     expect(after.entries).toEqual([expect.objectContaining({ id })])
     expect(after.entries[0]).not.toHaveProperty('extractionReviewedAt')
     expect((await storedTimeline(page)).cropEvents).toEqual([])
+  })
+
+  test('saving an edit clears the failed commit alert', async ({ page }) => {
+    await failReviewCommit(page)
+    await article(page).filter({ hasText: originalNotes }).getByRole('button', { name: 'Edit', exact: true }).click()
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect(article(page).getByText(editedNotes, { exact: true })).toBeVisible()
+    await expect(commitAlert(page)).toHaveCount(0)
+  })
+
+  test('adding a missed event clears the failed commit alert', async ({ page }) => {
+    await failReviewCommit(page)
+    await page.getByRole('button', { name: 'Add missed event' }).click()
+    await expect(dialog(page)).toBeVisible()
+    await expect(commitAlert(page)).toHaveCount(0)
   })
 
   test('Edit Event can scroll to Save on a short viewport', async ({ page }) => {
