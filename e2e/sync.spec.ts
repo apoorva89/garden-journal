@@ -1606,6 +1606,158 @@ test.describe('Interactive review: Edit Event screen', () => {
     await expect(dialog(page)).toHaveCount(0)
   }
 
+  const doneButton = (page: Page) => page.getByRole('button', { name: 'Done', exact: true })
+  const markResolved = (page: Page) => article(page).getByRole('checkbox', { name: 'Mark resolved' })
+
+  test('Mark resolved appears only on a confirmed linked Treatment, unchecked by default', async ({ page }) => {
+    await openReview(page, linkedTreatment, [problem], [tomatoInstance], [
+      { ...treatment, id: 'unlinked', status: 'confirmed' },
+      { ...observation, status: 'confirmed' },
+    ])
+    await expect(article(page)).toHaveCount(3)
+    await expect(markResolved(page)).toHaveCount(0)
+    await confirm(page).click()
+    const linked = article(page).filter({ has: page.getByRole('button', { name: 'Undo' }) })
+      .filter({ hasText: problem.notes })
+    await expect(markResolved(page)).toHaveCount(1)
+    const checkbox = linked.getByRole('checkbox', { name: 'Mark resolved' })
+    await expect(checkbox).toBeVisible()
+    await expect(checkbox).not.toBeChecked()
+  })
+
+  test('Mark resolved resets after Undo and re-confirming a linked treatment', async ({ page }) => {
+    await openReview(page, { ...linkedTreatment, status: 'confirmed' })
+    const checkbox = markResolved(page)
+    await checkbox.check()
+    await expect(checkbox).toBeChecked()
+
+    await article(page).getByRole('button', { name: 'Undo confirmation' }).click()
+    await expect(checkbox).toHaveCount(0)
+    await confirm(page).click()
+    await expect(checkbox).toBeVisible()
+    await expect(checkbox).not.toBeChecked()
+  })
+
+  test('Mark resolved resets after saving a notes edit on a confirmed linked treatment', async ({ page }) => {
+    await openReview(page, { ...linkedTreatment, status: 'confirmed' })
+    const checkbox = markResolved(page)
+    await checkbox.check()
+    await expect(checkbox).toBeChecked()
+
+    await openEdit(page)
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect(article(page)).toContainText(editedNotes)
+    await expect(article(page)).toContainText(problem.notes)
+    await confirm(page).click()
+    await expect(checkbox).toBeVisible()
+    await expect(checkbox).not.toBeChecked()
+  })
+
+  test('Done commits confirmed cards, deletes the extraction, and reopening makes no network call', async ({ page }) => {
+    await openReview(page, { ...observation, status: 'confirmed' }, [], [tomatoInstance], [
+      { ...treatment, status: 'dismissed' },
+    ])
+    const reviewUrl = page.url()
+    const requests: string[] = []
+    await page.route(/^https:\/\/(api\.(openai|anthropic)\.com|[\w-]+\.open-meteo\.com)\//, route => {
+      requests.push(route.request().url())
+      return route.abort()
+    })
+    await doneButton(page).click()
+    await expect.poll(async () => (await storedTimeline(page)).cropEvents).toEqual([
+      expect.objectContaining({ entryId: id, cropInstanceId: tomatoInstance.id, type: 'observation', notes: originalNotes }),
+    ])
+    expect((await storedReviewData(page)).extractions).toEqual([])
+    await expect(page).toHaveURL(/\/journal\/?$/)
+    await page.goto(reviewUrl)
+    await expect(page.getByText('No extraction to review')).toBeVisible()
+    await expect(article(page)).toHaveCount(0)
+    expect(requests).toEqual([])
+  })
+
+  for (const checked of [false, true]) {
+    test(`checking Mark resolved on Done sets the linked Problem resolved; unchecked leaves it open (checked=${checked})`, async ({ page }) => {
+      await openReview(page, { ...linkedTreatment, status: 'confirmed' })
+      if (checked) {
+        await expect(markResolved(page)).toBeVisible()
+        await markResolved(page).check()
+      }
+      await doneButton(page).click()
+      await expect.poll(async () => (await storedTimeline(page)).cropEvents).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: problem.id, resolved: checked }),
+          expect.objectContaining({ entryId: id, type: 'treatment', linkedProblemId: problem.id }),
+        ]),
+      )
+    })
+  }
+
+  test('a committed lesson appears on the Crop Type screen', async ({ page }) => {
+    await openReview(page, reviewCard('Original lesson', 'lesson', 'tomato'), [])
+    await openEdit(page)
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await confirm(page).click()
+    await expect(doneButton(page)).toBeEnabled()
+    const reviewUrl = page.url()
+    await doneButton(page).click()
+    await expect.soft(page).not.toHaveURL(reviewUrl)
+    await page.goto(`${BASE}/crops/detail/?id=tomato`)
+    await expect(page.getByText(editedNotes, { exact: true })).toBeVisible()
+  })
+
+  const commitAlert = (page: Page) => page.getByRole('alert', { includeHidden: true })
+    .filter({ hasText: 'Could not save the review. Try again.' })
+
+  async function failReviewCommit(page: Page) {
+    await openReview(page, { ...observation, status: 'confirmed' }, [], [tomatoInstance], [
+      { ...treatment, status: 'dismissed' },
+    ])
+    const before = await storedReviewData(page)
+    await page.evaluate(() => {
+      const add = IDBObjectStore.prototype.add
+      // Fail after the first card's CropEvent has been written in the transaction.
+      let outcomes = 0
+      IDBObjectStore.prototype.add = function (value, key) {
+        if (this.name === 'reviewOutcomes' && ++outcomes === 2) {
+          IDBObjectStore.prototype.add = add
+          throw new DOMException('Injected outcome write failure', 'UnknownError')
+        }
+        return add.call(this, value, key)
+      }
+    })
+    await doneButton(page).click()
+    await expect(commitAlert(page)).toBeVisible()
+    return before
+  }
+
+  test('a failed commit shows an error and leaves nothing committed', async ({ page }) => {
+    const before = await failReviewCommit(page)
+    await expect(article(page).getByText(originalNotes, { exact: true })).toBeVisible()
+    const after = await storedReviewData(page)
+    expect(after.extractions).toEqual(before.extractions)
+    expect(after.entries).toEqual([expect.objectContaining({ id })])
+    expect(after.entries[0]).not.toHaveProperty('extractionReviewedAt')
+    expect((await storedTimeline(page)).cropEvents).toEqual([])
+  })
+
+  test('saving an edit clears the failed commit alert', async ({ page }) => {
+    await failReviewCommit(page)
+    await article(page).filter({ hasText: originalNotes }).getByRole('button', { name: 'Edit', exact: true }).click()
+    await notes(page).fill(editedNotes)
+    await saveEdit(page)
+    await expect(article(page).getByText(editedNotes, { exact: true })).toBeVisible()
+    await expect(commitAlert(page)).toHaveCount(0)
+  })
+
+  test('adding a missed event clears the failed commit alert', async ({ page }) => {
+    await failReviewCommit(page)
+    await page.getByRole('button', { name: 'Add missed event' }).click()
+    await expect(dialog(page)).toBeVisible()
+    await expect(commitAlert(page)).toHaveCount(0)
+  })
+
   test('Edit Event can scroll to Save on a short viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 300 })
     await openReview(page, linkedTreatment, [problem, otherProblem])
