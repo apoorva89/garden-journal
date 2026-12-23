@@ -190,6 +190,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       resolvedLinkedProblemId: null,
       resolvedDate: entry.date,
     }
+    setCommitFailed(false)
     setEditing({ id: draft.id, draft })
   }
 
@@ -234,6 +235,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       )
       : updated
     const saved = await savePendingExtraction(resolved)
+    setCommitFailed(false)
     selectResolution(edited.id, false)
     const updatedProblems = new Map(problemsById)
     if (problem) updatedProblems.set(problem.id, problem)
