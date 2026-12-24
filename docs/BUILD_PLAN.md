@@ -758,7 +758,7 @@ The Crop Timeline screen shows the full season for one crop instance. The Care t
 ### 9a-a: sown + transplanted event types
 
 **Status:** Not started. **Depends on:** 8e-5.
-**Decisions:** `DECISIONS.md` D-### (sown/transplanted; to be added).
+**Decisions:** `DECISIONS.md` D-### (sown/transplanted; to be added — assign the number and fill in the placeholder in 9a-b when writing the entry).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: all stop-and-ask data-layer and AI changes for the two new event types. No schema version bump — the IDB stores event types as strings, so no migration or wipe is needed.
@@ -783,7 +783,7 @@ Done when:
 **Decisions:** `DECISIONS.md` D-012, D-121, D-128, D-### (sown/transplanted; added in 9a-a).
 **Architecture:** `ARCHITECTURE.md` §3.
 
-Scope: the `/crline` route and its full UI. No data writes. The entry point already exists in `app/(tabs)/crops/detail/CropDetail.tsx` line 185.
+Scope: the `/crline` route and its full UI. No data writes. The entry point already exists in `app/(tabs)/crops/detail/CropDetail.tsx` (search for `/crline?cropTypeId=`).
 
 - **Route:** `app/crline/page.tsx`, query params `cropTypeId` and `instanceId`. Reads: `getCropType`, `getCropInstanceById`, `getLatestPhotoByCropTypeAndYear`, `getEventsByInstance`.
 - **Header:** crop name as h1; `{year} · {variety}` as subtitle; cover photo via `getLatestPhotoByCropTypeAndYear` (D-128 notes this will simplify after 8e-6).
@@ -800,7 +800,7 @@ Scope: the `/crline` route and its full UI. No data writes. The entry point alre
 - **Month strip:** spans first-to-last event month, minimum 3 months. Display only.
 - **Event list:** `getEventsByInstance`, sorted oldest to newest.
 - **Event cards:** row 1 (type badge + date), row 2 (notes, 2-line truncated, hidden if empty), conditional row: Problems show Resolved/Open chip right-aligned; Treatments show linked problem name or muted "Unlinked".
-- **Filter button:** filters the visible event list by event type.
+- **Filter button:** single-select filter over the event list by event type — either "All" (default) or one specific type. Problems and Treatments together as threads is 9b scope; a single-type filter is sufficient here.
 - **Empty state** (no events): suppress season summary and filter button; show "No events yet. Events appear after you sync and review a journal entry."; header and For next season still render.
 - **"For next season" section:** `CropType.lessons` for this crop type, read-only.
 - Note: D-012's three-tab structure is not built in this phase. The Issues tab approach will be revisited before 9b is scoped. The Care tab is Phase 11.
@@ -814,7 +814,7 @@ Done when:
 - Season summary renders the correct stat boxes for each planting scenario; first box omitted when no planting event; section suppressed when no events at all.
 - Month strip spans first-to-last event month with a minimum of 3 months.
 - Each event card shows type badge + date; notes truncated to 2 lines if present, hidden if empty; Problems show Resolved/Open chip; Treatments show linked problem name or muted "Unlinked".
-- Filter button reduces the visible event list to the selected type(s).
+- Filter button: selecting a type shows only events of that type; "All" shows every event.
 - Empty state: summary and filter suppressed; message shown; header and For next season visible.
 - "For next season" lists the crop's lessons.
 - Vitest: season summary stat box logic for all 4 scenarios (same-day pickup+transplant, different-day pickup+transplant, from seed, no planting event).
