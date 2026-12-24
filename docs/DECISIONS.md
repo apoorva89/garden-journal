@@ -1477,3 +1477,28 @@ and `CropEvent.weatherIcon` null. Defer Timeline weather beyond 9a.
 **Alternatives:** Copy weather at Done or display linked entry weather in 9a.
 **Consequences:** If the Timeline later shows weather, read it from the linked entry
 only when weather is available and the entry and event dates match.
+
+---
+
+### D-129 — Sowing, transplanting and the Crop Timeline season summary
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-23
+**Phase:** 9a-a
+**Context:** The Timeline needs distinct dates for starting seeds, collecting nursery plants
+and planting out (issue #156).
+**Decision:** Use `sown` for seeds placed in soil or trays and `transplanted` for a nursery
+sapling or indoor seedling moved to its final outdoor location. Reserve `nursery_pickup` for
+collecting a sapling from the nursery and `observation` for crop activity with no better fit.
+**Alternatives:** Inferring planting dates from observation or pickup text is unreliable.
+A single `planted` type loses the distinction between sowing and transplanting.
+**Consequences:** Both new values appear in `ExtractedEventSchema` and `CropEvent.type`.
+They require a resolved crop instance and commit through the same path as harvest and pickup.
+
+In 9a-b, show up to four separate season summary boxes using event dates.
+
+- For nursery plants, show Picked up, First harvest and Last harvest. Insert Transplanted
+  after Picked up only if the transplant date differs from the pickup date.
+- For crops grown from seed, show Sowed, then Transplanted if present, then First harvest
+  and Last harvest.
+- With no planting event, show only the two harvest boxes. With no events, hide the summary.

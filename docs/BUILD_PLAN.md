@@ -758,7 +758,7 @@ The Crop Timeline screen shows the full season for one crop instance. The Care t
 ### 9a-a: sown + transplanted event types
 
 **Status:** Not started. **Depends on:** 8e-5.
-**Decisions:** `DECISIONS.md` D-### (sown/transplanted; to be added — assign the number and fill in the placeholder in 9a-b when writing the entry).
+**Decisions:** `DECISIONS.md` D-129 (sown/transplanted).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: all stop-and-ask data-layer and AI changes for the two new event types. No schema version bump — the IDB stores event types as strings, so no migration or wipe is needed.
@@ -780,7 +780,7 @@ Done when:
 ### 9a-b: Crop Timeline screen
 
 **Status:** Not started. **Depends on:** 9a-a.
-**Decisions:** `DECISIONS.md` D-012, D-121, D-128, D-### (sown/transplanted; added in 9a-a).
+**Decisions:** `DECISIONS.md` D-012, D-121, D-128, D-129 (sown/transplanted; added in 9a-a).
 **Architecture:** `ARCHITECTURE.md` §3.
 
 Scope: the `/crline` route and its full UI. No data writes. The entry point already exists in `app/(tabs)/crops/detail/CropDetail.tsx` (search for `/crline?cropTypeId=`).
