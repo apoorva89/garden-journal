@@ -63,17 +63,18 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
 | 14 | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Not started |
 | 15 | 9a-b | Crop Timeline: Timeline screen | 9a-a | Not started |
-| 16 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
-| 17 | 8f-1 | Manual Retry | 8d-5 | Not started |
-| 18 | 10 | Next Season tab | 8e-5 | Not started |
-| 19 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
-| 20 | 13 | Photo-only entries | 3, 4 | Not started |
-| 21 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
-| 22 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
-| 23 | 8f-2 | Re-run extraction | 8e-5 | Not started |
-| 24 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
-| 25 | 9b | Crop Timeline: Issues tab | 9a-b | Not started |
-| 26 | 11 | Care tab | 9a-b | Deferred |
+| 16 | 9a-c | Crop Timeline: instance picker and planting CTA | 9a-a, 9a-b | Not started |
+| 17 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
+| 18 | 8f-1 | Manual Retry | 8d-5 | Not started |
+| 19 | 10 | Next Season tab | 8e-5 | Not started |
+| 20 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
+| 21 | 13 | Photo-only entries | 3, 4 | Not started |
+| 22 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
+| 23 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
+| 24 | 8f-2 | Re-run extraction | 8e-5 | Not started |
+| 25 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
+| 26 | 9b | Crop Timeline: Issues tab | 9a-b | Not started |
+| 27 | 11 | Care tab | 9a-b | Deferred |
 
 ---
 
@@ -753,7 +754,7 @@ Done when:
 
 ## Phase 9: Crop Timeline
 
-The Crop Timeline screen shows the full season for one crop instance. The Care tab is Phase 11. Phase 9a is split into two sub-phases: the data-layer additions (9a-a) and the screen UI (9a-b).
+The Crop Timeline screen shows the full season for one crop instance. The Care tab is Phase 11. Phase 9a is split into three sub-phases: the data-layer additions (9a-a), the screen UI (9a-b), and the review-flow instance picker with planting CTA (9a-c, issue #159).
 
 ### 9a-a: sown + transplanted event types
 
@@ -805,7 +806,7 @@ Scope: the `/crline` route and its full UI. No data writes. The entry point alre
 - **"For next season" section:** `CropType.lessons` for this crop type, read-only.
 - Note: D-012's three-tab structure is not built in this phase. The Issues tab approach will be revisited before 9b is scoped. The Care tab is Phase 11.
 
-Out of scope: "Save as lesson" (`DECISIONS.md` D-018), Issues tab (9b), Care tab (Phase 11), Treatment link editing (9a-1).
+Out of scope: "Save as lesson" (`DECISIONS.md` D-018), Issues tab (9b), Care tab (Phase 11), Treatment link editing (9a-1), "Add planting date" CTA in the season summary (9a-c). The "No planting event" row renders with the first box omitted and no CTA until 9a-c lands.
 
 Done when:
 
@@ -819,6 +820,29 @@ Done when:
 - "For next season" lists the crop's lessons.
 - Vitest: season summary stat box logic for all 4 scenarios (same-day pickup+transplant, different-day pickup+transplant, from seed, no planting event).
 - E2E: navigation from Crop Type screen, event card content, filter, empty state.
+
+### 9a-c: Review UI — instance picker and planting CTA
+
+**Status:** Not started. **Depends on:** 9a-a, 9a-b.
+**Decisions:** `DECISIONS.md` D-### (instance picker; to be added).
+**Architecture:** `ARCHITECTURE.md` §3, §9.
+
+Scope: two changes from issue #159 — the instance picker in the sync review flow, and the "Add planting date" CTA in the Crop Timeline. No new stores or indexes.
+
+- **Instance picker** (`app/(tabs)/journal/sync/SyncReview.tsx`): when `resolveInstances` finds multiple instances for a matched crop type + year, do not auto-select. Surface a picker listing each instance (variety, year, source) with a "Create new instance" option alongside the existing `InstanceQuickCreate` path. The zero-instance case keeps its existing `InstanceQuickCreate` gate. The one-instance case keeps auto-selecting.
+- **Source → event type suggestion** (`SyncReview.tsx`): after an instance is selected or created, use its `source` to suggest the event type for planting events — `source: { type: 'seed' }` → suggest `sown`; `source: { type: 'nursery' }` → suggest `nursery_pickup` or `transplanted` per the extracted type. The user can override. No source data is sent to the AI.
+- **"Add planting date" CTA** (`app/crline/page.tsx`): in the season summary, when no `sown`, `transplanted`, or `nursery_pickup` event exists for the instance, replace the omitted first stat box with an "Add planting date" prompt that opens the instance picker / `InstanceQuickCreate` flow.
+
+Out of scope: the Timeline screen itself (9a-b), Treatment link editing (9a-1).
+
+Done when:
+
+- One instance for the entry year: auto-selected, no picker shown (no change from today).
+- Two or more instances for the entry year: picker is shown listing each by variety, year and source; Confirm blocked until one is selected or created.
+- "Create new instance" is available from the multi-instance picker, not only from the zero-instance path.
+- Selecting an instance with `source: { type: 'seed' }` suggests `sown` for a planting-type event; `source: { type: 'nursery' }` suggests `nursery_pickup` or `transplanted`. User can override.
+- Season summary shows "Add planting date" prompt when no planting event exists for the instance; prompt opens the picker flow.
+- All existing instance-resolution tests pass.
 
 ### 9a-1: Edit saved Treatment links
 
