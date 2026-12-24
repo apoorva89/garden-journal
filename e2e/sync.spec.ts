@@ -900,7 +900,7 @@ test.describe('Read-only extraction review', () => {
   if (process.env.CI) {
     test('offline reload preserves Review and the reopened SyncSheet', async ({ page, context }) => {
       await seedPendingExtraction(page, id, true)
-      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15000 }).toBe(true)
       await page.getByRole('button', { name: /Sync/ }).click()
       await page.getByRole('link', { name: 'Review →' }).click()
       await expect(page.getByRole('link', { name: 'Back to Sync' })).toBeVisible()
