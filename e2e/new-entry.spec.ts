@@ -92,6 +92,34 @@ test('a crop created in one entry is available in the next', async ({ page }) =>
   await expect(page.getByText('Lavender')).toBeVisible()
 })
 
+test('a photo can be removed from a new entry before saving', async ({ page }) => {
+  await page.goto(`${BASE}/journal/new/`)
+
+  // Add two photos
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'garden1.png', mimeType: 'image/png', buffer: TINY_PNG },
+    { name: 'garden2.png', mimeType: 'image/png', buffer: TINY_PNG },
+  ])
+  await expect(page.locator('img[alt="Photo 1"]')).toBeVisible()
+  await expect(page.locator('img[alt="Photo 2"]')).toBeVisible()
+
+  // Remove the first photo
+  await page.getByRole('button', { name: 'Remove Photo 1' }).click()
+
+  // Photo 1 is gone; Photo 2 remains
+  await expect(page.locator('img[alt="Photo 1"]')).not.toBeVisible()
+  await expect(page.locator('img[alt="Photo 2"]')).toBeVisible()
+
+  // Save and verify only one photo was persisted
+  await page.getByPlaceholder('What happened in the garden today?').fill('Remove photo test')
+  await page.getByRole('button', { name: 'Save entry' }).click()
+  await expect(page).toHaveURL(`${BASE}/journal/`)
+
+  // Open the saved entry and confirm exactly one photo is stored
+  await page.locator('a[href*="/journal/entry"]').first().click()
+  await expect(page.locator('[data-testid="read-photo"]')).toHaveCount(1)
+})
+
 test('cancelling a new entry does not add it to the feed', async ({ page }) => {
   // Navigate from /journal/ so that Cancel (router.back) reliably returns there
   await page.goto(`${BASE}/journal/`)

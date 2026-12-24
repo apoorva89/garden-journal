@@ -166,23 +166,36 @@ export default function NewEntryPage() {
             style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
           >
             {photos.map((photo, i) => (
-              <button
-                key={i}
-                onClick={() => setTagSheetIndex(i)}
-                className="flex-none flex flex-col items-center gap-1 active:opacity-70"
-              >
-                <BlobImage
-                  blob={photo.data}
-                  alt={photo.label}
-                  className="w-20 h-20 object-cover rounded-xl"
-                />
+              <div key={i} className="flex-none flex flex-col items-center gap-1">
+                <div className="relative">
+                  <button
+                    onClick={() => setTagSheetIndex(i)}
+                    className="block active:opacity-70"
+                  >
+                    <BlobImage
+                      blob={photo.data}
+                      alt={photo.label}
+                      className="w-20 h-20 object-cover rounded-xl"
+                    />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPhotos((prev) => prev.filter((_, j) => j !== i))
+                      setTagSheetIndex(null)
+                    }}
+                    aria-label={`Remove ${photo.label}`}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/60 text-white text-[11px] flex items-center justify-center leading-none active:opacity-70 before:absolute before:content-[''] before:inset-[-12px]"
+                  >
+                    ×
+                  </button>
+                </div>
                 <span className="text-[10px] text-muted max-w-[5rem] truncate">{photo.label}</span>
                 {photo.cropTypeIds.length > 0 && (
                   <span className="text-[9px] text-leaf font-semibold">
                     {photo.cropTypeIds.length} tagged
                   </span>
                 )}
-              </button>
+              </div>
             ))}
 
             <div className="relative flex-none w-20 h-20 rounded-xl border-2 border-dashed border-leaf flex items-center justify-center text-leaf text-3xl">
