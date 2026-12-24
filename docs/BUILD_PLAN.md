@@ -61,18 +61,19 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
-| 14 | 9a | Crop Timeline: Timeline tab | 8e-5 | Not started |
-| 15 | 9a-1 | Edit saved Treatment links | 9a | Not started |
-| 16 | 8f-1 | Manual Retry | 8d-5 | Not started |
-| 17 | 10 | Next Season tab | 8e-5 | Not started |
-| 18 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
-| 19 | 13 | Photo-only entries | 3, 4 | Not started |
-| 20 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
-| 21 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
-| 22 | 8f-2 | Re-run extraction | 8e-5 | Not started |
-| 23 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
-| 24 | 9b | Crop Timeline: Issues tab | 9a | Not started |
-| 25 | 11 | Care tab | 9a | Deferred |
+| 14 | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Not started |
+| 15 | 9a-b | Crop Timeline: Timeline screen | 9a-a | Not started |
+| 16 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
+| 17 | 8f-1 | Manual Retry | 8d-5 | Not started |
+| 18 | 10 | Next Season tab | 8e-5 | Not started |
+| 19 | Eval set | AI evaluation set | 8d-3, 8d-3b, 8e-5 | Needs design |
+| 20 | 13 | Photo-only entries | 3, 4 | Not started |
+| 21 | 12a | Entry edit rules and weather refresh | 3, 4, 8c, 8e-1 | Not started |
+| 22 | 12b | Committed event dates | 12a, 8e-1, 8e-5 | Not started |
+| 23 | 8f-2 | Re-run extraction | 8e-5 | Not started |
+| 24 | 8f-3 | Staleness check | 8f-2, 12a | Not started |
+| 25 | 9b | Crop Timeline: Issues tab | 9a-b | Not started |
+| 26 | 11 | Care tab | 9a-b | Deferred |
 
 ---
 
@@ -752,27 +753,76 @@ Done when:
 
 ## Phase 9: Crop Timeline
 
-The Crop Timeline screen shows the full season for one crop instance, with three tabs (`DECISIONS.md` D-012). The Care tab is Phase 11.
+The Crop Timeline screen shows the full season for one crop instance. The Care tab is Phase 11. Phase 9a is split into two sub-phases: the data-layer additions (9a-a) and the screen UI (9a-b).
 
-### 9a: Timeline tab
+### 9a-a: sown + transplanted event types
 
 **Status:** Not started. **Depends on:** 8e-5.
-**Decisions:** `DECISIONS.md` D-012, D-121.
-**Architecture:** `ARCHITECTURE.md` §3.
+**Decisions:** `DECISIONS.md` D-### (sown/transplanted; to be added).
+**Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: the screen and its Timeline tab, listing the instance's events from oldest to newest.
+Scope: all stop-and-ask data-layer and AI changes for the two new event types. No schema version bump — the IDB stores event types as strings, so no migration or wipe is needed.
 
-Out of scope: "Save as lesson" (`DECISIONS.md` D-018).
+- `lib/db.ts`: add `'sown' | 'transplanted'` to `CropEvent.type` union. Both fall through the existing else branch in `commitReview` unchanged, like `nursery_pickup`.
+- `lib/ai/extractionSpec.ts`: add both to the `eventType` z.enum.
+- `lib/ai/requestBuilder.ts`: add system prompt rules. `sown` = seeds placed in soil or trays (from-seed growers). `transplanted` = plant moved to its final outdoor location (nursery sapling or indoor seedling). Distinguish both from `nursery_pickup` (collecting the sapling) and `observation` (generic activity with no better fit).
+- New D-entry covering the sown/transplanted type definitions and the season summary display ruling from issue #156 (separate stat boxes, up to 4; fallback omits first box when no planting event exists).
+
+Out of scope: the Crop Timeline screen (9a-b), "Save as lesson" (`DECISIONS.md` D-018).
 
 Done when:
 
-- Opening a crop instance shows its events from oldest to newest.
-- Events committed in 8e-5 for that instance appear, including linked and unlinked Treatments.
-- Events for other instances do not appear.
+- `ExtractedEventSchema` accepts `sown` and `transplanted` and rejects an unknown type string.
+- A `CropEvent` with type `sown` or `transplanted` can be created, stored, and retrieved.
+- The system instruction distinguishes `sown`, `transplanted`, `nursery_pickup`, and `observation` per the new rules.
+- All existing tests pass.
+
+### 9a-b: Crop Timeline screen
+
+**Status:** Not started. **Depends on:** 9a-a.
+**Decisions:** `DECISIONS.md` D-012, D-121, D-128, D-### (sown/transplanted; added in 9a-a).
+**Architecture:** `ARCHITECTURE.md` §3.
+
+Scope: the `/crline` route and its full UI. No data writes. The entry point already exists in `app/(tabs)/crops/detail/CropDetail.tsx` line 185.
+
+- **Route:** `app/crline/page.tsx`, query params `cropTypeId` and `instanceId`. Reads: `getCropType`, `getCropInstanceById`, `getLatestPhotoByCropTypeAndYear`, `getEventsByInstance`.
+- **Header:** crop name as h1; `{year} · {variety}` as subtitle; cover photo via `getLatestPhotoByCropTypeAndYear` (D-128 notes this will simplify after 8e-6).
+- **Season summary** — stat boxes, using events sorted by date:
+
+  | Scenario | Boxes |
+  |---|---|
+  | `nursery_pickup` and `transplanted` same date | Picked up · First harvest · Last harvest |
+  | `nursery_pickup` and `transplanted` different dates | Picked up · Transplanted · First harvest · Last harvest |
+  | `sown` exists | Sowed · Transplanted (if present) · First harvest · Last harvest |
+  | No planting event | (first box omitted) · First harvest · Last harvest |
+  | No events | Suppress section entirely |
+
+- **Month strip:** spans first-to-last event month, minimum 3 months. Display only.
+- **Event list:** `getEventsByInstance`, sorted oldest to newest.
+- **Event cards:** row 1 (type badge + date), row 2 (notes, 2-line truncated, hidden if empty), conditional row: Problems show Resolved/Open chip right-aligned; Treatments show linked problem name or muted "Unlinked".
+- **Filter button:** filters the visible event list by event type.
+- **Empty state** (no events): suppress season summary and filter button; show "No events yet. Events appear after you sync and review a journal entry."; header and For next season still render.
+- **"For next season" section:** `CropType.lessons` for this crop type, read-only.
+- Note: D-012's three-tab structure is not built in this phase. The Issues tab approach will be revisited before 9b is scoped. The Care tab is Phase 11.
+
+Out of scope: "Save as lesson" (`DECISIONS.md` D-018), Issues tab (9b), Care tab (Phase 11), Treatment link editing (9a-1).
+
+Done when:
+
+- Opening a crop instance from the Crop Type screen shows its events oldest to newest. Events for other instances do not appear. Events committed in 8e-5 appear, including linked and unlinked Treatments.
+- Header shows crop name, `{year} · {variety}`, and cover photo or placeholder.
+- Season summary renders the correct stat boxes for each planting scenario; first box omitted when no planting event; section suppressed when no events at all.
+- Month strip spans first-to-last event month with a minimum of 3 months.
+- Each event card shows type badge + date; notes truncated to 2 lines if present, hidden if empty; Problems show Resolved/Open chip; Treatments show linked problem name or muted "Unlinked".
+- Filter button reduces the visible event list to the selected type(s).
+- Empty state: summary and filter suppressed; message shown; header and For next season visible.
+- "For next season" lists the crop's lessons.
+- Vitest: season summary stat box logic for all 4 scenarios (same-day pickup+transplant, different-day pickup+transplant, from seed, no planting event).
+- E2E: navigation from Crop Type screen, event card content, filter, empty state.
 
 ### 9a-1: Edit saved Treatment links
 
-**Status:** Not started. **Depends on:** 9a.
+**Status:** Not started. **Depends on:** 9a-b.
 **Decisions:** `DECISIONS.md` D-028, D-121.
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
