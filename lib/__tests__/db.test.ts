@@ -700,6 +700,16 @@ const cropEventInput = {
   weatherIcon: null,
 }
 
+it('createCropEvent stores and retrieves sown and transplanted events', async () => {
+  const db = await freshDb()
+  for (const type of ['sown', 'transplanted'] as const) {
+    const created = await createCropEvent({ ...cropEventInput, type }, db)
+    const stored = await getCropEventById(created.id, db)
+    expect(stored).toMatchObject({ type })
+    expect(created).toEqual(stored)
+  }
+})
+
 it('createCropEvent stores entryId and photo references', async () => {
   expectTypeOf<CropEvent>().toHaveProperty('entryId').toEqualTypeOf<string>()
   expectTypeOf<Parameters<typeof createCropEvent>[0]>().toHaveProperty('entryId').toEqualTypeOf<string>()
@@ -834,6 +844,26 @@ async function reviewFixture(weatherC: number | null = null) {
   const commit = (ids: string[] = []) => gardenDb.commitReview?.(entry.id, new Set(ids), db)
   return { db, entry, crop, instance, card, seed, commit }
 }
+
+it('commitReview writes sown and transplanted cards as crop events', async () => {
+  const { db, entry, instance, card, seed, commit } = await reviewFixture()
+  await seed([
+    { ...card('seeds', 'sown'), resolvedDate: '2025-12-01' },
+    { ...card('plant'), edits: { eventType: 'transplanted' } },
+  ])
+  const result = await commit()
+  const events = await db.getAll('cropEvents')
+  const ids = { entryId: entry.id, cropInstanceId: instance.id }
+  expect(events).toHaveLength(2)
+  expect(events).toContainEqual(expect.objectContaining({
+    ...ids, type: 'sown', date: '2025-12-01', year: 2025,
+  }))
+  expect(events).toContainEqual(expect.objectContaining({
+    ...ids, type: 'transplanted', date: entry.date, year: 2026,
+  }))
+  expect(result?.cropEvents).toHaveLength(2)
+  expect(result?.cropEvents).toEqual(expect.arrayContaining(events))
+})
 
 it('commitReview writes a CropEvent for a confirmed standard card using edited values and nothing for a dismissed card', async () => {
   const { db, entry, instance, card, seed, commit } = await reviewFixture()

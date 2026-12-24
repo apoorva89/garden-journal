@@ -36,8 +36,19 @@ describe('ExtractedEventSchema', () => {
     expect(result.variety).toBeNull()
   })
 
+  it('accepts sown and transplanted and rejects an unknown type', () => {
+    const event = {
+      matchedRosterName: 'Tomatoes', linkedProblemRef: null, notes: 'Started tomatoes',
+      eventDate: null, nurseryName: null, variety: null,
+    }
+    expect(ExtractedEventSchema.safeParse({ ...event, eventType: 'planted' }).success).toBe(false)
+    for (const eventType of ['sown', 'transplanted']) {
+      expect(ExtractedEventSchema.parse({ ...event, eventType }).eventType).toBe(eventType)
+    }
+  })
+
   it('accepts all valid eventType values', () => {
-    const types = ['observation', 'problem', 'treatment', 'nursery_pickup', 'harvest', 'lesson', 'general'] as const
+    const types = ['observation', 'problem', 'treatment', 'nursery_pickup', 'harvest', 'lesson', 'general', 'sown', 'transplanted'] as const
     for (const eventType of types) {
       const result = ExtractedEventSchema.parse({
         eventType,
@@ -72,7 +83,7 @@ describe('ExtractedEventSchema', () => {
       items: { properties: { eventType: { enum: string[] } } }
     }
     expect([...events.items.properties.eventType.enum].sort()).toEqual([
-      'general', 'harvest', 'lesson', 'nursery_pickup', 'observation', 'problem', 'treatment',
+      'general', 'harvest', 'lesson', 'nursery_pickup', 'observation', 'problem', 'sown', 'transplanted', 'treatment',
     ])
   })
 
