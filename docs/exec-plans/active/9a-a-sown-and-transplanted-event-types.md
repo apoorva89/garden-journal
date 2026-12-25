@@ -173,6 +173,8 @@ None.
   build steps passed. Playwright passed 342 local checks. Both production-only checks and both
   crop picker checks passed against the static export.
 
+- [x] 2026-12-24 — Extended AC-4 for review B2. Both planting types discard stale problem links, including a treatment edited to transplanted. All 207 unit tests and typecheck passed.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-23 — Local CI-mode Playwright lacked the `serve` executable. Its generated

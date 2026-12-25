@@ -848,18 +848,18 @@ async function reviewFixture(weatherC: number | null = null) {
 it('commitReview writes sown and transplanted cards as crop events', async () => {
   const { db, entry, instance, card, seed, commit } = await reviewFixture()
   await seed([
-    { ...card('seeds', 'sown'), resolvedDate: '2025-12-01' },
-    { ...card('plant'), edits: { eventType: 'transplanted' } },
+    { ...card('seeds', 'sown'), resolvedLinkedProblemId: 'stale', resolvedDate: '2025-12-01' },
+    { ...card('plant', 'treatment'), resolvedLinkedProblemId: 'stale', edits: { eventType: 'transplanted' } },
   ])
   const result = await commit()
   const events = await db.getAll('cropEvents')
   const ids = { entryId: entry.id, cropInstanceId: instance.id }
   expect(events).toHaveLength(2)
   expect(events).toContainEqual(expect.objectContaining({
-    ...ids, type: 'sown', date: '2025-12-01', year: 2025,
+    ...ids, type: 'sown', linkedProblemId: null, date: '2025-12-01', year: 2025,
   }))
   expect(events).toContainEqual(expect.objectContaining({
-    ...ids, type: 'transplanted', date: entry.date, year: 2026,
+    ...ids, type: 'transplanted', linkedProblemId: null, date: entry.date, year: 2026,
   }))
   expect(result?.cropEvents).toHaveLength(2)
   expect(result?.cropEvents).toEqual(expect.arrayContaining(events))
