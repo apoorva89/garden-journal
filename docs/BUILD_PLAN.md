@@ -818,6 +818,7 @@ Done when:
 - Filter button: selecting a type shows only events of that type; "All" shows every event.
 - Empty state: summary and filter suppressed; message shown; header and For next season visible.
 - "For next season" lists the crop's lessons.
+- No "Add planting date" CTA appears in the season summary when no planting event exists — the first box is omitted with no interactive element (CTA is 9a-c scope).
 - Vitest: season summary stat box logic for all 4 scenarios (same-day pickup+transplant, different-day pickup+transplant, from seed, no planting event).
 - E2E: navigation from Crop Type screen, event card content, filter, empty state.
 
@@ -827,11 +828,12 @@ Done when:
 **Decisions:** `DECISIONS.md` D-### (instance picker; to be added).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: two changes from issue #159 — the instance picker in the sync review flow, and the "Add planting date" CTA in the Crop Timeline. No new stores or indexes.
+Scope: two changes from issue #159 — the instance picker in the sync review flow, and the "Add planting date" CTA in the Crop Timeline. One schema change is pre-approved at plan stage (see below).
 
 - **Instance picker** (`app/(tabs)/journal/sync/SyncReview.tsx`): when `resolveInstances` finds multiple instances for a matched crop type + year, do not auto-select. Surface a picker listing each instance (variety, year, source) with a "Create new instance" option alongside the existing `InstanceQuickCreate` path. The zero-instance case keeps its existing `InstanceQuickCreate` gate. The one-instance case keeps auto-selecting.
-- **Source → event type suggestion** (`SyncReview.tsx`): after an instance is selected or created, use its `source` to suggest the event type for planting events — `source: { type: 'seed' }` → suggest `sown`; `source: { type: 'nursery' }` → suggest `nursery_pickup` or `transplanted` per the extracted type. The user can override. No source data is sent to the AI.
-- **"Add planting date" CTA** (`app/crline/page.tsx`): in the season summary, when no `sown`, `transplanted`, or `nursery_pickup` event exists for the instance, replace the omitted first stat box with an "Add planting date" prompt that opens the instance picker / `InstanceQuickCreate` flow.
+- **Source → event type suggestion** (`SyncReview.tsx`): after an instance is selected or created, use its `source` to suggest the event type for planting events — `source: { type: 'seed' }` → suggest `sown`; `source: { type: 'nursery' }` → suggest the extracted type (`nursery_pickup` or `transplanted`). The user can override. No source data is sent to the AI.
+- **"Add planting date" CTA** (`app/crline/page.tsx`): in the season summary, when no `sown`, `transplanted`, or `nursery_pickup` event exists for the instance, replace the omitted first stat box with an "Add planting date" prompt. Tapping it opens a direct date picker that writes a `sown`, `transplanted`, or `nursery_pickup` crop event to `cropEvents` without a journal entry. The event card for this manually-created event shows a graceful fallback instead of a source-entry link.
+- **Schema change — `CropEvent.entryId: string | null`** (`lib/db.ts`) [pre-approved]: manually-created planting events have no journal entry, so `entryId` becomes nullable. This is a stop-and-ask change, pre-approved here so the implementer does not need to stop. The type-assertion test at `lib/__tests__/db.test.ts:714` (which asserts `entryId` as `string`) must be updated in this phase.
 
 Out of scope: the Timeline screen itself (9a-b), Treatment link editing (9a-1).
 
@@ -840,9 +842,10 @@ Done when:
 - One instance for the entry year: auto-selected, no picker shown (no change from today).
 - Two or more instances for the entry year: picker is shown listing each by variety, year and source; Confirm blocked until one is selected or created.
 - "Create new instance" is available from the multi-instance picker, not only from the zero-instance path.
-- Selecting an instance with `source: { type: 'seed' }` suggests `sown` for a planting-type event; `source: { type: 'nursery' }` suggests `nursery_pickup` or `transplanted`. User can override.
-- Season summary shows "Add planting date" prompt when no planting event exists for the instance; prompt opens the picker flow.
-- All existing instance-resolution tests pass.
+- Selecting an instance with `source: { type: 'seed' }` suggests `sown` for a planting-type event; `source: { type: 'nursery' }` suggests the extracted type (`nursery_pickup` or `transplanted`). User can override; the override is reflected in the committed event.
+- Season summary shows "Add planting date" prompt when no planting event exists for the instance; tapping it opens a date picker that writes a planting event directly to `cropEvents` with `entryId: null`.
+- Vitest: `resolveInstances` with 2+ matching instances for the same crop type + year does not auto-select; those events are returned unresolved.
+- `CropEvent.entryId` accepts `null`; the type-assertion test at `lib/__tests__/db.test.ts:714` updated to reflect the nullable field.
 
 ### 9a-1: Edit saved Treatment links
 
