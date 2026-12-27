@@ -175,6 +175,24 @@ None.
 
 - [x] 2026-12-24 — Extended AC-4 for review B2. Both planting types discard stale problem links, including a treatment edited to transplanted. All 207 unit tests and typecheck passed.
 
+- [x] 2026-12-24 — Review round 1. Reviewer A approved at SHA 7f3da2b (zero blocking; two
+  non-blocking: plan §2 "nine expected values" note, enum ordering cosmetic difference). Reviewer B
+  approved at SHA 7f3da2b (zero blocking; three non-blocking: exec plan file not listed in §3,
+  `linkedProblemId` exhaustive-union note, D-129 display guidance stored in a D-entry).
+
+- [x] 2026-12-24/25 — Fix report: all five non-blocking items classified as gaps; no production
+  code changes. AC-4 strengthened in `722bece` to verify both planting types discard stale
+  `linkedProblemId`, including a `treatment` card edited to `transplanted`. All 207 unit tests and
+  typecheck passed.
+
+- [x] 2026-12-27 — Review round 2. Reviewer A re-approved at SHA `722bece` (zero blocking; noted
+  B2 strengthening is legitimate coverage, not a weakening). Reviewer B re-approved at SHA
+  `722bece` (zero blocking, zero non-blocking; all carry-forward items B1–B3 resolved).
+
+- [x] 2026-12-27 — The user verified all three checks on the installed iPhone PWA.
+  Both event types appeared in Edit, both retained the crop picker, and both labels were readable.
+  [Human approval](https://github.com/apoorva89/garden-journal/pull/163#issuecomment-8128944992) covered `722bece`.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-23 — Local CI-mode Playwright lacked the `serve` executable. Its generated
@@ -214,4 +232,72 @@ None.
 
 ## 12. Outcomes & retrospective
 
-Filled in at completion by the retro-writer.
+### What was delivered
+
+AC-1 through AC-7 met. Added `sown` and `transplanted` to `ExtractedEventSchema`'s `eventType`
+enum, the `CropEvent.type` union, and the system prompt. No schema-version bump; existing stored
+records are unaffected. D-129 added to `docs/DECISIONS.md` with the season-summary display ruling
+for 9a-b. Both new types appear in the Edit picker automatically and require a resolved crop
+instance, routed through the existing `else` branch of `commitReview`. Two review rounds; no
+blocking findings.
+
+### What went well
+
+- TDD ordering was clean: test commit `d93f4d3` (all AC checks failing) precedes implementation
+  `668e19e` by nine minutes.
+- Both review rounds had zero blocking items. The phase scope was narrow and the invariant
+  analysis in §5 was complete.
+- AC-7 needed no source change to `EditEvent.tsx` or `SyncReview.tsx` — the picker's generic
+  derivation from `ExtractedEventSchema` was verified end-to-end by the e2e test.
+- All CI gates passed on both submitted SHAs.
+
+### What was harder than expected
+
+- Local CI-mode Playwright hit a missing `serve` executable; the generated `.serve` binary copy
+  also caused ESLint to scan bundled JS (§10). Resolved by moving the binary out of the checkout
+  and using a cached `serve` on PATH.
+- AC-3 and AC-4 passed at runtime but failed type checking before implementation, producing mixed
+  pass/fail results during the red step. This is expected TDD behaviour for enum extensions but
+  could be surprising without the §9 note.
+
+### Process changes
+
+No `PROCESS IMPROVEMENT` entries appear in `.flow/orchestration-breaks.md` for this phase's run.
+
+None.
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- A1 (Reviewer A, round 1 at SHA 7f3da2b): Plan §2 "nine expected values" note — accurate; flagged
+  to prevent future confusion between the 9-value extraction enum and the 8-value `CropEvent.type`
+  union. Resolved by acknowledgment; no action.
+- A2 (Reviewer A, round 1 at SHA 7f3da2b): The fix-agent checked the reported enum ordering difference.
+  The shared values already appear in the same order.
+- B1 (Reviewer B, round 1 at SHA 7f3da2b): Exec plan file not listed in §3 — acknowledged as
+  within existing workflow; living plan updates are expected output. Resolved by acknowledgment.
+- B2 (Reviewer B, round 1 at SHA 7f3da2b): `commitReview` gates `linkedProblemId` via
+  `eventType === 'treatment'` check rather than exhaustive union — not a bug but noted. Resolved by
+  AC-4 strengthening in `722bece`; both new types now asserted to discard stale `linkedProblemId`,
+  including a treatment-edited-to-transplanted card. Confirmed correct by round-2 reviewer A.
+- B3 (Reviewer B, round 1 at SHA 7f3da2b): D-129 "Consequences" paragraph contains 9a-b display
+  spec — unusual placement but explicitly approved in the plan. Resolved by acknowledgment.
+
+**Human calls**
+
+None. Both review rounds ended with agent approval; human accepted without overriding any agent
+recommendation.
+
+**Pre-merge manual testing**
+
+None.
+
+**Verification coverage**
+
+- Reviewer A suggested an optional test for a missing crop instance on the new planting types.
+  The user proceeded to signoff without adding it. Both types use the existing shared guard.
+
+**Improvements and follow-through**
+
+None (no PROCESS IMPROVEMENT entries in `.flow/orchestration-breaks.md` for this run).

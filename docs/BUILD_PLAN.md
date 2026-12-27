@@ -61,7 +61,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
-| 14 | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Not started |
+| — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
 | 15 | 9a-b | Crop Timeline: Timeline screen | 9a-a | Not started |
 | 16 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
 | 17 | 8f-1 | Manual Retry | 8d-5 | Not started |
@@ -757,7 +757,7 @@ The Crop Timeline screen shows the full season for one crop instance. The Care t
 
 ### 9a-a: sown + transplanted event types
 
-**Status:** Not started. **Depends on:** 8e-5.
+**Status:** Done. **Depends on:** 8e-5.
 **Decisions:** `DECISIONS.md` D-129 (sown/transplanted).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
