@@ -78,7 +78,7 @@ export interface CropEvent {
   cropInstanceId: string
   date: string
   year: number
-  type: 'observation' | 'problem' | 'treatment' | 'nursery_pickup' | 'harvest' | 'lesson'
+  type: 'observation' | 'problem' | 'treatment' | 'nursery_pickup' | 'sown' | 'transplanted' | 'harvest' | 'lesson'
   notes: string
   linkedProblemId: string | null
   photos: string[]

@@ -36,7 +36,10 @@ Extraction rules:
 - If a Treatment matches a listed open Problem, suggest its label in linkedProblemRef. If no listed open Problem matches, extract the Treatment with linkedProblemRef set to null.
 - Routine care (watering, scheduled fertilizing, staking) is not extracted unless otherwise noteworthy.
 - Extract at most one event per crop per sentence.
-- Always use "observation" for an event that mentions a crop and fits no more specific type. The more specific types are "problem", "treatment", "nursery_pickup", "harvest", and "lesson".
+- Use "sown" when seeds are placed in soil or trays.
+- Use "nursery_pickup" when collecting a sapling from a nursery.
+- Use "transplanted" when a plant moves to its final outdoor location, whether it is a nursery sapling or an indoor seedling.
+- Always use "observation" for an event that mentions a crop and fits no more specific type. The more specific types are "problem", "treatment", "nursery_pickup", "sown", "transplanted", "harvest", and "lesson".
 - Content that does not concern any specific crop becomes type "general". Use "general" only for content with no specific crop.
 - Notes must be near-verbatim excerpts from the entry text. Do not paraphrase or invent detail.
 - Set nurseryName and variety only when the text explicitly states them; otherwise set both to null.`

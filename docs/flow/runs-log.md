@@ -17,3 +17,4 @@ One line per completed phase run. Added by Step 9.
 | 2026-12-22 | 8e-4f-standalone-treatment-extraction |
 | 2026-12-22 | 8e-5-commit-on-done-unit-1 |
 | 2026-12-23 | 8e-5-commit-on-done-unit-2 |
+| 2026-12-27 | 9a-a-sown-and-transplanted-event-types |

@@ -2337,7 +2337,7 @@ test.describe('Interactive review: crop picker', () => {
   test('crop picker is shown for every event type except general', async ({ page }) => {
     await openReview(page)
     await openEdit(page)
-    for (const type of ['observation', 'problem', 'treatment', 'nursery_pickup', 'harvest', 'lesson']) {
+    for (const type of ['observation', 'problem', 'treatment', 'nursery_pickup', 'harvest', 'lesson', 'sown', 'transplanted']) {
       await eventType(page).selectOption(type)
       await expect(search(page), `crop search for ${type}`).toBeVisible()
     }

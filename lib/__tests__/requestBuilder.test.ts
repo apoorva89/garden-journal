@@ -167,6 +167,22 @@ describe('buildExtractionRequest', () => {
       /^(?!.*\bno\b)(?=.*match)(?=.*open[- ]problem)(?=.*\blabel\b)(?=.*\b(?:suggest|use|set|return)\b)/i))
   })
 
+  it('system prompt distinguishes sown, transplanted, nursery_pickup and observation', () => {
+    const { request } = buildExtractionRequest({
+      entryText: 'Started tomatoes.', entryDate: '2026-03-01', nextSeasonNote: '',
+      roster: [], openProblems: [],
+    })
+    const rules = request.system.split(/[.!?\n]/).map(rule => rule.replace(/["'`]/g, ''))
+    expect.soft(rules).toContainEqual(expect.stringMatching(
+      /\bsown\b(?=.*(?:plac|sow|plant|put|start)).*\bseeds?\b.*\bsoil\b.*\btrays?\b/i))
+    expect.soft(rules).toContainEqual(expect.stringMatching(
+      /\btransplanted\b(?=.*(?:mov|plant(?:ed|ing) out|transfer|set out)).*\b(?:plant|sapling|seedling)s?\b.*\bfinal\b.*\boutdoor\b/i))
+    expect.soft(rules).toContainEqual(expect.stringMatching(
+      /\bnursery_pickup\b.*(?:collect|pick(?:ing|ed)? up).*\b(?:plant|sapling|seedling)s?\b/i))
+    expect.soft(rules).toContainEqual(expect.stringMatching(
+      /\bobservation\b.*\bcrop\b.*no more specific type/i))
+  })
+
   it('system prompt retains routine care and the other extraction rules', () => {
     const { request } = buildExtractionRequest({
       entryText: 'Worked in the garden.',
