@@ -220,3 +220,13 @@ test('filtering to a type with no matching events shows a filtered-empty message
   await expect(message).toHaveCount(0)
   await expectSeason(page)
 })
+
+test('a missing linked problem is distinct from an unlinked treatment', async ({ page }) => {
+  await open(page, [treatments[1]])
+  await expect(cards(page)).toContainText('Problem unavailable')
+})
+
+test('a linked problem without notes still shows a link', async ({ page }) => {
+  await open(page, [{ ...treatments[0], notes: '' }, treatments[1]])
+  await expect(cards(page).filter({ hasText: 'Applied spray' })).toContainText('Problem · No notes')
+})
