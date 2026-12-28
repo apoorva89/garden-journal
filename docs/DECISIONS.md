@@ -1502,3 +1502,28 @@ In 9a-b, show up to four separate season summary boxes using event dates.
 - For crops grown from seed, show Sowed, then Transplanted if present, then First harvest
   and Last harvest.
 - With no planting event, show only the two harvest boxes. With no events, hide the summary.
+
+### D-130 — Crop Timeline season-summary harvest boxes and layout selection
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-27
+**Phase:** 9a-b
+**Context:** D-129 defines the season-summary boxes but is silent on (a) how the two harvest
+boxes render when an instance has planting events but zero or one harvest events, and (b) what
+selects the planting layout when events are missing or do not match the recorded origin.
+**Decision:** When an instance has any events, always render both harvest boxes (`First
+harvest`, `Last harvest`), using `—` for a missing date: a single harvest shows its date as
+`First harvest` and `—` as `Last harvest`; no harvest events shows both as `—`. Origin boxes
+(Sowed/Picked up/Transplanted) are still omitted when their event is absent. The summary is
+hidden only when the instance has zero events. Select the planting layout from the required
+`CropInstance.source.type` — `seed` → Sowed/Transplanted, `nursery` → Picked up/Transplanted —
+never from event presence, with no unknown fallback. Planting events that do not match the
+chosen layout still appear in the timeline event list; only the summary's origin box is
+affected.
+**Alternatives:** Show harvest boxes only when ≥1/≥2 harvest events and suppress the summary
+when the box set is empty — rejected in favour of stable headline dates. Choose the layout from
+event precedence — rejected; `source.type` is the instance's recorded origin and more reliable
+than a possibly-stray event.
+**Consequences:** `lib/timeline/seasonSummary.ts` takes the instance's `source` and its
+`CropEvent[]`. D-129 remains the source of the box definitions; D-130 only refines the
+harvest-box rendering and the layout selection.

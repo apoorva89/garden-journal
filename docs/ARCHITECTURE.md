@@ -33,6 +33,7 @@ The data and logic layer. UI does not appear here.
 |---|---|
 | `lib/db.ts` | IndexedDB schema and all reads and writes. The only module that touches IndexedDB, and the source of truth for stored types. See §3. |
 | `lib/sync.ts` | Sync orchestrator. Runs the weather and extraction steps for unsynced entries and writes the results through `lib/db.ts`. See §4. |
+| `lib/timeline/seasonSummary.ts` | Computes season summary boxes from the instance source and committed events (D-129, D-130). No database or network access. |
 | `lib/review/problemLink.ts` | Defines `ProblemForLink` and groups open Problems by whether they match the selected crop, preserving order within each group (D-124). No DB or network access. |
 | `lib/review/cardState.ts` | Computes effective card values by overlaying edits on the extraction. Derives the stored outcome from status, extracted data and edits via `reviewOutcomeValue` (D-113). Holds the Confirm gate (resolved crop and instance for effective types other than general and lesson, D-094/D-095) and the Done gate. Manual cards (`extracted === null`) also require an event type and non-empty trimmed notes for Confirm (D-122). No DB or network access. |
 | `lib/orchestrator/geocode.ts` | Geocoding client for location search in Settings. Exports `searchLocations`, `reverseGeocode`, and `GeoResult`. |
