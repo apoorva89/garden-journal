@@ -62,7 +62,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
 | 13 | 8e-6 | Photo tags and auto-attach | 8e-1, 8e-5 | Not started |
 | — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
-| 15 | 9a-b | Crop Timeline: Timeline screen | 9a-a | Not started |
+| — | 9a-b | Crop Timeline: Timeline screen | 9a-a | Done |
 | 16 | 9a-c | Crop Timeline: instance picker and planting CTA | 9a-a, 9a-b | Not started |
 | 17 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
 | 18 | 8f-1 | Manual Retry | 8d-5 | Not started |
@@ -780,7 +780,7 @@ Done when:
 
 ### 9a-b: Crop Timeline screen
 
-**Status:** Not started. **Depends on:** 9a-a.
+**Status:** Done. **Depends on:** 9a-a.
 **Decisions:** `DECISIONS.md` D-012, D-121, D-128, D-129 (sown/transplanted; added in 9a-a).
 **Architecture:** `ARCHITECTURE.md` §3.
 
