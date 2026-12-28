@@ -49,6 +49,7 @@ async function seedDb(page: Page, events: CropEvent[]) {
         tx.onabort = () => reject(tx.error)
         tx.oncomplete = () => { db.close(); resolve() }
         tx.objectStore('cropTypes').put(crop)
+        tx.objectStore('cropTypes').put({ ...crop, id: 'pepper', name: 'Pepper' })
         for (const instance of [plant, other]) tx.objectStore('cropInstances').put(instance)
         for (const record of events) tx.objectStore('cropEvents').put(record)
         tx.objectStore('entryPhotos').put({
@@ -229,4 +230,23 @@ test('a missing linked problem is distinct from an unlinked treatment', async ({
 test('a linked problem without notes still shows a link', async ({ page }) => {
   await open(page, [{ ...treatments[0], notes: '' }, treatments[1]])
   await expect(cards(page).filter({ hasText: 'Applied spray' })).toContainText('Problem · No notes')
+})
+
+test('redirects when the stored instance belongs to a different crop', async ({ page }) => {
+  await seedDb(page, season)
+  await page.goto(url(plant.id, 'pepper'))
+  await expect(page).toHaveURL(`${BASE}/crops/`)
+})
+
+test('a failed crop read shows the timeline reload alert', async ({ page }) => {
+  await seedDb(page, season)
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'cropTypes') throw new DOMException('Crop read failed', 'UnknownError')
+      return get.call(this, key)
+    }
+  })
+  await page.goto(url())
+  await expect(page.getByRole('alert').filter({ hasText: 'timeline' })).toHaveText('Couldn’t load the timeline. Please reload.')
 })
