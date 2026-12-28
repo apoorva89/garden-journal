@@ -227,6 +227,24 @@ test('a missing linked problem is distinct from an unlinked treatment', async ({
   await expect(cards(page)).toContainText('Problem unavailable')
 })
 
+test('controlled: missing params redirect to /crops under service-worker control', async ({ page }) => {
+  test.skip(!process.env.CI, 'Service worker only registers in production builds')
+  await seedDb(page, season)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15_000 })
+  for (const path of [url('missing'), url(plant.id, 'missing')]) {
+    await page.goto(path)
+    await expect(page).toHaveURL(`${BASE}/crops/`)
+  }
+})
+
+test('controlled: valid timeline URL loads the timeline under service-worker control', async ({ page }) => {
+  test.skip(!process.env.CI, 'Service worker only registers in production builds')
+  await seedDb(page, season)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15_000 })
+  await page.goto(url())
+  await expect(page.getByTestId('season-summary')).toBeVisible()
+})
+
 test('a linked problem without notes still shows a link', async ({ page }) => {
   await open(page, [{ ...treatments[0], notes: '' }, treatments[1]])
   await expect(cards(page).filter({ hasText: 'Applied spray' })).toContainText('Problem · No notes')
