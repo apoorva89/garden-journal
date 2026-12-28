@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { nanoid } from 'nanoid'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -13,6 +13,7 @@ import {
   getPendingExtractionByEntryId,
   getAllCropTypes,
   getCropEventById,
+  getCropInstanceById,
   getCropInstancesByType,
   savePendingExtraction,
 } from '@/lib/db'
@@ -84,6 +85,8 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const [quickCreateId, setQuickCreateId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  const fetchedInstanceIds = useRef(new Set<string>())
+  const [instancesById, setInstancesById] = useState(() => new Map<string, CropInstance>())
 
   const watchDraftDialog = useCallback((article: HTMLElement | null) => {
     const dialog = article?.querySelector('dialog')
@@ -134,6 +137,29 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
     })
     return () => { cancelled = true }
   }, [id])
+
+  useEffect(() => {
+    const events = data?.extraction.events
+    if (!events) return
+    const idsToFetch = events
+      .map((r) => r.resolvedInstanceId)
+      .filter((id): id is string => id !== null && !fetchedInstanceIds.current.has(id))
+    if (idsToFetch.length === 0) return
+    idsToFetch.forEach((id) => fetchedInstanceIds.current.add(id))
+    let cancelled = false
+    Promise.all(idsToFetch.map((id) => getCropInstanceById(id))).then((fetched) => {
+      if (cancelled) return
+      setInstancesById((prev) => {
+        const next = new Map(prev)
+        for (let i = 0; i < idsToFetch.length; i++) {
+          const inst = fetched[i]
+          if (inst) next.set(idsToFetch[i], inst)
+        }
+        return next
+      })
+    })
+    return () => { cancelled = true }
+  }, [data?.extraction.events])
 
   if (empty) {
     return (
@@ -262,6 +288,9 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         const problem = review.resolvedLinkedProblemId
           ? problemsById.get(review.resolvedLinkedProblemId)
           : undefined
+        const resolvedInstance = review.resolvedInstanceId !== null
+          ? instancesById.get(review.resolvedInstanceId) ?? null
+          : null
         return (
           <article
             key={review.id}
@@ -272,6 +301,9 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
               <span>{cropName}</span>
               <span className="rounded px-1 text-xs bg-weather text-forest">{eventType && formatEventType(eventType)}</span>
             </div>
+            {resolvedInstance && (
+              <p className="text-sm text-muted">{resolvedInstance.variety} · {resolvedInstance.year}</p>
+            )}
             <p>{notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
             <p className="capitalize text-sm text-muted">{review.status}</p>
