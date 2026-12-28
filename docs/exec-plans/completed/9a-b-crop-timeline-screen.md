@@ -232,6 +232,18 @@ None.
 
 - 2026-12-28 — Both new checks failed in Chromium and WebKit (16d4dbb). Excluded Lesson from filter options, added a persistent loading and completion status, and documented the failed-read mock. Lint, typecheck, 214 unit tests, build and 382 production browser checks passed. AC-19 under worker control still awaits a scope decision (#173).
 
+- 2026-12-28 (before 20:41Z UTC) — Reviewer A round 1 (171940be): APPROVED. All 20 ACs verified; TDD order confirmed. Non-blocking: (A1) missing linked problem mislabelled "Unlinked" rather than a distinct unavailable label; (A2) mismatched crop–instance ID redirect branch untested; (A3) failed-read alert has no automated coverage.
+- 2026-12-28 (before 20:41Z UTC) — Reviewer B round 1 (171940be): APPROVED. Non-blocking: (B1) linked problem with empty notes displays "Unlinked" (empty string falsy); (B2) redundant sort in `loadTimeline` vs. `seasonSummary` (reviewer stated no action needed).
+- 2026-12-28 — Human manual verification completed in a Safari browser tab. Navigation, header, season summary (all seed/nursery/harvest permutations), month strip, event cards, filter, empty state, and "For next season" section all checked. Service-worker routing deviation noted: unresolvable params land on /journal instead of /crops.
+- 2026-12-28 — Human Safari follow-up: month strip March–October confirmed legible without horizontal scrolling; overall contrast verified.
+- 2026-12-28 (after 3a6aec3, before 21:00Z UTC) — Reviewer A round 2 (3a6aec3): APPROVED. Confirmed A1/B1 fix credibility via pre-fix source trace, TDD ordering, diagnostic removal from suite, and seed-data isolation. Non-blocking: AC-19 deviation under production service-worker control noted; fix requires out-of-scope worker changes.
+- 2026-12-28 (after 3a6aec3, before 21:00Z UTC) — Reviewer B round 2 (3a6aec3): APPROVED. Non-blocking: (B1) `lesson` offered in event-type filter despite lesson events never appearing in the event list; (B2) IDB prototype mock approach undocumented; (B3) loading state has no accessible ARIA announcement.
+- 2026-12-28 21:24Z UTC — Human scope decision: AC-19 deviation (unresolvable params land on /journal instead of /crops under production service-worker control) accepted for this PR; deferred to issue #173. No routing or service-worker changes requested on this branch.
+- 2026-12-28 (after 22e11c7) — Reviewer A round 3 (22e11c7): BLOCKING. Sole finding: AC-19 not satisfied on the production/PWA path. B1/B3/treatment fixes and TDD evidence confirmed.
+- 2026-12-28 (after 22e11c7) — Reviewer B round 3 (22e11c7): APPROVED. Non-blocking: fix-cycle tests outside the AC table; seedDb widened with pepper crop; AC-19 deviation noted for human merge decision.
+- 2026-12-28 21:26Z UTC — Human authorized bypass of three-approval gate. Reviewer A BLOCKING solely on the AC-19 deviation already deferred to #173; Reviewer B and human APPROVED. Proceeding to retro.
+- 2026-12-28 — CI: deploy passed (8s); test passed (14m 36s, 382 e2e + 214 unit).
+
 ## 10. Surprises & discoveries
 
 - 2026-12-28 — The Safari invalid-URL report reproduces in Chromium and WebKit with a controlling production worker. Both expected /crops/ and received /journal/. The existing AC-19 test passes before worker control. The precache ignores id and _rsc, while timeline URLs contain cropTypeId and instanceId. The root navigation fallback can therefore run before the timeline mounts. Worker changes require separate approval under §6.
@@ -245,6 +257,8 @@ test('controlled navigation to missing timeline records redirects to crops', asy
   await expect(page).toHaveURL(`${BASE}/crops/`)
 })
 ```
+
+- 2026-12-28 — AC-19 routing deviation resolved by human scope decision: `router.replace('/crops')` intercepted by the production service-worker navigation fallback, landing on /journal. Accepted for this PR; deferred to issue #173 for a worker-scope fix. Resolved 2026-12-28.
 
 ## 11. Decision log
 
@@ -376,6 +390,65 @@ test('controlled navigation to missing timeline records redirects to crops', asy
 - 2026-12-27 — Use UTC for calendar date formatting and month arithmetic to avoid local timezone shifts. Extend short spans forward from the first event instead of centring them to keep the start anchored.
 - 2026-12-27 — Load each distinct linked problem once per timeline instead of once per card. Key the view by query string to reset the filter and prevent stale records on navigation. Redirect mismatched crop and instance IDs to crops to avoid combining unrelated records.
 
+- 2026-12-28 — Human accepted the AC-19 on-device routing deviation for this PR: `router.replace('/crops')` lands on /journal instead of /crops under production service-worker control because the navigation fallback intercepts before the timeline mounts. Fix requires worker-scope changes excluded by plan §6. Follow-up issue #173 tracks the worker fix. The implementing agent correctly escalated as NEEDS-HUMAN and did not modify the worker. Reviewer A's round-3 BLOCKING on this point was overridden by the human citing the prior explicit scope acceptance in the PR comment.
+
 ## 12. Outcomes & retrospective
 
-(Filled in at completion by the retro-writer.)
+### What was delivered
+
+A new read-only `/crline` route showing: crop-instance header (name, year/variety subtitle, cover photo or colour placeholder); season-summary stat boxes (up to four, computed from `source.type` and committed events, per D-130); a minimum-three-month strip; committed events oldest-to-newest with a single-select type filter; event cards with type badge, date, notes, Problem chip or Treatment link; base empty state; filtered-empty state; and the "For next season" lessons section. The pure function `lib/timeline/seasonSummary.ts` (covered by seven unit tests, AC-1–7) computes the boxes. D-130 added to `docs/DECISIONS.md`. `ARCHITECTURE.md §2` updated. Follow-up issues: #173 (service-worker redirect), #168 (installed-app AC-17 verification).
+
+### What differed from the plan
+
+- Three edge cases were discovered after reviewer feedback and fixed within §2 scope: (1) missing linked problem displayed "Unlinked" instead of "Problem unavailable"; (2) blank-notes linked problem also collapsed to "Unlinked"; (3) the `lesson` event type was offered in the type filter despite lesson events never appearing in the event list.
+- The service-worker routing deviation for AC-19 (router.replace('/crops') intercepted by the navigation fallback, landing on /journal) was discovered during the fix cycle. A production-only diagnostic commit was added then removed from the passing suite and preserved in §10. The deviation was accepted for this PR and deferred to issue #173.
+
+### What went well
+
+- Pure-function design for `seasonSummary.ts` made all season-summary logic fully unit-testable with no browser setup. All seven AC-1–7 tests passed on first implementation.
+- TDD discipline was clean across both fix rounds: each `test(repro)` commit strictly preceded its `fix` commit in the git log.
+- The implementing agent correctly escalated NEEDS-HUMAN for the service-worker routing deviation and did not attempt an out-of-scope worker change.
+- Reviewer A and B both approved round 1 as APPROVED with only non-blocking items. No blocking issues arose until round 3 (solely the already-human-accepted AC-19 deviation).
+- Both fix rounds resolved all reviewer findings that were within scope.
+
+### What was harder than expected
+
+- The Treatment label edge cases (missing vs. blank-notes vs. null link) required two separate repro-and-fix commits because both non-null states collapsed to "Unlinked" under the original `{problem ? … : 'Unlinked'}` guard, yet each had a distinct correct label.
+- The service-worker routing deviation for AC-19 required a separate diagnostic commit and production-only Playwright setup (waiting for `navigator.serviceWorker.controller`), since the standard suite runs without a controlling worker. The failure only surfaced in that specific environment.
+- The three-approval gate was blocked by Reviewer A on the AC-19 deviation even after the human had explicitly deferred it in a PR comment, requiring a human override at step 7.5. The human scope decision was not surfaced to the final reviewer round, forcing an extra escalation cycle.
+
+### Process changes
+
+1. **`docs/flow/RUNBOOK.md`** — At the reviewer invocation step (Steps 5–6), add an instruction: when a human scope decision has been recorded in the PR comments mid-review (e.g., accepting an AC deviation or deferring to a future issue), pass that decision explicitly to subsequent reviewer invocations alongside the diff. This prevents a reviewer from re-flagging an already-human-accepted deviation as BLOCKING, which otherwise forces a human gate override and an extra escalation cycle.
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- A1/B1 (Treatment label): Missing linked problem and blank-notes linked problem both collapsed to "Unlinked". Reproduced in `12dd5a4`, fixed in `8c02193`. Confirmed resolved by Reviewer A round 2. **VERIFIED**
+- A2 (Mismatch redirect gap): `loadTimeline` redirected on mismatch but no test covered a resolvable-but-mismatched pair. Added in `ed8f70f`. Confirmed by Reviewer A round 2. **VERIFIED**
+- A3 (Failed-read alert gap): No coverage for the `failed` error-path alert. Added in `ed8f70f`. Confirmed by Reviewer A round 2. **VERIFIED**
+- B2-round-1 (Redundant sort): Redundant sort in `loadTimeline` vs. `seasonSummary`. Reviewer stated no action needed. Intentionally declined. **VERIFIED**
+- B1-round-2 (Lesson filter dead UI): `lesson` offered in event-type filter despite never appearing. Reproduced in `16d4dbb`, fixed in `22e11c7`. Confirmed by Reviewer A round 3. **VERIFIED**
+- B2-round-2 (IDB prototype mock undocumented): Comment added in `22e11c7`. **VERIFIED**
+- B3-round-2 (Missing loading ARIA): No accessible announcement when timeline loads. Reproduced in `16d4dbb`, fixed in `22e11c7` with `role="status"`. Confirmed by Reviewer A round 3. **VERIFIED**
+- AC-19 deviation (round-1 non-blocking → round-2 non-blocking → round-3 BLOCKING): `router.replace('/crops')` intercepted under service-worker control, lands on /journal. Human scope decision deferred to #173. Reviewer A round-3 BLOCKING on this point overridden by human. **VERIFIED** (resolved by deferral)
+
+**Human calls**
+
+- 2026-12-28 21:24Z UTC: Human accepted the AC-19 on-device routing deviation and deferred to issue #173. The implementing agent had correctly escalated NEEDS-HUMAN and not modified the worker. Direction: proceed with the known deviation on this branch; fix the worker separately. **VERIFIED** (orchestration-breaks 2026-12-28T21:24:37Z)
+- 2026-12-28 21:26Z UTC: Human explicitly authorized bypass of the three-approval gate when Reviewer A remained BLOCKING solely on the deferred AC-19 deviation. Direction: proceed to Step 8 without a third clean-approval verdict. **VERIFIED** (orchestration-breaks 2026-12-28T21:26:46Z)
+
+**Pre-merge manual testing**
+
+- AC-17 (installed home-screen app): Deferred to #168. 2-line note truncation, month-strip layout, season-summary boxes, and cover photo rendering on the installed PWA are not yet verified.
+
+**Verification coverage**
+
+- AC-19 on-device: Fails under production service-worker control — user lands on /journal instead of /crops. Known deviation accepted at merge; follow-up #173.
+- AC-17 visual: Manual on-device check (installed app) pending; tracked in #168.
+- All other gates passed: deploy (8s), test (14m 36s), 382 e2e and 214 unit tests, lint, typecheck, static export and service-worker build. No skipped or failed CI gates.
+
+**Improvements and follow-through**
+
+1. Process change 1 (`docs/flow/RUNBOOK.md` — surface human scope decisions to reviewer rounds): proposed. Not yet applied or validated.
