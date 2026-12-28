@@ -250,3 +250,16 @@ test('a failed crop read shows the timeline reload alert', async ({ page }) => {
   await page.goto(url())
   await expect(page.getByRole('alert').filter({ hasText: 'timeline' })).toHaveText('Couldn’t load the timeline. Please reload.')
 })
+
+test('event filter excludes crop-level lessons', async ({ page }) => {
+  await open(page, season)
+  await expect(filter(page).locator('option')).toHaveText([
+    'All', 'Observation', 'Problem', 'Treatment', 'Nursery pickup', 'Sown', 'Transplanted', 'Harvest',
+  ])
+})
+
+test('timeline announces when the crop has loaded', async ({ page }) => {
+  await open(page, season)
+  await expect(title(page)).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: crop.name })).toHaveText(`${crop.name} timeline loaded`)
+})
