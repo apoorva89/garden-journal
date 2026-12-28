@@ -91,7 +91,9 @@ function EventCard({ event, problem }: { event: CropEvent; problem?: string }) {
       )}
       {event.type === 'treatment' && (
         <p className="break-words text-sm text-muted">
-          {problem ? <>Problem · <span className="text-forest">{problem}</span></> : 'Unlinked'}
+          {event.linkedProblemId === null ? 'Unlinked' : problem === undefined ? 'Problem unavailable' : (
+            <>Problem · <span className="text-forest">{problem.trim() || 'No notes'}</span></>
+          )}
         </p>
       )}
     </li>
