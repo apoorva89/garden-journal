@@ -230,6 +230,8 @@ None.
 
 - 2026-12-28 — Reproduced A1 and B1 on fresh databases in Chromium and WebKit (12dd5a4), corrected Treatment labels (8c02193), and covered mismatched IDs and read failures (ed8f70f). All 32 production timeline checks passed. Installed-app checks remain separate.
 
+- 2026-12-28 — Both new checks failed in Chromium and WebKit (16d4dbb). Excluded Lesson from filter options, added a persistent loading and completion status, and documented the failed-read mock. Lint, typecheck, 214 unit tests, build and 382 production browser checks passed. AC-19 under worker control still awaits a scope decision (#173).
+
 ## 10. Surprises & discoveries
 
 - 2026-12-28 — The Safari invalid-URL report reproduces in Chromium and WebKit with a controlling production worker. Both expected /crops/ and received /journal/. The existing AC-19 test passes before worker control. The precache ignores id and _rsc, while timeline URLs contain cropTypeId and instanceId. The root navigation fallback can therefore run before the timeline mounts. Worker changes require separate approval under §6.
@@ -245,6 +247,8 @@ test('controlled navigation to missing timeline records redirects to crops', asy
 ```
 
 ## 11. Decision log
+
+- 2026-12-28 — Keep the complete badge label map, but offer only instance event types in the filter. Confirmed lessons are stored on the crop and shown separately.
 
 - 2026-12-28 — Reserve Unlinked for null IDs per §2. Show Problem unavailable for a missing record and Problem · No notes for a present record with blank notes. Keep sorting inside the pure summary so unsorted inputs remain supported.
 

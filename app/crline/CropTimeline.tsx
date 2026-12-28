@@ -15,6 +15,9 @@ const labels: Record<CropEvent['type'], string> = {
   harvest: 'Harvest', lesson: 'Lesson',
 }
 
+// Lessons belong to the crop's For next season section.
+const filterOptions = Object.entries(labels).filter(([type]) => type !== 'lesson')
+
 const PALETTE = [
   '#4A7C4A',
   '#C4623A',
@@ -126,11 +129,16 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
   }, [cropId, instanceId, router])
 
   if (failed) return <p role="alert" className="p-5">Couldn’t load the timeline. Please reload.</p>
-  if (!data) return <p className="min-h-screen bg-cream p-5 text-muted">Loading…</p>
+  const status = (
+    <p role="status" className={data ? 'sr-only' : 'min-h-screen bg-cream p-5 text-muted'}>
+      {data ? `${data.crop.name} timeline loaded` : 'Loading…'}
+    </p>
+  )
+  if (!data) return <>{status}</>
 
   const { crop, instance, photo, events, problems, boxes } = data
   const visible = filter ? events.filter(event => event.type === filter) : events
-  return (
+  const content = (
     <main className="mx-auto min-h-screen max-w-xl space-y-5 bg-cream px-4 py-6 text-ink">
       <button className="text-sm text-forest" onClick={() => router.back()}>← Back</button>
       <header data-testid="timeline-cover" style={{ backgroundColor: colorForKey(crop.name + instance.year) }}
@@ -161,7 +169,7 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
             <select aria-label="Filter by event type" data-testid="event-filter" value={filter}
               onChange={e => setFilter(e.target.value)} className="rounded-xl border border-bone bg-surface p-2">
               <option value="">All</option>
-              {Object.entries(labels).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+              {filterOptions.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
             </select>
           </div>
           {visible.length ? (
@@ -182,4 +190,5 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
       </section>
     </main>
   )
+  return <>{status}{content}</>
 }

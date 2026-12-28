@@ -240,6 +240,8 @@ test('redirects when the stored instance belongs to a different crop', async ({ 
 
 test('a failed crop read shows the timeline reload alert', async ({ page }) => {
   await seedDb(page, season)
+  // Patch only this test page after seeding. idb turns the synchronous throw
+  // into a rejected read, while other stores still use the native method.
   await page.addInitScript(() => {
     const get = IDBObjectStore.prototype.get
     IDBObjectStore.prototype.get = function (key) {
