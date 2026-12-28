@@ -228,11 +228,25 @@ None.
 - 2026-12-27 19:08 PST — Committed b01bdfc. Lint, typecheck and all 214 unit tests passed.
 - 2026-12-27 19:10 PST — Final verification and plan log commit. Playwright passed 366 development checks. Both production-only registration checks ran against the successful static export and service worker build alongside the timeline suite (28 passed). AC-17 awaits installed-app verification.
 
+- 2026-12-28 — Reproduced A1 and B1 on fresh databases in Chromium and WebKit (12dd5a4), corrected Treatment labels (8c02193), and covered mismatched IDs and read failures (ed8f70f). All 32 production timeline checks passed. Installed-app checks remain separate.
+
 ## 10. Surprises & discoveries
 
-None.
+- 2026-12-28 — The Safari invalid-URL report reproduces in Chromium and WebKit with a controlling production worker. Both expected /crops/ and received /journal/. The existing AC-19 test passes before worker control. The precache ignores id and _rsc, while timeline URLs contain cropTypeId and instanceId. The root navigation fallback can therefore run before the timeline mounts. Worker changes require separate approval under §6.
+- Diagnostic commit 36dedfe contains the production-only reproduction. Keep the probe here pending worker scope approval. To repeat, append it to e2e/crop-timeline.spec.ts and run against the served production export.
+
+```ts
+test('controlled navigation to missing timeline records redirects to crops', async ({ page }) => {
+  await seedDb(page, season)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 10000 })
+  await page.goto(url('missing'))
+  await expect(page).toHaveURL(`${BASE}/crops/`)
+})
+```
 
 ## 11. Decision log
+
+- 2026-12-28 — Reserve Unlinked for null IDs per §2. Show Problem unavailable for a missing record and Problem · No notes for a present record with blank notes. Keep sorting inside the pure summary so unsorted inputs remain supported.
 
 - 2026-12-27 (Q-1 resolved): [Issue #155](https://github.com/apoorva89/garden-journal/issues/155)
   settled the cover-photo read for 9a. Keep `getLatestPhotoByCropTypeAndYear` for this

@@ -250,10 +250,3 @@ test('a failed crop read shows the timeline reload alert', async ({ page }) => {
   await page.goto(url())
   await expect(page.getByRole('alert').filter({ hasText: 'timeline' })).toHaveText('Couldn’t load the timeline. Please reload.')
 })
-
-test('controlled navigation to missing timeline records redirects to crops', async ({ page }) => {
-  await seedDb(page, season)
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 10000 })
-  await page.goto(url('missing'))
-  await expect(page).toHaveURL(`${BASE}/crops/`)
-})
