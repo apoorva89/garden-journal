@@ -840,7 +840,7 @@ Out of scope: the Timeline screen itself (9a-b), Treatment link editing (9a-1).
 
 Done when:
 
-- One instance for the entry year: auto-selected, no picker shown (no change from today).
+- One instance for the entry year: auto-selected, no picker shown, but the card displays the resolved instance (variety · year) so the user can see which instance will receive the event.
 - Two or more instances for the entry year: picker is shown listing each by variety, year and source; Confirm blocked until one is selected or created.
 - "Create new instance" is available from the multi-instance picker, not only from the zero-instance path.
 - For both sources and all three planting types, instance selection leaves the event type unchanged without suggestions or warnings. Explicit edits still determine the committed type.

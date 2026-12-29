@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { nanoid } from 'nanoid'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Modal from '@/components/Modal'
+import { missingInstanceCrop, resolvedYear, resolveInstances } from '@/lib/resolveInstances'
 import EditEvent from '@/components/journal/EditEvent'
 import InstanceQuickCreate from '@/components/crops/InstanceQuickCreate'
 import { SYNC_FRAGMENT, useSyncFragment } from '@/components/journal/syncFragment'
@@ -25,44 +27,11 @@ function formatEventType(eventType: string): string {
   return eventType.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 }
 
-function missingInstanceCrop(review: EventReview): string | null {
-  const { eventType } = effectiveEvent(review)
-  return eventType && eventType !== 'general' && eventType !== 'lesson' && review.resolvedInstanceId === null
-    ? review.resolvedCropTypeId
-    : null
-}
-
-function resolvedYear(review: EventReview): number {
-  return Number(review.resolvedDate.slice(0, 4))
-}
-
-function resolveInstances(
-  extraction: PendingExtraction,
-  instances: CropInstance[],
-  cropChange?: { reviewId: string; year: number },
-): PendingExtraction {
-  const ordered = [...instances].sort((a, b) =>
-    Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : Number(a.id > b.id)),
-  )
-  const events = extraction.events.map((review) => {
-    const changedCrop = cropChange?.reviewId === review.id
-    const cropTypeId = missingInstanceCrop(review)
-    if (cropTypeId === null) return review
-    const year = changedCrop ? cropChange.year : resolvedYear(review)
-    const match = ordered.find((instance) =>
-      instance.cropTypeId === cropTypeId && instance.year === year,
-    )
-    return match ? { ...review, resolvedInstanceId: match.id } : review
-  })
-  return events.some((review, index) => review !== extraction.events[index])
-    ? { ...extraction, events }
-    : extraction
-}
-
 interface ReviewData {
   entry: JournalEntry
   extraction: PendingExtraction
   cropTypes: CropType[]
+  instancesByCrop: Map<string, CropInstance[]>
   problemsById: Map<string, CropEvent>
 }
 
@@ -81,6 +50,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
   const [empty, setEmpty] = useState(!id)
   const [loadFailed, setLoadFailed] = useState(false)
   const [editing, setEditing] = useState<{ id: string; draft?: EventReview } | null>(null)
+  const [pickerId, setPickerId] = useState<string | null>(null)
   const [quickCreateId, setQuickCreateId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -113,11 +83,13 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       const problemIds = Array.from(
         new Set(extraction.events.map((r) => r.resolvedLinkedProblemId).filter(Boolean) as string[])
       )
-      const cropIds = new Set(extraction.events.map(missingInstanceCrop).filter((cropId) => cropId !== null))
-      const [cropTypes, problemEntries, instancesByCrop] = await Promise.all([
+      const cropIds = new Set(extraction.events.map((review) =>
+        review.resolvedInstanceId === null ? missingInstanceCrop(review) : review.resolvedCropTypeId,
+      ).filter((cropId) => cropId !== null))
+      const [cropTypes, problemEntries, instanceEntries] = await Promise.all([
         getAllCropTypes(),
         Promise.all(problemIds.map((pid) => getCropEventById(pid))),
-        Promise.all(Array.from(cropIds, (cropId) => getCropInstancesByType(cropId))),
+        Promise.all(Array.from(cropIds, async (cropId) => [cropId, await getCropInstancesByType(cropId)] as const)),
       ])
       if (cancelled) return
       const problemsById = new Map<string, CropEvent>()
@@ -125,9 +97,10 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         const p = problemEntries[i]
         if (p) problemsById.set(problemIds[i], p)
       }
-      const resolved = resolveInstances(extraction, instancesByCrop.flat())
+      const instancesByCrop = new Map(instanceEntries)
+      const resolved = resolveInstances(extraction, instanceEntries.flatMap(([, instances]) => instances))
       if (resolved !== extraction) await savePendingExtraction(resolved)
-      if (!cancelled) setData({ entry, extraction: resolved, cropTypes, problemsById })
+      if (!cancelled) setData({ entry, extraction: resolved, cropTypes, problemsById, instancesByCrop })
     }
     load().catch(() => {
       if (!cancelled) setLoadFailed(true)
@@ -150,7 +123,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
 
   if (!data) return null
 
-  const { entry, extraction, cropTypes, problemsById } = data
+  const { entry, extraction, cropTypes, problemsById, instancesByCrop } = data
   const cropNameById = new Map(cropTypes.map((c) => [c.id, c.name]))
   const entryYear = Number(entry.date.slice(0, 4))
 
@@ -209,12 +182,33 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         ),
       })
       if (status === 'pending') selectResolution(reviewId, false)
-      setData({ entry, extraction: saved, cropTypes, problemsById })
+      setData({ entry, extraction: saved, cropTypes, problemsById, instancesByCrop })
     } catch {
       setSaveFailed(true)
     } finally {
       setSaving(false)
     }
+  }
+
+  async function selectInstance(reviewId: string, instance: CropInstance, created = false) {
+    const updatedInstances = new Map(instancesByCrop)
+    let pending = extraction
+    if (created) {
+      const instances = [...(instancesByCrop.get(instance.cropTypeId) ?? []), instance]
+      updatedInstances.set(instance.cropTypeId, instances)
+      // Other cards can share a first instance, but must choose among multiple matches.
+      pending = resolveInstances(extraction, instances)
+    }
+    const saved = await savePendingExtraction({
+      ...pending,
+      events: pending.events.map((review) =>
+        review.id === reviewId ? { ...review, resolvedInstanceId: instance.id } : review,
+      ),
+    })
+    setData({ entry, extraction: saved, cropTypes, problemsById, instancesByCrop: updatedInstances })
+    setCommitFailed(false)
+    setSaveFailed(false)
+    setQuickCreateId(null)
   }
 
   async function saveEdit(previous: EventReview, edited: EventReview, problem?: CropEvent) {
@@ -227,19 +221,19 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       events: cards.map((review) => review.id === edited.id ? updatedReview : review),
     }
     const cropId = missingInstanceCrop(updatedReview)
-    const resolved = cropId !== null && (cropChanged || missingInstanceCrop(previous) === null)
-      ? resolveInstances(
-        updated,
-        await getCropInstancesByType(cropId),
-        cropChanged ? { reviewId: edited.id, year: entryYear } : undefined,
-      )
-      : updated
+    const updatedInstances = new Map(instancesByCrop)
+    let resolved = updated
+    if (cropId !== null && (cropChanged || missingInstanceCrop(previous) === null)) {
+      const instances = await getCropInstancesByType(cropId)
+      updatedInstances.set(cropId, instances)
+      resolved = resolveInstances(updated, instances, cropChanged ? { reviewId: edited.id, year: entryYear } : undefined)
+    }
     const saved = await savePendingExtraction(resolved)
     setCommitFailed(false)
     selectResolution(edited.id, false)
     const updatedProblems = new Map(problemsById)
     if (problem) updatedProblems.set(problem.id, problem)
-    setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems })
+    setData({ entry, extraction: saved, cropTypes, problemsById: updatedProblems, instancesByCrop: updatedInstances })
     if (cropChanged && quickCreateId === edited.id) setQuickCreateId(null)
     setEditing(null)
   }
@@ -259,6 +253,11 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           ? undefined
           : cropNameById.get(review.resolvedCropTypeId)
         const cropName = resolvedCropName ?? 'General'
+        const cropId = review.resolvedInstanceId === null ? missingInstanceCrop(review) : review.resolvedCropTypeId
+        const instances = cropId === null ? [] : instancesByCrop.get(cropId) ?? []
+        const selected = instances.find((instance) => instance.id === review.resolvedInstanceId)
+        const year = selected?.year ?? resolvedYear(review)
+        const matches = instances.filter((instance) => instance.year === year)
         const problem = review.resolvedLinkedProblemId
           ? problemsById.get(review.resolvedLinkedProblemId)
           : undefined
@@ -286,7 +285,53 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 Mark resolved
               </label>
             )}
-            {missingInstanceCrop(review) !== null && (
+            {selected && <p className="text-sm">{selected.variety} · {selected.year}</p>}
+            {matches.length >= 2 && (
+              <button type="button" className={cardButtonClass} disabled={saving} onClick={() => setPickerId(review.id)}>
+                {selected ? 'Change instance' : 'Choose instance'}
+              </button>
+            )}
+            {pickerId === review.id && (
+              <Modal
+                aria-label="Choose instance"
+                onTouchStart={(event) => event.stopPropagation()}
+                onCancel={() => setPickerId(null)}
+                className="m-auto max-h-[85dvh] w-[90%] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50"
+              >
+                <div className="flex flex-col gap-3">
+                  <h2 className="font-semibold">Choose instance for {cropName}</h2>
+                  {matches.map((instance) => (
+                    <button
+                      key={instance.id}
+                      type="button"
+                      aria-pressed={instance.id === selected?.id}
+                      className="min-h-11 rounded-lg border border-bone px-3 text-left text-sm aria-pressed:bg-forest aria-pressed:text-surface"
+                      onClick={async () => {
+                        setPickerId(null)
+                        setSaving(true)
+                        try {
+                          await selectInstance(review.id, instance)
+                        } catch {
+                          setSaveFailed(true)
+                        } finally {
+                          setSaving(false)
+                        }
+                      }}
+                    >
+                      {instance.variety} · {instance.year} · {instance.source.type === 'seed' ? 'Seed' : 'Nursery'}
+                    </button>
+                  ))}
+                  <button type="button" className={cardButtonClass} onClick={() => {
+                    setPickerId(null)
+                    setQuickCreateId(review.id)
+                  }}>
+                    Create new instance
+                  </button>
+                  <button type="button" className={cardButtonClass} onClick={() => setPickerId(null)}>Cancel</button>
+                </div>
+              </Modal>
+            )}
+            {matches.length === 0 && missingInstanceCrop(review) !== null && (
               <button
                 type="button"
                 className="min-h-11 rounded-lg border border-bone bg-cream px-3 text-left text-sm font-medium disabled:opacity-50"
@@ -300,15 +345,11 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
               <InstanceQuickCreate
                 cropTypeId={review.resolvedCropTypeId}
                 cropName={cropName}
-                year={resolvedYear(review)}
+                year={year}
                 variety={eventType === 'nursery_pickup' ? variety ?? undefined : undefined}
                 nurseryName={eventType === 'nursery_pickup' ? nurseryName ?? undefined : undefined}
                 onCancel={() => setQuickCreateId(null)}
-                onCreated={async (instance) => {
-                  const saved = await savePendingExtraction(resolveInstances(extraction, [instance]))
-                  setData({ entry, extraction: saved, cropTypes, problemsById })
-                  setQuickCreateId(null)
-                }}
+                onCreated={(instance) => selectInstance(review.id, instance, true)}
               />
             )}
             {editing?.id === review.id && (
@@ -367,7 +408,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
         Add missed event
       </button>
       {commitFailed && <p role="alert">Could not save the review. Try again.</p>}
-      {saveFailed && <p role="alert">Could not save the card status. Try again.</p>}
+      {saveFailed && <p role="alert">Could not save the card. Try again.</p>}
       <button
         type="button"
         className="min-h-11 rounded-full bg-leaf px-4 text-sm font-semibold text-surface disabled:opacity-50"
