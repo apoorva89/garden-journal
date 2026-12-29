@@ -345,6 +345,12 @@ None.
 
 ## 9. Progress
 
+- 2026-12-29 — PR #180 non-blocking review. Both stale-ID cases read the instance index
+  once instead of zero times in Chromium (e3563c3). Shared the effective event type check
+  between loading and rendering (de3af84). Added picker write failure and retry coverage
+  (de53c59). All 36 sync-review checks passed across Chromium and WebKit, along with
+  lint, typecheck and 220 unit tests.
+
 - 2026-12-28 21:10 PST — Verified the baseline from test commit 9767518. AC-2 failed
   because the resolver picked a match. Chromium failed 13 review cases, including enabled
   Confirm on ambiguous cards and missing single-instance text. AC-1, AC-3, AC-4 and AC-17 passed.
