@@ -35,6 +35,38 @@ function freshDb() {
   return openGardenDB(new IDBFactory())
 }
 
+// ── createCropInstance ────────────────────────────────────────────────────────
+
+describe('createCropInstance', () => {
+  it('throws when variety is blank', async () => {
+    const db = await freshDb()
+    const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
+    await expect(createCropInstance(
+      { cropTypeId: crop.id, variety: '', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z' },
+      db,
+    )).rejects.toThrow('Variety is required')
+  })
+
+  it('throws when variety is whitespace-only', async () => {
+    const db = await freshDb()
+    const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
+    await expect(createCropInstance(
+      { cropTypeId: crop.id, variety: '   ', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z' },
+      db,
+    )).rejects.toThrow('Variety is required')
+  })
+
+  it('saves and trims surrounding whitespace from a valid variety', async () => {
+    const db = await freshDb()
+    const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
+    const instance = await createCropInstance(
+      { cropTypeId: crop.id, variety: '  Sungold  ', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z' },
+      db,
+    )
+    expect(instance.variety).toBe('Sungold')
+  })
+})
+
 // ── getEntriesByMonth ─────────────────────────────────────────────────────────
 
 describe('getEntriesByMonth', () => {
@@ -782,7 +814,7 @@ describe('getOpenProblemsForLinking', () => {
     const db = await freshDb()
     const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
     const instance = await createCropInstance({
-      cropTypeId: crop.id, variety: '', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
+      cropTypeId: crop.id, variety: 'Test Variety', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
     }, db)
     const add = (cropInstanceId: string, date = '2026-06-01') => createCropEvent({
       entryId: 'entry', cropInstanceId, date, type: 'problem', notes: 'Aphids',
@@ -806,7 +838,7 @@ describe('getOpenProblemsForLinking', () => {
 it('getCropTypeIdsForInstances returns only distinct found IDs and handles empty input', async () => {
   const db = await freshDb()
   const add = (cropTypeId: string) => createCropInstance({
-    cropTypeId, variety: '', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
+    cropTypeId, variety: 'Test Variety', year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
   }, db)
   const tomato = await add('tomato')
   const pea = await add('pea')
@@ -828,7 +860,7 @@ async function reviewFixture(weatherC: number | null = null) {
     name: 'Tomato', lessons: [{ id: 'old', text: 'Start early', createdAt }],
   }, db)
   const instance = await createCropInstance({
-    cropTypeId: crop.id, variety: '', year: 2026, source: { type: 'seed' }, createdAt,
+    cropTypeId: crop.id, variety: 'Test Variety', year: 2026, source: { type: 'seed' }, createdAt,
   }, db)
   function card(id: string, eventType: ExtractedEvent['eventType'] = 'observation'): EventReview {
     const general = eventType === 'general'

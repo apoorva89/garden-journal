@@ -6,7 +6,7 @@ clientsClaim();
 cleanupOutdatedCaches();
 
 precacheAndRoute(self.__WB_MANIFEST, {
-  ignoreURLParametersMatching: [/^id$/, /^_rsc$/],
+  ignoreURLParametersMatching: [/.*/],
 });
 
 const shell = createHandlerBoundToURL(__BASE_PATH__ + '/index.html');

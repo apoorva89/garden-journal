@@ -10,6 +10,7 @@ test('shows empty state when no crops exist', async ({ page }) => {
 test('a saved crop appears in the crops list', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByPlaceholder('e.g. Tomato').fill('Rosemary')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Tuscan Blue')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -22,6 +23,7 @@ test('a saved crop appears in the crops list', async ({ page }) => {
 test('tapping a crop card navigates to the detail page', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByPlaceholder('e.g. Tomato').fill('Lavender')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Hidcote')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -37,6 +39,7 @@ test('tapping a crop card navigates to the detail page', async ({ page }) => {
 test('back button on detail page returns to crops list', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByPlaceholder('e.g. Tomato').fill('Sage')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Common')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
 
@@ -50,6 +53,7 @@ test('detail page shows "No lessons yet" for a newly created crop', async ({ pag
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Chives')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Garlic')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -61,6 +65,7 @@ test('adding a lesson makes it appear in the lessons list', async ({ page }) => 
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Kale')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Lacinato')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -77,6 +82,7 @@ test('cancelling the lesson form does not add the lesson', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Chard')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Rainbow')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -93,6 +99,7 @@ test('lesson save button is disabled until text is entered', async ({ page }) =>
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Spinach')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Bloomsdale')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))

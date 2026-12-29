@@ -33,7 +33,7 @@ export default function InstanceQuickCreate({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || (!created && source === 'nursery' && !nurseryValue.trim())) return
+    if (saving || (!created && (!varietyValue.trim() || (source === 'nursery' && !nurseryValue.trim())))) return
     setSaving(true)
     setError('')
     let instance = created
@@ -75,8 +75,9 @@ export default function InstanceQuickCreate({
             <input type="number" className={inputClass} value={year} readOnly />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Variety (optional)
-            <input className={inputClass} value={varietyValue} onChange={(event) => setVariety(event.target.value)} />
+            Variety
+            <input className={inputClass} value={varietyValue} onChange={(event) => setVariety(event.target.value)} placeholder="e.g. Sungold or Roma" />
+            <span className="text-xs text-muted">Required — helps tell instances apart</span>
           </label>
           <fieldset>
             <legend className="mb-1 text-sm">Source</legend>
@@ -106,7 +107,7 @@ export default function InstanceQuickCreate({
           <button type="button" onClick={onCancel} disabled={saving || !!created} className="min-h-11 flex-1 rounded-full border border-bone text-sm disabled:opacity-50">
             Cancel
           </button>
-          <button type="submit" disabled={saving || (source === 'nursery' && !nurseryValue.trim())} className="min-h-11 flex-1 rounded-full bg-forest text-sm font-semibold text-surface disabled:opacity-50">
+          <button type="submit" disabled={saving || !varietyValue.trim() || (source === 'nursery' && !nurseryValue.trim())} className="min-h-11 flex-1 rounded-full bg-forest text-sm font-semibold text-surface disabled:opacity-50">
             {saving ? 'Saving…' : created ? 'Retry' : 'Create'}
           </button>
         </div>
