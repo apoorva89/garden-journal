@@ -253,4 +253,4 @@ These must not be violated. Coding agents should check this list before writing 
 
 ### iOS viewport
 
-22. All `<input>`, `<select>`, and `<textarea>` elements must render at ≥ 16 px. Never apply `text-sm` or `text-xs` directly to these elements — iOS Safari auto-zooms the viewport on focus and does not restore it on blur. Use `text-base` (1 rem) or larger. `app/globals.css` sets a `@layer base` fallback for elements without an explicit size class, but explicit Tailwind utilities override it, so the rule must be followed in source.
+22. All `<input>`, `<select>`, and `<textarea>` elements must render at ≥ 16 px (1 rem). Never apply `text-sm`, `text-xs`, or any arbitrary size below `1rem` directly to these elements — iOS Safari auto-zooms the viewport on focus and does not restore it on blur. Use `text-base` or larger. `app/globals.css` sets a `@layer base` fallback for elements without an explicit size class, but explicit Tailwind utilities override it, so the rule must be followed in source.
