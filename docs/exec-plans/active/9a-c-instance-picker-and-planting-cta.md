@@ -345,6 +345,16 @@ None.
 
 ## 9. Progress
 
+- 2026-12-28 21:10 PST — Verified the baseline from test commit 9767518. AC-2 failed
+  because the resolver picked a match. Chromium failed 13 review cases, including enabled
+  Confirm on ambiguous cards and missing single-instance text. AC-1, AC-3, AC-4 and AC-17 passed.
+- 2026-12-28 21:12 PST — Extracted the resolver, added the picker and single-match display,
+  and updated the architecture and approved build-plan item. All 32 focused browser checks
+  and 220 unit tests passed. Lint, typecheck, static export and service worker build passed.
+- 2026-12-28 21:14 PST — Committed Unit 1 as c77f345. Playwright passed 412 tests
+  against the development server and all six production-only tests separately against the
+  static export. All Unit 1 ACs passed locally. CI and installed-device checks remain pending.
+
 ## 10. Surprises & discoveries
 
 None.
@@ -650,6 +660,15 @@ None.
   selection while retaining reload and fresh-extraction checks. Keeping the old assertion
   would reject correct behaviour, and removing the test would lose persistence coverage.
   [requires approval: approved by apoorva89, 2026-12-28]
+
+- 2026-12-28 (Unit 1 implementation) — Use the shared Modal inside SyncReview so the
+  picker can be dismissed and hand off to quick-create without stacking dialogs. An inline
+  list would need separate dismissal controls. Keep instances by crop for already resolved
+  cards too, since fetching only unresolved crops loses the display and switch action on
+  reload. Use the selected instance's year when present to preserve the existing entry-year
+  crop edit rule. On creation, pass the full crop list to the resolver before assigning the
+  new ID to the initiating card. Passing only the new instance would silently select it for
+  other cards with multiple matches.
 
 ## 12. Outcomes & retrospective
 
