@@ -374,8 +374,10 @@ export async function getCropInstanceById(id: string, database?: GardenDB): Prom
 }
 
 export async function createCropInstance(data: Omit<CropInstance, 'id'>, database?: GardenDB): Promise<CropInstance> {
+  const trimmedVariety = data.variety.trim()
+  if (!trimmedVariety) throw new Error('Variety is required')
   const d = await resolveDb(database)
-  const record: CropInstance = { ...data, id: nanoid() }
+  const record: CropInstance = { ...data, variety: trimmedVariety, id: nanoid() }
   await d.add('cropInstances', record)
   return record
 }

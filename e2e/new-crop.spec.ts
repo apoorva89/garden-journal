@@ -5,6 +5,7 @@ test('creates a new crop type and lands on the detail page', async ({ page }) =>
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Basil')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Genovese')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
 
@@ -17,6 +18,7 @@ test('typing an exact match links to the existing crop type without creating a d
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Mint')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Spearmint')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -25,6 +27,7 @@ test('typing an exact match links to the existing crop type without creating a d
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('mint')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Peppermint')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -39,6 +42,7 @@ test('selecting a crop from the dropdown links to the existing crop type', async
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Thyme')
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('English')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -48,6 +52,7 @@ test('selecting a crop from the dropdown links to the existing crop type', async
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Thy')
   await page.getByRole('button', { name: 'Thyme' }).click()
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Lemon')
   await page.getByRole('button', { name: 'Grown from seed' }).click()
   await page.getByRole('button', { name: 'Save Crop' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
@@ -68,11 +73,29 @@ test('cancelling returns to the crops list without saving', async ({ page }) => 
   await expect(page.getByText('Tomato')).not.toBeVisible()
 })
 
+test('save button is disabled when variety is blank', async ({ page }) => {
+  await page.goto(`${BASE}/crops/new/`)
+  await page.getByTestId('form-ready').waitFor()
+  await page.getByPlaceholder('e.g. Tomato').fill('Pepper')
+  await page.getByRole('button', { name: 'Grown from seed' }).click()
+  // No variety — save should be disabled
+  await expect(page.getByRole('button', { name: 'Save Crop' })).toBeDisabled()
+
+  // Whitespace-only variety still disabled
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('   ')
+  await expect(page.getByRole('button', { name: 'Save Crop' })).toBeDisabled()
+
+  // Valid variety — enabled
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('California Wonder')
+  await expect(page.getByRole('button', { name: 'Save Crop' })).toBeEnabled()
+})
+
 test('save button is disabled until nursery name is filled', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByTestId('form-ready').waitFor()
   await page.getByPlaceholder('e.g. Tomato').fill('Oregano')
   await page.getByRole('button', { name: /Create/ }).click()
+  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Greek')
   // Source defaults to Nursery — save should be disabled with no nursery name
   await expect(page.getByRole('button', { name: 'Save Crop' })).toBeDisabled()
 

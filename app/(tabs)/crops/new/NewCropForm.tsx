@@ -54,6 +54,7 @@ export default function NewCropForm() {
   const parsedYear = parseInt(year, 10)
   const canSave =
     trimmed.length > 0 &&
+    variety.trim().length > 0 &&
     !isNaN(parsedYear) &&
     (source === 'seed' || nurseryName.trim().length > 0)
 
@@ -145,15 +146,16 @@ export default function NewCropForm() {
           {/* Variety */}
           <div>
             <label className="block text-xs font-medium text-mushroom mb-1 uppercase tracking-wide">
-              Variety <span className="normal-case font-normal">(optional)</span>
+              Variety
             </label>
             <input
               type="text"
               value={variety}
               onChange={(e) => setVariety(e.target.value)}
-              placeholder="e.g. Sungold"
+              placeholder="e.g. Sungold or Roma"
               className="w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-leaf"
             />
+            <p className="mt-1 text-xs text-muted">Required — helps tell instances apart</p>
           </div>
 
           {/* Year */}
