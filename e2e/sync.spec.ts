@@ -1374,6 +1374,8 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(form.getByLabel(/variety/i)).toHaveValue('Sungold')
     await expect(form.getByRole('button', { name: 'Nursery', exact: true, pressed: true })).toBeVisible()
     await expect(form.getByLabel(/nursery name/i)).toHaveValue('New nursery')
+    // Variety is pre-filled so Create should be enabled without any extra input
+    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
   })
 
   test('creating the instance clears the notice, enables Confirm, and stores resolvedInstanceId with no network call', async ({ page }) => {
@@ -1386,6 +1388,7 @@ test.describe('Interactive review: instance resolution', () => {
     })
     const before = await storedTimeline(page)
 
+    await form.getByLabel(/variety/i).fill('Roma')
     await form.getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
 
     await expect(form).toBeHidden()
@@ -1405,6 +1408,7 @@ test.describe('Interactive review: instance resolution', () => {
     await openReview(page, [card])
     const form = await openQuickCreate(page)
 
+    await form.getByLabel(/variety/i).fill('Roma')
     await form.getByRole('button', { name: 'Create', exact: true }).click()
 
     await expect(form.getByRole('alert')).toHaveText('Could not link the instance to the review. Try again.')
@@ -1455,6 +1459,23 @@ test.describe('Interactive review: instance resolution', () => {
       await form.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(form).toBeHidden()
     }
+  })
+
+  test('InstanceQuickCreate create button is disabled when variety is blank and enabled after filling it', async ({ page }) => {
+    await openReview(page, [card])
+    const form = await openQuickCreate(page)
+
+    // Blank variety — create should be disabled
+    await expect(form.getByLabel(/variety/i)).toHaveValue('')
+    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
+
+    // Whitespace-only — still disabled
+    await form.getByLabel(/variety/i).fill('   ')
+    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
+
+    // Valid variety — enabled
+    await form.getByLabel(/variety/i).fill('Roma')
+    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
   })
 
   test('a crop with multiple instances for the year resolves deterministically to the earliest', async ({ page }) => {
@@ -2731,6 +2752,7 @@ test.describe('Interactive review: add missed event', () => {
     await expect(confirm(page)).toBeDisabled()
     expect((await storedEvents(page))[0]).toMatchObject({ resolvedCropTypeId: 'tomato', resolvedInstanceId: null })
     await notice.click()
+    await page.getByRole('dialog').getByLabel(/variety/i).fill('Roma')
     await page.getByRole('dialog').getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
     await expect(notice).toHaveCount(0)
     await expect(confirm(page)).toBeEnabled()
