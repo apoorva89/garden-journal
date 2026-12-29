@@ -15,16 +15,16 @@ const confirm = (page: Page) => card(page).getByRole('button', { name: 'Confirm'
 const picker = (page: Page) => card(page).getByRole('button', { name: /instance|Roma|Cherry|Sungold/i })
 const dialog = (page: Page) => page.getByRole('dialog')
 
-async function openReview(page: Page, instances = [roma, cherry]) {
+async function openReview(page: Page, instances = [roma, cherry], staleType?: 'general' | 'lesson') {
   await page.goto(`${BASE_PATH}/journal/`)
   const date = '2026-06-01'
   const pending: PendingExtraction = {
     entryId: 'entry', createdAt: date + 'T12:00:00Z', usage: null,
     events: [{
-      id: 'card', status: 'pending', resolvedCropTypeId: 'tomato', resolvedInstanceId: null,
+      id: 'card', status: 'pending', resolvedCropTypeId: 'tomato', resolvedInstanceId: staleType ? roma.id : null,
       resolvedDate: date, resolvedLinkedProblemId: null,
       extracted: {
-        eventType: 'sown', matchedRosterName: 'Tomato', notes: 'Tomatoes in bed one',
+        eventType: staleType ?? 'sown', matchedRosterName: 'Tomato', notes: 'Tomatoes in bed one',
         eventDate: null, linkedProblemRef: null, nurseryName: null, variety: null,
       },
     }],
@@ -222,3 +222,18 @@ test('switching from one instance to another leaves the later one resolved acros
   await page.reload()
   await resolution(page, cherry.id)
 })
+
+for (const type of ['general', 'lesson'] as const) {
+  test(`${type} with a stale instance ID skips instance reads`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = IDBIndex.prototype.getAll
+      IDBIndex.prototype.getAll = function (...args) {
+        if (this.objectStore.name === 'cropInstances') performance.mark('instance-read')
+        return original.apply(this, args)
+      }
+    })
+    await openReview(page, [roma, cherry], type)
+    expect(await page.evaluate(() => performance.getEntriesByName('instance-read').length)).toBe(0)
+    await expect(picker(page)).toHaveCount(0)
+  })
+}
