@@ -250,3 +250,7 @@ These must not be violated. Coding agents should check this list before writing 
 ### Modal dialogs
 
 21. Every modal dialog and sheet uses the shared `<Modal>` in `components/Modal.tsx`. It locks background scrolling while open and restores the original page position on close. SchemaGuard replaces the page and is exempt (D-123).
+
+### iOS viewport
+
+22. All `<input>`, `<select>`, and `<textarea>` elements must render at ≥ 16 px. Never apply `text-sm` or `text-xs` directly to these elements — iOS Safari auto-zooms the viewport on focus and does not restore it on blur. Use `text-base` (1 rem) or larger. `app/globals.css` sets a `@layer base` fallback for elements without an explicit size class, but explicit Tailwind utilities override it, so the rule must be followed in source.

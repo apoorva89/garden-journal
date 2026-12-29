@@ -167,7 +167,7 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Events</h2>
             <select aria-label="Filter by event type" data-testid="event-filter" value={filter}
-              onChange={e => setFilter(e.target.value)} className="rounded-xl border border-bone bg-surface p-2">
+              onChange={e => setFilter(e.target.value)} className="rounded-xl border border-bone bg-surface p-2 text-base">
               <option value="">All</option>
               {filterOptions.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
             </select>

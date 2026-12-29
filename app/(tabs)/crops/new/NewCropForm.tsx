@@ -167,7 +167,7 @@ export default function NewCropForm() {
               type="number"
               value={year}
               onChange={(e) => setYear(e.target.value)}
-              className="w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-leaf"
+              className="w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base text-ink focus:outline-none focus:ring-2 focus:ring-leaf"
             />
           </div>
 
@@ -206,7 +206,7 @@ export default function NewCropForm() {
                 value={nurseryName}
                 onChange={(e) => setNurseryName(e.target.value)}
                 placeholder="Nursery name"
-                className="mt-3 w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-leaf"
+                className="mt-3 w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-leaf"
               />
             )}
           </div>
