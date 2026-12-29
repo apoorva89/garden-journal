@@ -1478,21 +1478,29 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
   })
 
-  test('a crop with multiple instances for the year resolves deterministically to the earliest', async ({ page }) => {
+  test('multiple instances require explicit selection on each fresh extraction', async ({ page }) => {
     const earliest = { ...tomatoInstance, id: 'b-earliest' }
-    const tied = { ...earliest, id: 'c-tied' }
-    const later = { ...earliest, id: 'a-later', createdAt: '2026-05-02T12:00:00Z' }
+    const tied = { ...earliest, id: 'c-tied', variety: 'Cherry' }
+    const later = { ...earliest, id: 'a-later', variety: 'Sungold', createdAt: '2026-05-02T12:00:00Z' }
     const instances = [tied, later, earliest]
+    const picker = article(page).getByRole('button', { name: /instance/i })
 
-    await openReview(page, [card], instances)
-    await expectStoredInstanceId(page, card, earliest.id)
+    async function freshExtraction() {
+      await openReview(page, [card], instances)
+      await expect(picker).toBeVisible()
+      await expectStoredInstanceId(page, card, null)
+      await expect(confirm(page)).toBeDisabled()
+    }
+
+    await freshExtraction()
+    await picker.click()
+    await page.getByRole('dialog').getByRole('button', { name: /Sungold/ }).click()
+    await expectStoredInstanceId(page, card, later.id)
+    await expect(confirm(page)).toBeEnabled()
     await page.reload()
     await expect(confirm(page)).toBeEnabled()
-    await expectStoredInstanceId(page, card, earliest.id)
-
-    // Resolve again from a clean extraction to verify the persisted value did not mask a different choice.
-    await openReview(page, [card], instances)
-    await expectStoredInstanceId(page, card, earliest.id)
+    await expectStoredInstanceId(page, card, later.id)
+    await freshExtraction()
   })
 
   test('InstanceQuickCreate locks the page and restores the previous overflow on cancel', async ({ page }) => {

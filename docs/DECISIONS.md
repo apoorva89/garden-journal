@@ -1527,3 +1527,33 @@ than a possibly-stray event.
 **Consequences:** `lib/timeline/seasonSummary.ts` takes the instance's `source` and its
 `CropEvent[]`. D-129 remains the source of the box definitions; D-130 only refines the
 harvest-box rendering and the layout selection.
+
+### D-131 — Review instance picker; instance source shown as context only
+**Type:** Product
+**Status:** Current
+**Date:** 2026-12-28
+**Phase:** 9a-c
+**Context:** When the AI matched an event to a crop type, `resolveInstances` auto-selected the
+earliest instance for that crop type and year, silently picking the wrong one when a crop type
+has several instances in a year (issue #159).
+**Decision:** `resolveInstances` sets `resolvedInstanceId` only when exactly one instance
+matches the card's crop type and year. Two or more matches leave the card unresolved and the
+review shows a picker listing each instance by variety, year and source, with a "Create new
+instance" action; zero matches keep the existing single quick-create gate. When exactly one
+instance matches it is auto-selected with no picker, but the card displays that resolved
+instance's variety and year so the gardener can see which instance will receive the event (issue
+#166 display half); no picker affordance is shown in the single-instance case because there is
+nothing to change to. Confirm stays
+blocked while the instance is unresolved (existing `canConfirm` rule). The instance `source` is
+shown only as selection context to help the user tell instances apart; the review never
+suggests, overrides or warns about the event type based on source. Resolving, selecting,
+switching or creating an instance preserves the extracted type and any explicit Edit override,
+which is what commits. No `source` value and no instance id is ever sent to the AI (invariant
+15).
+**Alternatives:** Keep auto-selecting the earliest instance — rejected, it silently
+mis-associates events. Suggest a planting type from the instance source (silent edit, Edit
+prefill, or an accept/dismiss prompt) — rejected, source is context only with no suggestions,
+warnings or automatic edits. Send `source` to the AI to disambiguate — rejected, source stays
+client-side (issue #159).
+**Consequences:** `resolveInstances` moves to a pure `lib/` module (`lib/resolveInstances.ts`)
+and gains unit tests. `ARCHITECTURE.md §2` gains a row.
