@@ -1,11 +1,15 @@
 import type { CropInstance, EventReview, PendingExtraction } from './db'
 import { effectiveEvent } from './review/cardState'
 
-export function missingInstanceCrop(review: EventReview): string | null {
+export function instanceCrop(review: EventReview): string | null {
   const { eventType } = effectiveEvent(review)
-  return eventType && eventType !== 'general' && eventType !== 'lesson' && review.resolvedInstanceId === null
+  return eventType && eventType !== 'general' && eventType !== 'lesson'
     ? review.resolvedCropTypeId
     : null
+}
+
+export function missingInstanceCrop(review: EventReview): string | null {
+  return review.resolvedInstanceId === null ? instanceCrop(review) : null
 }
 
 export function resolvedYear(review: EventReview): number {

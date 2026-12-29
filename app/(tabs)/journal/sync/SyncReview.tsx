@@ -5,7 +5,7 @@ import { nanoid } from 'nanoid'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/Modal'
-import { missingInstanceCrop, resolvedYear, resolveInstances } from '@/lib/resolveInstances'
+import { instanceCrop, missingInstanceCrop, resolvedYear, resolveInstances } from '@/lib/resolveInstances'
 import EditEvent from '@/components/journal/EditEvent'
 import InstanceQuickCreate from '@/components/crops/InstanceQuickCreate'
 import { SYNC_FRAGMENT, useSyncFragment } from '@/components/journal/syncFragment'
@@ -83,9 +83,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
       const problemIds = Array.from(
         new Set(extraction.events.map((r) => r.resolvedLinkedProblemId).filter(Boolean) as string[])
       )
-      const cropIds = new Set(extraction.events.map((review) =>
-        review.resolvedInstanceId === null ? missingInstanceCrop(review) : review.resolvedCropTypeId,
-      ).filter((cropId) => cropId !== null))
+      const cropIds = new Set(extraction.events.map(instanceCrop).filter((cropId) => cropId !== null))
       const [cropTypes, problemEntries, instanceEntries] = await Promise.all([
         getAllCropTypes(),
         Promise.all(problemIds.map((pid) => getCropEventById(pid))),
@@ -253,7 +251,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
           ? undefined
           : cropNameById.get(review.resolvedCropTypeId)
         const cropName = resolvedCropName ?? 'General'
-        const cropId = review.resolvedInstanceId === null ? missingInstanceCrop(review) : review.resolvedCropTypeId
+        const cropId = instanceCrop(review)
         const instances = cropId === null ? [] : instancesByCrop.get(cropId) ?? []
         const selected = instances.find((instance) => instance.id === review.resolvedInstanceId)
         const year = selected?.year ?? resolvedYear(review)
