@@ -237,3 +237,23 @@ for (const type of ['general', 'lesson'] as const) {
     await expect(picker(page)).toHaveCount(0)
   })
 }
+
+test('failed picker save leaves Confirm blocked and allows retry', async ({ page }) => {
+  await openReview(page)
+  await openPicker(page)
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (storeNames, mode, options) {
+      if (storeNames === 'pendingExtractions' && mode === 'readwrite') {
+        IDBDatabase.prototype.transaction = original
+        throw new DOMException('Injected write failure', 'UnknownError')
+      }
+      return original.call(this, storeNames, mode, options)
+    }
+  })
+  await dialog(page).getByRole('button', { name: /Cherry/ }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not save the card. Try again.' })).toBeVisible()
+  await resolution(page, null)
+  await openPicker(page)
+  await choose(page, cherry)
+})
