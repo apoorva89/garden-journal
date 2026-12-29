@@ -1374,6 +1374,8 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(form.getByLabel(/variety/i)).toHaveValue('Sungold')
     await expect(form.getByRole('button', { name: 'Nursery', exact: true, pressed: true })).toBeVisible()
     await expect(form.getByLabel(/nursery name/i)).toHaveValue('New nursery')
+    // Variety is pre-filled so Create should be enabled without any extra input
+    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
   })
 
   test('creating the instance clears the notice, enables Confirm, and stores resolvedInstanceId with no network call', async ({ page }) => {
