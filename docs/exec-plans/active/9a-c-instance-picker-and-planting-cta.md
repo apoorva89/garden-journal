@@ -176,6 +176,11 @@ built and merged in either order.
   stays unresolved, Confirm blocked), zero-instance, create-from-picker (including that the created
   instance's resolution persists across a reload), and "instance selection never changes the event
   type" flows.
+- `e2e/sync.spec.ts` — update only the earliest-instance test near line 1481 (AC-5, AC-20).
+  Rename it for explicit selection. With multiple matches, assert the picker is visible, the
+  stored instance ID is null and Confirm is disabled. Select a later instance and verify its exact
+  stored ID and enabled Confirm both before and after reload. Open a fresh extraction with the
+  same matches and verify the picker returns, the stored ID is null and Confirm is disabled.
 
 #### docs/
 
@@ -240,7 +245,10 @@ built and merged in either order.
 
 ## 4. Acceptance criteria
 
-Each criterion is a test case. Write the test first and confirm it fails for the right reason.
+Each criterion is a test case. Write and run tests first. AC-1, AC-3, AC-4 and AC-17 cover
+unchanged behaviour. Keep full coverage and accept passing regression tests for these four
+without manufacturing failures. For all other automated criteria, confirm the tests fail for
+the right reason before implementation.
 
 ### Unit 1 — Review instance picker
 
@@ -631,6 +639,17 @@ None.
   D-131 was committed to `docs/DECISIONS.md` in commit 5b463d0 (the finalised text above is the
   record of what was added). D-132 and D-133 follow the normal "copied into `docs/DECISIONS.md` at
   merge" convention (template §11); only D-131 was required earlier, per the build plan.
+
+- 2026-12-28 (Step 4a, §4): Accept initially passing regression tests for AC-1, AC-3, AC-4
+  and AC-17 because the existing behaviour must continue. Forcing failures would misrepresent
+  the baseline, and dropping the tests would lose coverage.
+  [requires approval: approved by apoorva89, 2026-12-28]
+
+- 2026-12-28 (Step 4a, §3): Add only the earliest-instance test in `e2e/sync.spec.ts` to
+  Unit 1. Its automatic choice contradicts D-131. Replace that expectation with explicit
+  selection while retaining reload and fresh-extraction checks. Keeping the old assertion
+  would reject correct behaviour, and removing the test would lose persistence coverage.
+  [requires approval: approved by apoorva89, 2026-12-28]
 
 ## 12. Outcomes & retrospective
 
