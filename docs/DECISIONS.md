@@ -1559,3 +1559,54 @@ warnings or automatic edits. Send `source` to the AI to disambiguate — rejecte
 client-side (issue #159).
 **Consequences:** `resolveInstances` moves to a pure `lib/` module (`lib/resolveInstances.ts`)
 and gains unit tests. `ARCHITECTURE.md §2` gains a row.
+
+### D-132 — Manual planting-date events with a nullable `entryId` and a planting-type selector
+**Type:** Product + Data
+**Status:** Current
+**Date:** 2026-12-28
+**Phase:** 9a-c
+**Context:** The Crop Timeline season summary has no action when an instance has no planting
+event (issue #159). Recording one needs a `CropEvent` that did not come from a journal entry.
+**Decision:** `CropEvent.entryId` becomes `string | null`. When the summary is visible and
+no `sown`, `transplanted`, or `nursery_pickup` event exists, its first stat box offers
+"Add planting date". Manual choices follow D-130 exactly. Seed offers Sown (`sown`, default)
+and Transplanted (`transplanted`). Nursery offers Nursery pickup (`nursery_pickup`, default)
+and Transplanted (`transplanted`). This restriction applies only to manual creation.
+Existing event display and sync review (D-131) are unchanged. On explicit confirm it writes one `CropEvent` directly to
+`cropEvents` with `entryId: null`, the chosen date and type, the instance id, empty notes, a
+null problem link and empty photos. Cancel/dismiss writes nothing. A manually-created event's
+timeline card renders normally with no source-entry link (none exists on the card today). This
+write bypasses the extraction review path but is a deliberate, explicitly-confirmed user create
+action, consistent with invariant 14's intent.
+**Alternatives:** Offering all three types for either source would allow saves with no
+corresponding D-130 origin box. A fixed source default would prevent recording Transplanted.
+Keep `entryId` required
+and synthesise a placeholder entry — rejected, it pollutes the journal. Defer the CTA — rejected,
+it is the 9a-c deliverable.
+**Consequences:** No store or index change and no wipe (see §6). The `by-entryId` index omits
+null-keyed records. `ARCHITECTURE.md §3` `CropEvent.entryId` row notes the nullability.
+
+### D-133 — Shared provisional date-picker component (issue #171)
+**Type:** Technical + Product
+**Status:** Current
+**Date:** 2026-12-28
+**Phase:** 9a-c
+**Context:** The iOS native `<input type="date">` dismisses after a month change, forcing the
+user to reopen it to pick the day (issue #171). The new "Add planting date" CTA must not inherit
+this regression.
+**Decision:** A reusable in-app date-picker component lets the user set day, month and year in
+one interaction, keeps changes provisional until an explicit Confirm, discards them on Dismiss,
+uses no `autoFocus`, and preserves the `interactiveWidget: resizes-visual` viewport behaviour.
+When changing the month or year makes the currently selected day invalid for the destination
+month, the picker adjusts the provisional day to the last valid day of that month (February 28
+or 29 as appropriate) rather than clearing it, blocking Confirm, or closing; it stays open until
+the user explicitly confirms or dismisses. If presented as an overlay or sheet it uses the shared
+`<Modal>` (invariant 21). 9a-c wires it to the Add planting date CTA only.
+**Alternatives:** Reuse the native date input for the CTA — rejected, it reproduces #171 on a
+new surface. Add a third-party date-picker dependency — rejected, no new dependency is
+warranted.
+**Consequences:** The component is built now and reused by the #171 follow-up, which will
+retrofit the existing New Entry date pill and the Entry Detail date edit. That retrofit replaces
+the native picker those surfaces use today and therefore reverses D-044 ("Tapping it opens the
+native date picker"); it requires human approval and is out of scope here. This phase does not
+change D-044, because it adds a new CTA and does not touch the New Entry pill.

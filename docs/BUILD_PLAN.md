@@ -64,7 +64,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | 14 | 8e-6b | Review photo step and Done transaction | 8e-6a | Not started |
 | — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
 | — | 9a-b | Crop Timeline: Timeline screen | 9a-a | Done |
-| 17 | 9a-c | Crop Timeline: instance picker and planting CTA | 9a-a, 9a-b | Not started |
+| — | 9a-c | Crop Timeline: instance picker and planting CTA | 9a-a, 9a-b | Done |
 | 18 | 9a-1 | Edit saved Treatment links | 9a-b | Not started |
 | 19 | 8f-1 | Manual Retry | 8d-5 | Not started |
 | 20 | 10 | Next Season tab | 8e-5 | Not started |
@@ -852,7 +852,7 @@ Done when:
 
 ### 9a-c: Review UI — instance picker and planting CTA
 
-**Status:** Not started. **Depends on:** 9a-a, 9a-b.
+**Status:** Done. **Depends on:** 9a-a, 9a-b.
 **Decisions:** `DECISIONS.md` D-### (instance picker; to be added before exec plan approval, not just before implementation).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 

@@ -74,7 +74,7 @@ export interface JournalEntry {
 
 export interface CropEvent {
   id: string
-  entryId: string
+  entryId: string | null
   cropInstanceId: string
   date: string
   year: number
