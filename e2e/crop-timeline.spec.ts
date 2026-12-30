@@ -337,16 +337,19 @@ async function confirmDate(page: Page, date: string) {
 
 for (const source of [{ type: 'seed' }, { type: 'nursery', name: 'Green Farm' }] as const) {
   test.describe(source.type, () => {
-    test('Add planting date offers all three types with the source default', async ({ page }) => {
+    test('Add planting date offers exactly two types with the source default', async ({ page }) => {
       await seedDb(page, [harvest], source)
       await page.goto(url())
       await showPicker(page)
       const selector = plantingType(page)
-      await expect(selector).toHaveValue(source.type === 'seed' ? 'sown' : 'nursery_pickup')
-      for (const value of ['sown', 'transplanted', 'nursery_pickup']) {
-        await selector.selectOption(value)
-        await expect(selector).toHaveValue(value)
-      }
+      const defaultType = source.type === 'seed' ? 'sown' : 'nursery_pickup'
+      await expect(selector).toHaveValue(defaultType)
+      await expect(selector.locator('option')).toHaveCount(2)
+      await expect(selector.getByRole('option', {
+        name: source.type === 'seed' ? 'Sown' : 'Nursery pickup', exact: true,
+      })).toHaveAttribute('value', defaultType)
+      await selector.selectOption({ label: 'Transplanted' })
+      await expect(selector).toHaveValue('transplanted')
     })
   })
 }
