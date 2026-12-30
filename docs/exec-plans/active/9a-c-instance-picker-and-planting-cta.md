@@ -25,7 +25,7 @@ let the gardener add a planting date directly when no planting event exists: cho
 type and set the date through a custom date picker that keeps changes provisional until an explicit
 confirm (issue #171), writing a `CropEvent` that has no journal entry. This phase touches
 `ARCHITECTURE.md` §2 (a new `lib/` module and a new shared `components/` date picker), §3
-(`CropEvent.entryId` becomes nullable) and §9 (invariants 1, 2, 5, 6, 11, 14, 15, 21). It adds three
+(`CropEvent.entryId` becomes nullable) and §9 (invariants 1, 2, 5, 6, 11, 14, 15, 21, 22). It adds three
 decisions to `docs/DECISIONS.md`: D-131 (review instance picker, source shown as context only),
 D-132 (manual planting-date events with a nullable `entryId` and a planting-type selector) and
 D-133 (shared provisional date-picker component). The broader #171 fix for the existing New Entry
@@ -100,7 +100,10 @@ D-044 and needs human approval.
   `createCropEvent` with `entryId: null`, the chosen date, the chosen type, the instance's id as
   `cropInstanceId`, empty notes, `linkedProblemId: null`, and empty `photos`. Cancel/dismiss writes
   nothing. After the write the timeline reloads so the new event appears and the CTA is replaced by
-  the origin stat box.
+  the origin stat box. The CTA lives **inside the season summary**, which 9a-b renders only when the
+  instance has at least one event; when the instance has **no events at all** the shipped 9a-b empty
+  state ("No events yet…") renders unchanged and no "Add planting date" CTA appears anywhere on the
+  screen (delegated empty-timeline decision, §11; the empty-timeline backfill is out of scope below).
 - **Date picker (issue #171):** the Add planting date control uses a custom, in-app date picker —
   not the native `<input type="date">` — so the user can adjust day, month and year in one
   interaction. Changing month or year keeps the picker open for day selection; the date stays
@@ -134,6 +137,11 @@ D-044 and needs human approval.
 - A real source-entry link on timeline cards. None exists today; see §2. This phase does not add one.
 - Editing or deleting a manually-created planting event after creation. Not planned (build plan
   "Open to-dos": editing committed events beyond their dates is 12b only).
+- Adding a planting date from a **completely empty** timeline (an instance with zero events). The CTA
+  lives in the season summary, which 9a-b suppresses in the empty state; surfacing an add-planting
+  action there would redesign the shipped 9a-b empty state and raise empty-state layout questions this
+  phase does not cover. It is a possible future enhancement, to be designed with the 9a-b empty state,
+  not part of this phase (delegated empty-timeline decision, §11).
 
 ## 3. Files
 
@@ -232,9 +240,15 @@ built and merged in either order.
 #### e2e/
 
 - `e2e/crop-timeline.spec.ts` — **update** the existing 9a-b test `no Add planting date CTA when no
-  planting event` (it asserts the CTA is absent; that behaviour is reversed in this phase) and add
-  the CTA-shown, type-default, date-picker-behaviour, invalid-day-clamps-to-last-valid-day, write,
-  and no-CTA-when-planting-event-exists cases.
+  planting event` (it seeds an instance with a harvest but no planting event; that CTA-absent
+  assertion is reversed in this phase — the CTA now appears) and add the CTA-shown, type-default,
+  date-picker-behaviour, invalid-day-clamps-to-last-valid-day, write, no-CTA-when-planting-event-exists,
+  and **zero-events empty-state no-CTA** cases. The write case (AC-12) asserts the stored `CropEvent`
+  has `entryId: null`, the chosen date and type, `cropInstanceId`, empty `notes`, `linkedProblemId:
+  null`, and empty `photos`. The zero-events case (AC-26) seeds an instance with no events, asserts the
+  9a-b empty-state message renders, and asserts no "Add planting date" CTA appears **anywhere on the
+  page** (not only inside the season summary), so a CTA rendered outside the season-summary conditional
+  would fail.
 
 #### docs/
 
@@ -276,13 +290,15 @@ the right reason before implementation.
 | AC-9  | `CropEvent.entryId` is typed `string \| null`, and `createCropEvent`'s input accepts `entryId: string \| null`; the existing `createCropEvent stores entryId and photo references` test reflects the nullable field. | unit | `db.test.ts` › `createCropEvent stores entryId and photo references` |
 | AC-10 | For an instance that has events but no `sown`, `transplanted`, or `nursery_pickup` event, the season summary shows an interactive "Add planting date" control in place of the omitted first stat box. | e2e | `crop-timeline.spec.ts` › `shows Add planting date when no planting event exists` |
 | AC-11 | Add planting date offers all three planting types (`sown`, `transplanted`, `nursery_pickup`), defaulting to `sown` for a `seed`-source instance and `nursery_pickup` for a `nursery`-source instance. | e2e | `crop-timeline.spec.ts` › `Add planting date offers all three types with the source default` |
-| AC-12 | Activating "Add planting date", choosing a date and a planting type, and confirming writes exactly one `CropEvent` to `cropEvents` with `entryId: null`, the chosen date and type, and the instance's id as `cropInstanceId`; the new event then appears in the timeline event list and renders without error, and the CTA is replaced by the origin stat box. | e2e | `crop-timeline.spec.ts` › `Add planting date writes a planting event with a null entryId` |
+| AC-12 | Activating "Add planting date", choosing a date and a planting type, and confirming writes exactly one `CropEvent` to `cropEvents` with `entryId: null`, the chosen date and type, the instance's id as `cropInstanceId`, empty `notes`, `linkedProblemId: null`, and empty `photos` (the full stored record §2 specifies); the new event then appears in the timeline event list and renders without error, and the CTA is replaced by the origin stat box. | e2e | `crop-timeline.spec.ts` › `Add planting date writes a planting event with a null entryId` |
 | AC-13 | In Add planting date, changing month or year keeps the picker open for day selection; Confirm applies the complete valid date; Dismiss discards the pending changes and writes no `CropEvent`. Covered for a short month (February) and a leap-year date. | e2e | `crop-timeline.spec.ts` › `Add planting date keeps the picker open across month and year changes` |
 | AC-24 | In Add planting date, selecting a day that does not exist in the destination month and then changing to that month or year adjusts the provisional day to the last valid day of that month, without clearing the day, blocking Confirm, or closing the picker: day 31 → February becomes the 28th in a non-leap year and the 29th in a leap year; day 29 in February of a non-leap year becomes the 28th; day 31 → April becomes the 30th. Confirming then writes a `CropEvent` with that adjusted (valid) date. | e2e | `crop-timeline.spec.ts` › `Add planting date clamps an invalid day to the last valid day of the destination month` |
 | AC-14 | For an instance that already has a planting event (`sown`, `transplanted`, or `nursery_pickup`), no "Add planting date" control is shown. | e2e | `crop-timeline.spec.ts` › `no Add planting date when a planting event exists` |
 | AC-15 | On the installed home-screen app, the event card for a manually-created planting event (`entryId: null`) renders a graceful fallback: it displays the type badge, date and notes normally with no broken or empty source-entry affordance. | manual | On-device (installed home-screen app): verify the `entryId: null` planting event card renders cleanly. |
 | AC-16 | On iPhone in the installed PWA and separately in Safari (#171): in Add planting date, change the month, then the day, without the picker reopening; Confirm applies the date and Cancel discards it; the picker takes no autofocus and the keyboard/viewport behaviour (`interactiveWidget: resizes-visual`) is unchanged. | manual | On-device (installed PWA and Safari): verify month→day in one interaction, confirm/cancel, no autofocus, viewport preserved. |
 | AC-18 | `getCropEventsByEntryId(entryId)` returns only the `cropEvents` whose `entryId` equals the queried id and never returns a manually-created `CropEvent` whose `entryId` is `null`, when the store holds both entry-linked and null-`entryId` events. | unit | `db.test.ts` › `getCropEventsByEntryId excludes events with a null entryId` |
+| AC-25 | With "Add planting date" open, every date picker and planting-type selector form control renders at a computed `font-size` of at least 16px (invariant 22), asserted following the #181 `e2e/input-font-size.spec.ts` computed-font-size pattern. | e2e | `crop-timeline.spec.ts` › `Add planting date controls render at >= 16px font-size` |
+| AC-26 | For an instance with **no events at all**, the Crop Timeline shows the 9a-b empty-state message ("No events yet…") and **no** "Add planting date" CTA appears anywhere on the page — the CTA renders only inside the season summary, which is suppressed in the empty state (delegated empty-timeline decision, §11). This asserts CTA absence anywhere on the page, not only inside the season summary, so a CTA rendered at the component's top level would fail. | e2e | `crop-timeline.spec.ts` › `no Add planting date CTA on an empty timeline` |
 
 ## 5. Invariant check (ARCHITECTURE §9)
 
@@ -296,6 +312,7 @@ the right reason before implementation.
 | 14. Nothing reaches `cropEvents`, `generalNotes`, or `CropType.lessons` until the user confirms that card. | yes | The review path still commits only through `commitReview` on Done. The CTA is a separate, deliberate manual-create action, not an extraction card; it writes to `cropEvents` only after the user's explicit date-picker Confirm, so no unconfirmed extraction content is written. The invariant's intent (nothing committed without explicit user confirmation) holds. | AC-12 (write happens only after the user confirms the date); AC-13 (Dismiss writes nothing); code review of the write trigger. |
 | 15. The model never sees database IDs. `matchedRosterName` is a name and `linkedProblemRef` is an ephemeral label; app code resolves both after parsing. | yes | The instance `source` is displayed in the picker as context only and is held in component state; no `source` value and no instance id is sent to the AI. No request-building code is touched. | Code review; no new network path; no extraction-spec change (§6). |
 | 21. Every modal dialog and sheet uses the shared `<Modal>` in `components/Modal.tsx`. It locks background scrolling while open and restores the original page position on close. SchemaGuard replaces the page and is exempt (D-123). | yes | The multi-instance picker and the custom date picker, if implemented as a dialog or sheet, use `<Modal>`; `InstanceQuickCreate` (reused) already uses `<Modal>`. An inline non-overlay control is not a modal and is exempt. | Code review of both new controls. |
+| 22. All `<input>`, `<select>`, and `<textarea>` elements must render at ≥ 16 px (1 rem). Never apply `text-sm`, `text-xs`, or any arbitrary size below `1rem` directly to these elements — iOS Safari auto-zooms the viewport on focus and does not restore it on blur. Use `text-base` or larger. `app/globals.css` sets a `@layer base` fallback for elements without an explicit size class, but explicit Tailwind utilities override it, so the rule must be followed in source. | yes | Unit 2's `components/DatePicker.tsx` and the "Add planting date" planting-type selector render form controls at `text-base`/≥1rem, applying no `text-sm`/`text-xs`/sub-`1rem` class to any `<input>`/`<select>`/`<textarea>` and relying on the `app/globals.css` `@layer base` fallback only where no explicit size class is set. No file scope change: the controls live in `components/DatePicker.tsx` and `app/crline/CropTimeline.tsx` (or the optional `app/crline/AddPlantingDate.tsx`) already listed in §3. | Code review of the date picker and planting-type selector controls, plus a computed font-size check following the #181 `e2e/input-font-size.spec.ts` pattern — asserting computed `font-size` ≥ 16px on the date picker and planting-type selector controls — added to the existing Unit 2 `e2e/crop-timeline.spec.ts` suite (no new file), covered by AC-25. AC-16 exercises the viewport behaviour on-device. |
 
 Adds a field derived from another field: no. `CropEvent.entryId` is set directly (to a real entry
 id on commit, or `null` on manual create); it is not derived from another field, so the
@@ -361,9 +378,72 @@ None.
   against the development server and all six production-only tests separately against the
   static export. All Unit 1 ACs passed locally. CI and installed-device checks remain pending.
 
+- 2026-12-29 — Reviewer A round 1 (SHA 0be7957): APPROVED. Two non-blocking findings:
+  (NB1) the picker-select write-failure `catch` branch had no test; (NB2) `general`/`lesson`
+  cards with a stale non-null `resolvedInstanceId` could trigger an extra instance fetch —
+  harmless, but noted.
+
+- 2026-12-29 — Reviewer B round 1 (SHA 0be7957): APPROVED. No findings.
+
+- 2026-12-29 — Manual on-device checks (SHA 0be7957): all five Unit 1 checks completed on
+  the installed iPhone PWA and in Safari. No device issues reported.
+
+- 2026-12-29 — Fix round: (1) NB1 addressed — picker write-failure test added covering the
+  error message, blocked Confirm, unchanged persisted selection, and successful retry
+  (de53c59). (2) NB2 addressed — clean-database Chromium repro tests written for both
+  stale-ID cases (e3563c3), failing with Expected: 0 / Received: 1 before the fix; instance
+  loading and rendering routed through `instanceCrop`, which excludes general/lesson card
+  types regardless of `resolvedInstanceId` state; the old loader included already resolved
+  (stale `resolvedInstanceId`) general/lesson records (de3af84). Progress recorded in 13221a6. All 220
+  unit tests and 36 sync-review tests passed; full E2E suite and production build not rerun
+  (noted in fix report).
+
+- 2026-12-29 — Reviewer A round 2 (SHA 13221a6): triggered by HEAD change (new commits
+  de53c59/e3563c3/de3af84), not deferred tests. APPROVED. One non-blocking note: (NB1-R2)
+  create-path save failure after `InstanceQuickCreate` creates an instance is a pre-existing
+  concern; answered by the existing child handler and zero-match path browser test, not a
+  verified defect.
+
+- 2026-12-29 — Reviewer B round 2 (SHA 13221a6): APPROVED. One non-blocking finding:
+  (NB1-B2) `onCreated` callback `selectInstance` failure handling — concern answered by
+  existing child handler in `InstanceQuickCreate.tsx:39–55`; not a verified defect.
+
+- 2026-12-29 — Codex verification (SHA 13221a6, before re-review): production build and all
+  426 browser tests passed locally against the static export; results reported via PR comment
+  https://github.com/apoorva89/garden-journal/pull/180#issuecomment-8198801518. CI passed both
+  jobs on 13221a6. `InstanceQuickCreate.tsx:39–55` awaits `onCreated`, catches failure, and
+  retains the created instance for Retry; existing `e2e/sync.spec.ts:1406` covers the error,
+  retry, original ID, and unchanged instance list.
+
+- 2026-12-29 — Human (SHA 13221a6): manual checks completed; chose to address optional
+  findings. APPROVED.
+
 ## 10. Surprises & discoveries
 
-None.
+- 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan
+  was approved (2026-12-28) and after Unit 1 merged (PR #180):
+  - **New invariant 22 (iOS viewport), added by PR #181 (323c210):** every `<input>`, `<select>`,
+    and `<textarea>` must render at ≥ 16 px (1 rem); `text-sm`, `text-xs`, or any size below
+    `1rem` is forbidden on these elements because iOS Safari auto-zooms on focus. Unit 2's
+    `components/DatePicker.tsx` and the "Add planting date" planting-type selector render form
+    controls, so the phase now touches this invariant, which did not exist at approval. The
+    contract change adding invariant 22 to §1 and §5 was approved by the human (apoorva89,
+    2026-12-29) and is now applied — §1 and §5 list invariants 1, 2, 5, 6, 11, 14, 15, 21, 22; the
+    approval is recorded in §11. #181 also added `text-base` to the
+    existing CropTimeline filter `<select>` and a `@layer base input/select/textarea { font-size:
+    1rem }` fallback in `app/globals.css` — the fallback helps but explicit utilities override it,
+    so the ≥1rem rule must still be followed in Unit 2's source.
+  - **`lib/resolveInstances.ts` now exists** (created by Unit 1), as §3 Unit 1 anticipated. No
+    effect on Unit 2; the units remain independently buildable per §3.
+  - **Line-number drift (informational; §3/§4 reference these by test name):** in
+    `lib/__tests__/db.test.ts`, `createCropEvent stores entryId and photo references` (named in §3
+    and AC-9) is now at line 745 (plan text says 713), and the existing `getCropEventsByEntryId
+    returns events for the entry and excludes others` is at line 757. In `e2e/crop-timeline.spec.ts`
+    the test `no Add planting date CTA when no planting event` that §3 says to reverse is at line
+    179. `CropEvent.entryId` is at `lib/db.ts:77`; `createCropEvent` at `lib/db.ts:470` and still
+    takes `Omit<CropEvent, 'id' | 'year' | 'resolved'>`, so it accepts `null` once the field widens
+    exactly as §2 states. Season-summary logic (`lib/timeline/seasonSummary.ts`) is unchanged, so
+    the §2/§3 "CTA in place of the omitted first stat box" placement still holds.
 
 ## 11. Decision log
 
@@ -676,6 +756,183 @@ None.
   new ID to the initiating card. Passing only the new instance would silently select it for
   other cards with multiple matches.
 
+- 2026-12-29 (Unit 2 review — invariant 22 newly relevant): PR #181 (323c210), merged after this
+  plan was approved on 2026-12-28, added ARCHITECTURE §9 invariant 22 — every `<input>`,
+  `<select>`, and `<textarea>` must render at ≥ 16 px (1 rem), never `text-sm`/`text-xs`/any size
+  below `1rem`, because iOS Safari auto-zooms the viewport on focus and does not restore it on
+  blur. Unit 2's `components/DatePicker.tsx` and the "Add planting date" planting-type selector
+  render form controls, so the phase now touches this invariant. **Contract change (applied):** add
+  invariant 22 to the §5 table — Touched: yes; How held: the date picker and planting-type selector
+  render all form controls at `text-base`/≥1rem, relying on the `app/globals.css` `@layer base`
+  fallback only where no explicit size class is set; Test or check: code review of the new controls
+  plus a computed font-size check following the #181 `e2e/input-font-size.spec.ts` pattern, added to
+  the existing Unit 2 `e2e/crop-timeline.spec.ts` suite with no new file — and add invariant 22 to
+  §1's invariant list. Reason: the invariant did not exist at approval and is directly relevant to
+  the new form controls; AC-16 already exercises the viewport behaviour this invariant protects, but
+  §5 must list every invariant the phase touches and a code-review/font-size check is cheaper than
+  relying on the manual check alone. This departs from the approved §1–8 (it changes the §5/§1
+  invariant set), so it was marked [requires approval]; the human approved it on 2026-12-29 and the
+  §1 and §5 edits are now applied, adding no file beyond §3's list. Alternatives: leave §5/§1
+  unchanged and rely on AC-16's manual viewport check only — rejected, §5 must enumerate every
+  touched invariant and a regression-catching check is warranted. [requires approval: approved by
+  apoorva89, 2026-12-29]
+
+- 2026-12-29 (Unit 2, plan review — AC-25 added for invariant 22): the plan review found that §5's
+  invariant 22 row commits to an automated e2e computed-font-size check in
+  `e2e/crop-timeline.spec.ts`, but §4 had no AC anchoring it, leaving the test-writer with no
+  criterion and Reviewer A with a test and no criterion to verify against. Fixed: AC-25 added to §4
+  Unit 2 — an e2e criterion asserting that every date picker and planting-type selector form
+  control, with "Add planting date" open, renders at a computed `font-size` ≥ 16px, following the
+  #181 `e2e/input-font-size.spec.ts` pattern, in the existing `e2e/crop-timeline.spec.ts` suite (no
+  new file). §5's invariant 22 "Test or check" cell now cross-references AC-25. Reason: the template
+  requires every planned test to have a matching §4 criterion; this test was already committed in §5
+  but unanchored. This adds an acceptance criterion to §4, so it departs from the approved §1–8 and
+  requires approval; the human approved it on 2026-12-29. It adds no new file, store, index, or
+  dependency — the check lives in the `e2e/crop-timeline.spec.ts` suite already listed in §3.
+  Alternatives: drop the font-size e2e check from §5 and rely on code review plus AC-16's manual
+  viewport check only — rejected, a regression-catching automated check is warranted and §5 already
+  commits to it. [requires approval: approved by apoorva89, 2026-12-29]
+
+- 2026-12-29 (Unit 2, plan review MgY5Ew — two AC-completeness findings; empty-timeline decision
+  delegated to the plan-writer):
+  - **Delegation recorded.** The human reviewed the plan and ruled "Let the plan writer decide. Pass
+    on the findings," delegating to the plan-writer the decision on whether "Add planting date" is
+    available when an instance has **zero events** (an empty timeline), and directing that both
+    findings be addressed in the plan with AC-12's stored fields asserted and explicit test coverage
+    for the chosen empty-timeline behaviour. Implementation and commit were explicitly excluded.
+  - **Finding 1 — AC-12 stored fields (addressed).** AC-12 asserted only `entryId: null`, the chosen
+    date and type, and `cropInstanceId`, but §2 also specifies the write stores empty `notes`,
+    `linkedProblemId: null`, and empty `photos`. AC-12's observable behaviour now asserts those three
+    additional fields on the stored `CropEvent`, and the §3 Unit 2 e2e bullet names the field
+    assertions, so an implementation that populated `notes` or `linkedProblemId` would fail. This adds
+    assertions for outputs already specified in the approved §2, aligning the AC to the contract.
+  - **Finding 2 / delegated decision — empty-timeline behaviour (Option A chosen).** Decision: "Add
+    planting date" is available **only when the season summary renders** — i.e. when the instance has
+    at least one event but no `sown`/`transplanted`/`nursery_pickup` event. When the instance has **no
+    events at all**, the shipped 9a-b empty state ("No events yet…") renders unchanged and no CTA
+    appears anywhere on the screen. Both options were evaluated independently:
+    - *Option A (CTA not shown on an empty timeline) — chosen.* The approved §2 anchors the CTA "in the
+      season summary… in place of the omitted first stat box," and the build plan 9a-c entry places it
+      "in the first stat box" of the season summary. 9a-b (shipped) renders the season summary only
+      when the instance has ≥1 event (`seasonSummary` returns no boxes and the component shows the
+      empty state when `events.length === 0`) and deliberately directs the gardener to the
+      journal→sync→review pipeline ("Events appear after you sync and review a journal entry"). Keeping
+      the CTA inside the season summary honours the approved scope and the build-plan placement and
+      leaves the shipped 9a-b empty-state design untouched. The CTA's purpose — backfilling the missing
+      planting anchor on an already-active timeline — is fully served.
+    - *Option B (CTA shown on an empty timeline) — rejected.* It reads the product goal ("add a
+      planting date when no planting event exists") to include the zero-event case, which is
+      defensible, but it requires rendering the CTA outside the season-summary conditional, in the 9a-b
+      empty-state branch. That changes a shipped phase's empty-state design (where the CTA sits relative
+      to "No events yet," whether the message still shows), raises empty-state layout questions this
+      plan does not cover, and exceeds the approved §2 scope. The zero-event backfill is recorded in §2
+      Out of scope as a possible future enhancement, to be designed with the 9a-b empty state rather
+      than folded into this review-fix phase.
+    Coverage: AC-26 (e2e) added to §4 Unit 2 — for a zero-event instance the empty-state message renders
+    and no "Add planting date" CTA appears **anywhere on the page** (not only inside the season summary),
+    so a CTA rendered at the component's top level would fail; the §3 Unit 2 e2e bullet names this case,
+    and §2's CTA bullet and Out of scope now state the empty-timeline behaviour explicitly so the
+    implementer keeps the CTA inside the season-summary conditional. Reason: resolves the ambiguity the
+    reviewer flagged and gives the test-writer a criterion for the boundary — the empty-state test at
+    line 151 only asserted `summary(page).toHaveCount(0)` and did not check the CTA, and the reversed
+    line-179 test (now CTA-shown) no longer provides CTA-absence coverage.
+  Adding AC-26 to §4 and clarifying §2 depart from the approved §1–8, so this entry is marked requiring
+  approval; the human delegated the decision in this review session and directed the coverage, which is
+  the approval basis recorded here. No new file, store, index, dependency, or invariant: AC-26 lives in
+  the existing `e2e/crop-timeline.spec.ts` already listed in §3, and AC-12's strengthening adds only
+  assertions for §2-specified outputs. Unit 1 history, the retrospective, the Approved line, and all
+  prior approvals are preserved.
+  [requires approval: approved by apoorva89, 2026-12-29]
+
+- 2026-12-29 — apoorva89 approved the revised Unit 2 plan including AC-12, AC-25 and AC-26
+  and directed the workflow to proceed without another plan review.
+
 ## 12. Outcomes & retrospective
 
-To be filled in at completion by the retro-writer.
+### What was delivered
+
+Unit 1 of phase 9a-c: the review instance picker and issue #166 single-instance display.
+`resolveInstances` was extracted to `lib/resolveInstances.ts` as a pure, unit-tested module
+with the multi-instance rule (two or more matches leaves the card unresolved; one match
+auto-selects; zero matches unchanged). `SyncReview.tsx` gained an instance picker for
+multi-match cards (variety, year, source listed; "Create new instance" action; selection and
+creation both persist via `savePendingExtraction`; picker stays accessible after a first
+selection for switching). Single-match cards now display the resolved instance's variety and
+year with no picker affordance. D-131 was committed to `docs/DECISIONS.md`; D-132 and D-133 are drafted in §11 and
+committed on Unit 2 merge.
+`ARCHITECTURE.md` and `BUILD_PLAN.md` were updated per plan. All 13 Unit 1 ACs (AC-1 through
+AC-7, AC-17, AC-19 through AC-23) passed. CI `test` and `deploy` gates passed on the head SHA
+(13221a6). Both reviewers approved with no blocking findings across two review rounds.
+
+Unit 2 (Add planting date CTA, `CropEvent.entryId` nullable, custom date picker) is a
+separate PR, per the approved two-unit split (§3).
+
+### What differed from the plan
+
+A post-review fix round was required because two round-1 non-blocking findings (NB1 and NB2)
+were addressed, changing HEAD. Reviewer A NB2 (general/lesson cards with a stale
+`resolvedInstanceId` could trigger an extra instance fetch) was treated as a defect: a repro
+test was written and the fix routed both instance loading and rendering through `instanceCrop`,
+which excludes general/lesson card types entirely — the old loader had included already
+resolved (stale `resolvedInstanceId`) general/lesson records. The fix report deferred the
+full E2E suite and production build; Codex ran both before re-review and reported results via
+PR comment (SHA 13221a6); CI also passed both jobs on 13221a6.
+
+### What went well
+
+- TDD ordering was clean: test commit `9767518` precedes source `c77f345`; repro `e3563c3`
+  precedes fix `de3af84`. §9 records each baseline failure before the passing commit.
+- Both reviewer rounds found no blocking items. The fix round was focused and contained.
+- Extracting `resolveInstances` to a pure `lib/` module achieved its goal: AC-1/2/3
+  exercised the multi-instance rule in full isolation without a browser.
+- Reusing `savePendingExtraction` for both select and create paths kept persistence unified
+  and prevented the create-path persistence gap that AC-22 was designed to catch.
+- CI passed both `test` and `deploy` jobs on the head SHA (13221a6).
+
+### What was harder than expected
+
+- The `instanceCrop` vs `missingInstanceCrop` gate for instance loading was subtle.
+  `instanceCrop` (no `resolvedInstanceId` check) is correct for loading because
+  already-resolved cards still need their instances in state for the picker and display, but
+  it also loaded instances for general/lesson cards with a stale `resolvedInstanceId`.
+  Reviewer A caught this in NB2; the repro confirmed it in Chromium.
+- Two review rounds were required because the round-1 fixes changed HEAD (commits de53c59,
+  e3563c3, de3af84), not because tests were deferred. Codex ran the full E2E suite and
+  production build before re-review and reported results via PR comment; CI also passed on
+  13221a6.
+
+### Process changes
+
+None. No `PROCESS IMPROVEMENT` entries appear in the orchestration-breaks log for this
+phase's run (2026-12-28T21:53:21Z).
+
+### Follow-up issues
+
+- Issue #171 stays open: retrofitting the custom date picker onto the existing New Entry date
+  pill and Entry Detail date edit reverses D-044 and requires human approval (§2 out of scope).
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- NB1 (Reviewer A round 1): picker-select write-failure `catch` branch untested — resolved in `de53c59` (added test covering error message, blocked Confirm, unchanged selection, retry).
+- NB2 (Reviewer A round 1): general/lesson cards with stale `resolvedInstanceId` trigger extra instance fetch — resolved in `e3563c3` (repro) + `de3af84` (fix); both repro cases failed `Expected: 0 / Received: 1` before the fix.
+- NB1-B2 (Reviewer B round 2): `onCreated` callback `selectInstance` failure handling — concern answered by existing child handler in `InstanceQuickCreate.tsx:39–55`; Codex verification comment confirmed the await and catch with Retry. Not a verified defect.
+- NB1-R2 (Reviewer A round 2): create-path save failure after `InstanceQuickCreate` creates an instance — concern answered by existing child handler and zero-match path browser test; `e2e/sync.spec.ts:1406` covers the create-path error, retry, and unchanged instance list. Not a verified defect.
+
+**Human calls**
+
+- Codex ran 426 browser tests and production build locally after the fix report deferred them, before re-review; results reported via PR comment https://github.com/apoorva89/garden-journal/pull/180#issuecomment-8198801518. CI also passed both jobs on 13221a6.
+
+**Pre-merge manual testing**
+
+- AC-15 and AC-16 are Unit 2 manual checks; deferred to Unit 2 PR (correctly absent from this PR).
+- Five Unit 1 manual checks completed on the installed iPhone PWA and in Safari for 0be7957 (human comment). No issues. **VERIFIED**
+
+**Verification coverage**
+
+- Full E2E suite and production build were not rerun by the fix agent after `de3af84`/`de53c59` — **INFERRED** low risk; the `instanceCrop` refactor narrows which cards read instances and non-general/lesson paths in `sync.spec.ts` are unaffected. Codex ran 426 browser tests and production build before re-review (PR comment SHA 13221a6); CI `test` and `deploy` gates passed on 13221a6.
+
+**Improvements and follow-through**
+
+None proposed this phase.
