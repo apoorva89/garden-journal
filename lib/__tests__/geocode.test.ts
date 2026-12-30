@@ -44,6 +44,11 @@ describe('searchLocations', () => {
     mockOk({})
     expect(await searchLocations('Seattle')).toEqual([])
   })
+
+  it('returns [] when a result item has an invalid shape', async () => {
+    mockOk({ results: [{ name: 42, latitude: 'not-a-number', longitude: 0 }] })
+    expect(await searchLocations('Bad')).toEqual([])
+  })
 })
 
 // ── reverseGeocode ────────────────────────────────────────────────────────────
