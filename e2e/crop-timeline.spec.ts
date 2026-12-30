@@ -31,7 +31,7 @@ const treatments = [
   event('trim', 'treatment', '2026-05-03', 'Pruned stems'),
 ]
 
-async function seedDb(page: Page, events: CropEvent[]) {
+async function seedDb(page: Page, events: CropEvent[], source = plant.source) {
   await page.goto(`${BASE}/crops/`)
   await expect(page.getByText('No crops yet')).toBeVisible()
   await page.evaluate(({ crop, plant, other, events, createdAt }) => {
@@ -58,7 +58,7 @@ async function seedDb(page: Page, events: CropEvent[]) {
         })
       }
     })
-  }, { crop, plant, other, events, createdAt })
+  }, { crop, plant: { ...plant, source }, other, events, createdAt })
 }
 
 function url(instanceId = plant.id, cropTypeId = crop.id) {
@@ -176,12 +176,15 @@ test('month strip spans first-to-last with a minimum of three months', async ({ 
   expect(names(await strip(page).innerText())).toEqual(['mar', 'apr', 'may', 'jun', 'jul'])
 })
 
-test('no Add planting date CTA when no planting event', async ({ page }) => {
+test('shows Add planting date when no planting event exists', async ({ page }) => {
   await open(page, [harvest])
   await expect(summary(page).getByText('First harvest')).toBeVisible()
   await expect(summary(page).getByText('Last harvest')).toBeVisible()
-  await expect(summary(page).getByText(/Sowed|Picked up|Transplanted|Add planting date/i)).toHaveCount(0)
-  await expect(summary(page).locator('button, a, [role=button], [role=link], [aria-label="Add planting date"]')).toHaveCount(0)
+  await expect(summary(page).getByText(/Sowed|Picked up|Transplanted/i)).toHaveCount(0)
+  const action = summary(page).getByRole('button', { name: 'Add planting date' })
+  await expect(action).toBeVisible()
+  await expect(action).toBeEnabled()
+  await expect(summary(page).locator(':scope > *').first()).toContainText('Add planting date')
 })
 
 test('linked and unlinked treatments both appear', async ({ page }) => {
@@ -282,4 +285,157 @@ test('timeline announces when the crop has loaded', async ({ page }) => {
   await open(page, season)
   await expect(title(page)).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: crop.name })).toHaveText(`${crop.name} timeline loaded`)
+})
+
+const addPlanting = (page: Page) => page.getByRole('button', { name: /add planting date/i })
+const plantingType = (page: Page) => page.getByRole('combobox', { name: /planting type/i })
+const day = (page: Page) => page.getByRole('combobox', { name: /day/i })
+const month = (page: Page) => page.getByRole('combobox', { name: /month/i })
+const year = (page: Page) => page.getByRole('combobox', { name: /year/i })
+const confirm = (page: Page) => page.getByRole('button', { name: /^confirm$/i })
+
+async function showPicker(page: Page) {
+  await expect(summary(page)).toBeVisible()
+  await expect(addPlanting(page)).toBeVisible()
+  await addPlanting(page).click()
+  await expect(day(page)).toBeVisible()
+}
+
+async function chooseDate(page: Page, yyyy: string, monthName: string, dd: string) {
+  await year(page).selectOption({ label: yyyy })
+  await expect(day(page)).toBeVisible()
+  await month(page).selectOption({ label: monthName })
+  await expect(day(page)).toBeVisible()
+  await day(page).selectOption({ label: dd })
+}
+
+async function storedEvents(page: Page) {
+  return page.evaluate(() => new Promise<CropEvent[]>((resolve, reject) => {
+    const request = indexedDB.open('garden-journal', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const read = db.transaction('cropEvents').objectStore('cropEvents').getAll()
+      read.onerror = () => reject(read.error)
+      read.onsuccess = () => resolve(read.result)
+      db.close()
+    }
+  }))
+}
+
+async function confirmDate(page: Page, date: string) {
+  await expect(confirm(page)).toBeEnabled()
+  await confirm(page).click()
+  await expect(cards(page)).toHaveCount(2)
+  const records = await storedEvents(page)
+  expect(records).toHaveLength(2)
+  expect(records).toContainEqual(harvest)
+  const added = records.find(record => record.id !== harvest.id)
+  expect(added).toMatchObject({ date, cropInstanceId: plant.id })
+  return added
+}
+
+for (const source of [{ type: 'seed' }, { type: 'nursery', name: 'Green Farm' }] as const) {
+  test.describe(source.type, () => {
+    test('Add planting date offers all three types with the source default', async ({ page }) => {
+      await seedDb(page, [harvest], source)
+      await page.goto(url())
+      await showPicker(page)
+      const selector = plantingType(page)
+      await expect(selector).toHaveValue(source.type === 'seed' ? 'sown' : 'nursery_pickup')
+      for (const value of ['sown', 'transplanted', 'nursery_pickup']) {
+        await selector.selectOption(value)
+        await expect(selector).toHaveValue(value)
+      }
+    })
+  })
+}
+
+test('Add planting date writes a planting event with a null entryId', async ({ page }) => {
+  await open(page, [harvest])
+  await showPicker(page)
+  await chooseDate(page, '2026', 'April', '17')
+  await plantingType(page).selectOption('transplanted')
+  const added = await confirmDate(page, '2026-04-17')
+  expect(added).toMatchObject({
+    entryId: null, type: 'transplanted', notes: '', linkedProblemId: null, photos: [],
+  })
+  const card = cards(page).filter({ hasText: 'Transplanted' })
+  await expect(card).toBeVisible()
+  await expect(card.locator('time')).toHaveAttribute('datetime', '2026-04-17')
+  await expect(summary(page)).toContainText(/Transplanted\s*Apr 17/)
+  await expect(addPlanting(page)).toHaveCount(0)
+})
+
+test('Add planting date keeps the picker open across month and year changes', async ({ page }) => {
+  await open(page, [harvest])
+  await showPicker(page)
+  const original = await Promise.all([year(page), month(page), day(page)].map(el => el.inputValue()))
+  await chooseDate(page, '2025', 'February', '28')
+  await expect(confirm(page)).toBeEnabled()
+  expect(await storedEvents(page)).toEqual([harvest])
+  await page.getByRole('button', { name: /^(cancel|dismiss)$/i }).click()
+  await expect(day(page)).toBeHidden()
+  expect(await storedEvents(page)).toEqual([harvest])
+  await showPicker(page)
+  await expect(year(page)).toHaveValue(original[0])
+  await expect(month(page)).toHaveValue(original[1])
+  await expect(day(page)).toHaveValue(original[2])
+  await chooseDate(page, '2024', 'February', '29')
+  expect(await storedEvents(page)).toEqual([harvest])
+  await confirmDate(page, '2024-02-29')
+})
+
+for (const [yyyy, start, dd, destination, expected] of [
+  ['2025', 'January', '31', 'February', '2025-02-28'],
+  ['2024', 'January', '31', 'February', '2024-02-29'],
+  ['2024', 'February', '29', '2025', '2025-02-28'],
+  ['2026', 'March', '31', 'April', '2026-04-30'],
+]) {
+  test.describe(`${start} ${dd} to ${expected}`, () => {
+    test('Add planting date clamps an invalid day to the last valid day of the destination month', async ({ page }) => {
+      await open(page, [harvest])
+      await showPicker(page)
+      await chooseDate(page, yyyy, start, dd)
+      const control = start === 'February' ? year(page) : month(page)
+      await control.selectOption({ label: destination })
+      await expect(day(page)).toBeVisible()
+      await expect(day(page).locator('option:checked')).toHaveText(expected.slice(-2))
+      await confirmDate(page, expected)
+    })
+  })
+}
+
+async function expectNoPlantingAction(page: Page) {
+  await expect(page.getByText(/add planting date/i)).toHaveCount(0)
+  await expect(addPlanting(page)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /add planting date/i })).toHaveCount(0)
+}
+
+for (const type of ['sown', 'transplanted', 'nursery_pickup'] as const) {
+  test.describe(type, () => {
+    test('no Add planting date when a planting event exists', async ({ page }) => {
+      await open(page, [{ ...pickup, type }])
+      await expect(summary(page)).toBeVisible()
+      await expect(cards(page)).toHaveCount(1)
+      await expectNoPlantingAction(page)
+    })
+  })
+}
+
+test('Add planting date controls render at >= 16px font-size', async ({ page }) => {
+  await open(page, [harvest])
+  await showPicker(page)
+  for (const control of [day(page), month(page), year(page), plantingType(page)]) {
+    await expect(control).toBeVisible()
+    const size = await control.evaluate(node => parseFloat(getComputedStyle(node).fontSize))
+    expect(size).toBeGreaterThanOrEqual(16)
+  }
+})
+
+test('no Add planting date CTA on an empty timeline', async ({ page }) => {
+  await open(page, [])
+  await expect(page.getByText(empty)).toBeVisible()
+  await expect(summary(page)).toHaveCount(0)
+  await expectNoPlantingAction(page)
 })

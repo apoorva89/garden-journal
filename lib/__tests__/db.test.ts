@@ -742,9 +742,15 @@ it('createCropEvent stores and retrieves sown and transplanted events', async ()
   }
 })
 
+it('createCropEvent stores a null entryId', async () => {
+  const db = await freshDb()
+  const event = await createCropEvent({ ...cropEventInput, type: 'sown', entryId: null }, db)
+  expect(await getCropEventById(event.id, db)).toHaveProperty('entryId', null)
+})
+
 it('createCropEvent stores entryId and photo references', async () => {
-  expectTypeOf<CropEvent>().toHaveProperty('entryId').toEqualTypeOf<string>()
-  expectTypeOf<Parameters<typeof createCropEvent>[0]>().toHaveProperty('entryId').toEqualTypeOf<string>()
+  expectTypeOf<CropEvent>().toHaveProperty('entryId').toEqualTypeOf<string | null>()
+  expectTypeOf<Parameters<typeof createCropEvent>[0]>().toHaveProperty('entryId').toEqualTypeOf<string | null>()
   const db = await freshDb()
   const photos = ['photo-1', 'photo-2']
   const event = await createCropEvent({ ...cropEventInput, photos }, db)
@@ -1043,4 +1049,14 @@ it('a failed write in commitReview rolls back every write in the transaction', a
   const stored = await db.get('journalEntries', entry.id)
   expect(stored).toEqual(entry)
   expect(stored).not.toHaveProperty('extractionReviewedAt')
+})
+
+it('getCropEventsByEntryId excludes events with a null entryId', async () => {
+  const db = await freshDb()
+  const linked = await createCropEvent(cropEventInput, db)
+  const manual = await createCropEvent({ ...cropEventInput, entryId: null, type: 'sown' }, db)
+  const other = await createCropEvent({ ...cropEventInput, entryId: 'entry-2' }, db)
+  expect(await getCropEventById(manual.id, db)).toHaveProperty('entryId', null)
+  expect(await gardenDb.getCropEventsByEntryId(cropEventInput.entryId, db)).toEqual([linked])
+  expect(await gardenDb.getCropEventsByEntryId('entry-2', db)).toEqual([other])
 })
