@@ -584,7 +584,7 @@ Done when:
 **Decisions:** `DECISIONS.md` D-### (instance `label`/`variety` split; `['cropTypeId', 'label', 'year']` unique index — to be numbered before exec plan approval).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: one schema version bump introducing `label` on `cropInstance`, making `variety` optional, and enforcing uniqueness. Requires a database wipe (`DECISIONS.md` D-034).
+Scope: schema changes introducing `label` on `cropInstance`, making `variety` optional, and enforcing uniqueness. No migration needed — wipe the DB before running this phase (D-034, not in production yet).
 
 - **Schema (`lib/db.ts`):** add `label` as a required free-text field on `cropInstance`; make `variety` optional. `variety: string` → `label: string; variety?: string`. Add a compound unique index on `['cropTypeId', 'label', 'year']`.
 - **Forms:** `NewCropForm` and `InstanceQuickCreate` — `label` required, `variety` an optional second field. Both catch `ConstraintError` from the unique index and surface a readable message ("You already have a [crop] labeled '[label]' for [year]"). For `InstanceQuickCreate`, a constraint error must leave the review card unresolved and the picker open — it must not close the flow or lose card state.
@@ -609,7 +609,7 @@ Done when:
 **Decisions:** `DECISIONS.md` D-### (remove entry-level crop-type tagging; instance-scoped cover photo read; required new index; `photo` event type — to be numbered before exec plan approval).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: one schema version bump bundling the remaining structural changes, plus the DB-layer and UI changes those changes force. Requires a database wipe (`DECISIONS.md` D-034).
+Scope: schema changes plus the DB-layer and UI changes those changes force. No migration needed — wipe the DB before running this phase (D-034, not in production yet).
 
 - **Schema (`lib/db.ts`):** remove `EntryPhoto.cropTypeIds` and the `by-cropTypeId` multiEntry index on `entryPhotos`; add `'photo'` to the `CropEvent.type` string union.
 - **Remove "Tag crops" UI** from the new-entry screen and the entry detail view; remove any dead code that wrote `cropTypeIds`.
