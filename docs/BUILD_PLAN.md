@@ -588,7 +588,7 @@ Scope: one schema version bump introducing `label` on `cropInstance`, making `va
 
 - **Schema (`lib/db.ts`):** add `label` as a required free-text field on `cropInstance`; make `variety` optional. `variety: string` → `label: string; variety?: string`. Add a compound unique index on `['cropTypeId', 'label', 'year']`.
 - **Forms:** `NewCropForm` and `InstanceQuickCreate` — `label` required, `variety` an optional second field. Both catch `ConstraintError` from the unique index and surface a readable message ("You already have a [crop] labeled '[label]' for [year]"). For `InstanceQuickCreate`, a constraint error must leave the review card unresolved and the picker open — it must not close the flow or lose card state.
-- **Display updates (9a-c sites):** `SyncReview.tsx` lines 286 and 319, `CropDetail.tsx` line 201, `CropTimeline.tsx` line 188 — `instance.variety` → `instance.label`; the guard on `CropTimeline.tsx` line 188 is removable since `label` is always present.
+- **Display updates (9a-c sites):** grep `instance.variety` in `SyncReview.tsx` (two sites), `CropDetail.tsx` (one site), and `CropTimeline.tsx` (one guarded site, guard removable since `label` is always present) — replace each with `instance.label`.
 - **Validation:** the non-blank validation from PR #178 moves from `variety` to `label`.
 
 Out of scope: photo data model changes (8e-6b), review photo step (8e-6c).
@@ -600,7 +600,7 @@ Done when:
 - Creating two instances with the same `cropTypeId`, `label` and `year` throws a `ConstraintError`; creating with any of the three differing succeeds.
 - `NewCropForm` and `InstanceQuickCreate` require `label` and treat `variety` as an optional second field.
 - A `ConstraintError` in `InstanceQuickCreate` shows the message, leaves the review card unresolved, and keeps the picker open.
-- `SyncReview.tsx`, `CropDetail.tsx`, and `CropTimeline.tsx` display `instance.label`; the guarded access on `CropTimeline.tsx` line 188 is gone.
+- `SyncReview.tsx`, `CropDetail.tsx`, and `CropTimeline.tsx` display `instance.label`; the guarded `instance.variety` access in `CropTimeline.tsx` is gone.
 - All tests pass. App builds with no type errors.
 
 ### 8e-6b: Photo data model and cover photo rederival
@@ -613,7 +613,7 @@ Scope: one schema version bump bundling the remaining structural changes, plus t
 
 - **Schema (`lib/db.ts`):** remove `EntryPhoto.cropTypeIds` and the `by-cropTypeId` multiEntry index on `entryPhotos`; add `'photo'` to the `CropEvent.type` string union.
 - **Remove "Tag crops" UI** from the new-entry screen and the entry detail view; remove any dead code that wrote `cropTypeIds`.
-- **Rederive `getLatestPhotoByCropType`** (used by the crops grid): walk the crop type's instances, walk their `cropEvents` newest-first, return the first `EntryPhoto` from a non-empty `photos` array, or null. A new index to support this read path is **required** — the previous `by-cropTypeId` index on `entryPhotos` is gone. The exec plan must include dedicated design time for the index shape; this is not a variation on existing patterns. After this phase the crops grid shows colour swatches for all crops until 8e-6c's Done transaction populates photos; this is correct and expected.
+- **Rederive `getLatestPhotoByCropType`** (used by the crops grid): walk the crop type's instances, walk their `cropEvents` newest-first, return the first `EntryPhoto` from a non-empty `photos` array, or null. A new index to support this read path is **required** — the previous `by-cropTypeId` index on `entryPhotos` is gone. This traversal is multi-hop in a way nothing else in the app currently does; the index shape must be designed and approved in the exec plan before implementation begins, not deferred to the implementer. After this phase the crops grid shows colour swatches for all crops until 8e-6c's Done transaction populates photos; this is correct and expected.
 - **New `getLatestPhotoByInstance(instanceId)`**: walk `cropEvents` for the instance newest-first (via the existing `by-cropInstanceId` index), return the first `EntryPhoto` from a non-empty `photos` array, or null.
 - **Replace `getLatestPhotoByCropTypeAndYear`** with `getLatestPhotoByInstance` at both call sites: the Crop Timeline header (`app/crline/CropTimeline.tsx`) and instance cards on the crop detail page (`app/(tabs)/crops/detail/CropDetail.tsx`). Both show a colour swatch for any instance with no photo-carrying events — correct until 8e-6c. See issue #155.
 
