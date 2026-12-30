@@ -57,6 +57,8 @@ Next.js App Router, fully static export; every page is a client component. Scree
 
 Shared UI building blocks. `components/journal/SyncSheet.tsx` is the view for sync: it lists unsynced entries and starts `lib/sync.ts` (§4). The rest is the tab bar, entry feed and cards, calendar strip, crop cards, and bottom sheets.
 
+`components/DatePicker.tsx` keeps day, month and year provisional until Confirm. The Crop Timeline uses it for manual planting dates (D-132, D-133).
+
 `components/crops/InstanceQuickCreate.tsx` is the shared form for creating an instance for a fixed crop and prefilled year (D-051, D-116).
 
 `components/journal/EditEvent.tsx` is the Edit Event dialog in the extraction review. It has a searchable picker for existing crop types with inline crop creation for every event type except `general`.
@@ -90,7 +92,7 @@ There is no migration path. `openGardenDB()` creates all stores in a single `upg
 | `CropEvent.year` | `date` | Open-problem queries filter by year without a join | Set on create (D-026). |
 | `GeneralNote.date` | the entry's `date` | General-note dates match their entry for display and cascade accuracy | Set on create. A date edit must update all `GeneralNote` records for the entry in the same transaction as the entry and its photos (D-083). |
 | Entry weather | the entry's `date` | Weather is fetched for the date the entry records | Cleared on a date edit. Refreshed only by a user-started "Refresh weather" action on the detail view (D-090). |
-| `CropEvent.entryId` | set at commit, from the entry | Links a committed event back to its source entry | Set on commit (D-084). Committed event dates do not cascade from the entry; they change only through the 12b proposal (D-089). |
+| `CropEvent.entryId` | set at commit from the entry, or `null` for manual planting events (D-132) | Links a reviewed event back to its source entry | Set on commit (D-084). Committed event dates do not cascade from the entry; they change only through the 12b proposal (D-089). |
 | `JournalEntry.needsSync` | the entry's weather, text and `extractionReviewedAt` | `by-needsSync` lists unsynced entries without scanning the store | Written as 1 on create. Cleared, never set again, when the entry has weather and either no text or `extractionReviewedAt`. Applied after every write to weather or `extractionReviewedAt` (D-097). Edits never set it (D-090). |
 
 ### Sparse `needsSync` index (D-022)

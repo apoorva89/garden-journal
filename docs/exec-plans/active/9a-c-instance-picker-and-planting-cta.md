@@ -433,6 +433,10 @@ None.
 - 2026-12-29 16:31 PST — Verified Unit 2 test HEAD f85d356 and recorded the approved
   baseline exception. Paused before implementation for the D-130 conflict in §10.
 
+- 2026-12-29 16:45 PST — Resumed from 86b92d4 and 538258b. Both revised AC-11
+  cases failed in Chromium at the missing button. TypeScript rejected null in db.test.ts.
+  Implemented the manual write, summary action and provisional picker. All 222 unit tests passed.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan
@@ -891,6 +895,13 @@ None.
   existing event display and Unit 1 sync behaviour. Source editing (#184) and the journal
   picker retrofit (#171) remain separate.
   [requires approval: approved by apoorva89, 2026-12-29]
+
+- 2026-12-29 (Unit 2 implementation) — Start with the local month and day in the
+  instance year so older seasons open in context. Use a rolling year list with ten years
+  either side (four-digit years) to avoid a long fixed menu. Mount the picker inside the
+  shared dialog so dismissal drops its draft. Put Close first to keep initial dialog focus
+  off the selects. Clear the event filter on save so it cannot hide the new card.
+  Handle refresh failures separately from write failures to avoid offering a duplicate save.
 
 ## 12. Outcomes & retrospective
 

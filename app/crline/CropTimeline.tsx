@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import DatePicker from '@/components/DatePicker'
+import Modal from '@/components/Modal'
 import BlobImage from '@/components/BlobImage'
 import {
-  getCropTypeById, getCropInstanceById, getLatestPhotoByCropTypeAndYear,
+  createCropEvent, getCropTypeById, getCropInstanceById, getLatestPhotoByCropTypeAndYear,
   getEventsByInstance, getCropEventById, type CropEvent,
 } from '@/lib/db'
 import { seasonSummary } from '@/lib/timeline/seasonSummary'
@@ -116,6 +118,39 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
   const [failed, setFailed] = useState(false)
   const [filter, setFilter] = useState('')
 
+  const [planting, setPlanting] = useState<'sown' | 'nursery_pickup' | 'transplanted' | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+
+  async function savePlanting(date: string) {
+    if (!planting || saving) return
+    setSaving(true)
+    setSaveFailed(false)
+    try {
+      await createCropEvent({
+        cropInstanceId: instanceId, entryId: null, date, type: planting,
+        notes: '', linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
+      })
+    } catch {
+      setSaveFailed(true)
+      setSaving(false)
+      return
+    }
+
+    // A failed refresh must never offer to retry an already committed write.
+    setPlanting(null)
+    setFilter('')
+    try {
+      const refreshed = await loadTimeline(cropId, instanceId)
+      if (refreshed) setData(refreshed)
+      else router.replace('/crops')
+    } catch {
+      setFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
     loadTimeline(cropId, instanceId).then(result => {
@@ -137,6 +172,10 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
   if (!data) return <>{status}</>
 
   const { crop, instance, photo, events, problems, boxes } = data
+  const defaultType = instance.source.type === 'seed' ? 'sown' : 'nursery_pickup'
+  const hasPlanting = events.some(({ type }) =>
+    type === 'sown' || type === 'nursery_pickup' || type === 'transplanted',
+  )
   const visible = filter ? events.filter(event => event.type === filter) : events
   const content = (
     <main className="mx-auto min-h-screen max-w-xl space-y-5 bg-cream px-4 py-6 text-ink">
@@ -154,6 +193,17 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
       ) : (
         <>
           <dl data-testid="season-summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {!hasPlanting && (
+              <div className="flex rounded-xl bg-weather ring-1 ring-forest/30">
+                <dt className="sr-only">Planting</dt>
+                <dd className="flex flex-1">
+                  <button type="button" disabled={saving} className="flex-1 rounded-xl p-3 font-semibold text-forest"
+                    onClick={() => { setSaveFailed(false); setPlanting(defaultType) }}>
+                    Add planting date
+                  </button>
+                </dd>
+              </div>
+            )}
             {boxes.map(box => (
               <div key={box.label} className="rounded-xl bg-surface p-3 ring-1 ring-bone">
                 <dt className="text-sm text-muted">{box.label}</dt>
@@ -163,6 +213,28 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
               </div>
             ))}
           </dl>
+          {planting && (
+            <Modal aria-labelledby="planting-title" className="m-auto w-[calc(100%-2rem)] max-w-sm space-y-5 rounded-2xl bg-cream p-5 text-ink backdrop:bg-black/40"
+              onCancel={event => {
+                event.preventDefault()
+                if (!saving) setPlanting(null)
+              }}>
+              <div className="flex items-center justify-between">
+                <h2 id="planting-title" className="text-xl font-semibold">Add planting date</h2>
+                <button type="button" aria-label="Close" disabled={saving} onClick={() => setPlanting(null)}
+                  className="size-11 rounded-full text-2xl text-forest">×</button>
+              </div>
+              <label className="block text-sm text-muted">Planting type
+                <select disabled={saving} className="mt-1 min-h-11 w-full rounded-xl border border-bone bg-surface px-2 text-base text-ink"
+                  value={planting} onChange={e => setPlanting(e.target.value === 'transplanted' ? 'transplanted' : defaultType)}>
+                  <option value={defaultType}>{labels[defaultType]}</option>
+                  <option value="transplanted">{labels.transplanted}</option>
+                </select>
+              </label>
+              {saveFailed && <p role="alert">Couldn’t save the planting date. Please try again.</p>}
+              <DatePicker initialYear={instance.year} saving={saving} onConfirm={savePlanting} onDismiss={() => setPlanting(null)} />
+            </Modal>
+          )}
           <MonthStrip first={events[0].date} last={events[events.length - 1].date} />
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Events</h2>
