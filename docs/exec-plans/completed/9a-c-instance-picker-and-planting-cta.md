@@ -445,6 +445,31 @@ None.
   coverage, documented the two-option fallback and scoped small text to date captions.
   Lint, typecheck and 32 planting-date cases passed across Chromium and WebKit.
 
+- 2026-12-29 — Unit 2 Reviewer A round 1 (SHA 026e3e9): APPROVED. Two non-blocking findings:
+  (NB1) write-failure `catch` path (`CropTimeline.tsx:134-138`) and post-write refresh-failure
+  `catch` (`:147-148`) had no automated test; (NB2) planting-type `onChange` collapses any
+  non-`transplanted` value to `defaultType`, silently depending on exactly two options in the select.
+
+- 2026-12-29 — Unit 2 Reviewer B round 1 (SHA 026e3e9): APPROVED. Also flagged the two-option fallback described by Reviewer A and raised one additional finding:
+  (NB1-B) `DatePicker.tsx:38` outer div carries `text-sm text-muted` inherited by the enclosed
+  `<select>` elements; `field`'s `text-base` overrides it and AC-25 covers it, but removing
+  `text-base` from `field` while leaving `text-sm` on the parent would silently break invariant 22.
+
+- 2026-12-29 — Unit 2 manual on-device checks (SHA 026e3e9): all listed checks completed on the
+  installed iPhone PWA and in Safari. CTA visibility, modal choices, DatePicker interactions,
+  confirm/cancel, and layout/viewport all passed. AC-15 and AC-16 verified on-device.
+
+- 2026-12-29 — Unit 2 Reviewer A round 2 (SHA 988431b): APPROVED. One non-blocking note:
+  (NB1-R2) AC-15 and AC-16 are marked `[x]` complete in the PR body rather than listed as pending;
+  human marking them done is within their prerogative — no action needed.
+
+- 2026-12-29 — Unit 2 Reviewer B round 2 (SHA 988431b): APPROVED. Two non-blocking findings:
+  (NB1-B2) `daysInMonth` uses 1-based months but no comment explains the convention; (NB2-B2)
+  Modal `onCancel` and `×` button `disabled={saving}` are redundant but consistent — no action needed.
+
+- 2026-12-29 — Unit 2 human (SHA 988431b): step 6.5 follow-up confirmed AC-15 event cards and
+  AC-16 picker and viewport on the installed iPhone PWA and in Safari. APPROVED.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan
@@ -996,6 +1021,126 @@ phase's run (2026-12-28T21:53:21Z).
 **Verification coverage**
 
 - Full E2E suite and production build were not rerun by the fix agent after `de3af84`/`de53c59` — **INFERRED** low risk; the `instanceCrop` refactor narrows which cards read instances and non-general/lesson paths in `sync.spec.ts` are unaffected. Codex ran 426 browser tests and production build before re-review (PR comment SHA 13221a6); CI `test` and `deploy` gates passed on 13221a6.
+
+**Improvements and follow-through**
+
+None proposed this phase.
+
+---
+
+## Unit 2 — Add planting date CTA
+
+### What was delivered
+
+Unit 2 of phase 9a-c: the "Add planting date" CTA in the Crop Timeline, the `CropEvent.entryId`
+nullability change, and the custom provisional date picker. `lib/db.ts` widens `CropEvent.entryId`
+to `string | null`. `components/DatePicker.tsx` is new: a provisional date picker that keeps day,
+month and year changes in-draft until an explicit Confirm, clamps the provisional day to the last
+valid day on month or year change, uses no `autoFocus`, and preserves the
+`interactiveWidget: resizes-visual` viewport behaviour. `app/crline/CropTimeline.tsx` renders
+"Add planting date" inside the season summary when no planting event exists; it offers exactly two
+choices per source (seed → Sown default + Transplanted; nursery → Nursery pickup default +
+Transplanted), writes one `CropEvent` with `entryId: null` on confirm, and reloads the timeline so
+the new event appears and the CTA is replaced by the origin stat box. D-132 and D-133 were added to
+`docs/DECISIONS.md`. `ARCHITECTURE.md` was updated to list `components/DatePicker.tsx` and note
+`CropEvent.entryId` nullability. All 11 automated Unit 2 ACs (AC-8 through AC-14, AC-18, AC-24
+through AC-26) passed. AC-15 and AC-16 (manual) were verified on the installed iPhone PWA and in
+Safari. Both CI tests and deployment passed on 988431b.
+
+### What differed from the plan
+
+A mid-TDD D-130 alignment blocker (§10) required a plan revision before tests could be finalised.
+The original test commit (f85d356) used all three planting types per source, matching the original
+D-2 decision; after option B approval, the plan was revised (86b92d4) and the tests rewritten
+(538258b), adding an extra loop between the first test-write step and implementation. D-2 was
+superseded for manual choices only: the two-type restriction (option B) limits the CTA to the two
+D-130-aligned types per source and guarantees every permitted save replaces the CTA with an origin
+box. A fix round was required after the round-1 reviews: Reviewer A found two untested `catch`
+paths (NB1) and an implicit two-option assumption in the `onChange` handler (NB2); Reviewer B found
+a preventive `text-sm` inheritance risk on date-picker selects (NB1-B). All three were addressed
+in `36181a0` and `988431b`; none were defects.
+
+### What went well
+
+- The D-130 blocker was identified before implementation began, containing the rework to two test
+  commits and a plan revision before any source was written.
+- Both reviewer rounds found no blocking items. The fix round was focused and contained to two
+  commits.
+- The write/reload separation — closing the modal and clearing error state before reloading, so a
+  failed reload cannot re-offer a succeeded write — was implemented correctly from the start; the
+  fix round added tests for existing correct behaviour, not a code correction.
+- AC-26 (empty-timeline no-CTA) and AC-14 (planted-timeline no-CTA) confirmed the CTA's
+  containment inside the season-summary conditional, the key scope boundary.
+- The two-type restriction made AC-12's origin-box assertion unconditionally satisfiable: every
+  permitted save type has a D-130 origin box, so the assertion never needed a conditional.
+- TDD ordering was clean: test commits (f85d356, 538258b) precede implementation commit (ea4db6a);
+  §9 records the baseline failures before those commits.
+
+### What was harder than expected
+
+- The D-130 blocker was unanticipated. The original D-2 decision (all three types for either
+  source) was made before the season-summary layout dependency was considered. Option B resolved it
+  cleanly but required a plan revision loop that added latency to the implementation start.
+- The post-save refresh failure path required isolation from the write failure path to avoid
+  offering a duplicate save — a subtle sequencing requirement (Reviewer A NB1) that was untested
+  before the fix round. The original implementation was correct; only the tests were missing.
+
+### Process changes
+
+None. No `PROCESS IMPROVEMENT` entries appear in the orchestration-breaks log for Unit 2 of this
+run (2026-12-28T21:53:21Z).
+
+### Follow-up issues
+
+- Issue #171 stays open: the broader retrofit of the custom date picker onto the existing New Entry
+  date pill and Entry Detail date edit reverses D-044 and requires human approval (§2 out of scope).
+- Issue #184 stays open: source editing (changing an instance's source after creation) is separate.
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- NB1-A (Reviewer A round 1): write-failure `catch` path (`CropTimeline.tsx:134-138`) and
+  post-write refresh-failure `catch` (`:147-148`) untested — resolved in `36181a0` (added tests for
+  both failure branches: error state, blocked Confirm, and modal-closes/clears respectively).
+- NB2-A/NB2-B (Reviewer A round 1 + Reviewer B round 2): planting-type `onChange` implicitly
+  assumes exactly two options; any non-`transplanted` value falls back to `defaultType` —
+  resolved in `988431b` (comment added documenting the two-option assumption).
+- NB1-B (Reviewer B round 1): `text-sm text-muted` on the outer DatePicker div inherited by
+  enclosed `<select>` elements — resolved in `988431b` (scoped `text-sm` to caption `<span>`
+  elements, eliminating the inheritance path).
+- NB1-R2 (Reviewer A round 2): AC-15 and AC-16 marked `[x]` complete in the PR body — noted as a
+  DoD wording observation, no action required.
+- NB1-B2 (Reviewer B round 2): missing comment on `daysInMonth`'s 1-based month convention —
+  noted, no action taken.
+- NB2-B2 (Reviewer B round 2): Modal `onCancel` and `×` button `disabled={saving}` redundancy —
+  noted, consistent design, no action taken.
+
+**Human calls**
+
+- Human on-device testing (SHA 026e3e9): all listed manual checks passed on the installed iPhone
+  PWA and in Safari — CTA visibility, modal choices, DatePicker interactions, confirm/cancel,
+  layout/viewport. No issues reported.
+- Step 6.5 follow-up confirmed AC-15 (event cards render without broken source-entry affordance)
+  and AC-16 (picker and viewport) separately on the installed iPhone PWA and in Safari. No issues.
+- Human APPROVED at SHA 988431b.
+
+**Pre-merge manual testing**
+
+- AC-15 (event card renders without error for `entryId: null`): verified and checked on installed
+  iPhone PWA (step 6.5 PR comment). **VERIFIED**
+- AC-16 (DatePicker: month→day interaction, confirm/cancel, no autoFocus, viewport unchanged):
+  verified on installed iPhone PWA and in Safari (step 6.5 PR comment). **VERIFIED**
+- Device testing was at SHA 026e3e9; fix commits `36181a0` and `988431b` landed after on-device
+  testing. The fix commits added tests and scoped a CSS class — no behavioral change to the picker
+  or CTA. **INFERRED** low risk; re-testing on device was not performed for the fix commits.
+
+**Verification coverage**
+
+- [CI tests and deployment](https://github.com/apoorva89/garden-journal/actions/runs/52677527710) passed on 988431b.
+- Local verification on 988431b passed lint, typecheck, 222 unit tests, 460 production browser
+  tests, static export and the service worker build.
+- Manual iPhone checks covered 026e3e9. No repeat device results were recorded for 988431b.
 
 **Improvements and follow-through**
 
