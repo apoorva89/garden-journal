@@ -21,8 +21,9 @@ the gardener can see which instance will receive the event (issue #166 display h
 auto-resolved instance is shown nowhere on the card). The instance `source` is shown only as
 selection context — the review never suggests, overrides or warns about the event type based on
 source. Second, in the Crop Timeline,
-let the gardener add a planting date directly when no planting event exists: choose the planting
-type and set the date through a custom date picker that keeps changes provisional until an explicit
+let the gardener add a planting date when the season summary is visible and no planting event
+exists. Choose one of two types supported by the source layout (D-130) and set the date
+through a custom date picker that keeps changes provisional until an explicit
 confirm (issue #171), writing a `CropEvent` that has no journal entry. This phase touches
 `ARCHITECTURE.md` §2 (a new `lib/` module and a new shared `components/` date picker), §3
 (`CropEvent.entryId` becomes nullable) and §9 (invariants 1, 2, 5, 6, 11, 14, 15, 21, 22). It adds three
@@ -94,9 +95,11 @@ D-044 and needs human approval.
 - **"Add planting date" CTA** (`app/crline/CropTimeline.tsx`): in the season summary, when the
   instance has **no** `sown`, `transplanted`, or `nursery_pickup` event, render an interactive
   "Add planting date" prompt in place of the omitted first stat box. Activating it opens a planting
-  control that offers all three planting types — `sown`, `transplanted`, `nursery_pickup` —
-  defaulted from the instance `source` (`seed` → `sown`, `nursery` → `nursery_pickup`), and a date
-  picker (below). On explicit confirm it writes exactly one `CropEvent` to `cropEvents` via
+  control with exactly two choices for the saved instance source and a date picker (below).
+  Seed offers Sown (`sown`, default) and Transplanted (`transplanted`). Nursery offers
+  Nursery pickup (`nursery_pickup`, default) and Transplanted (`transplanted`). Each choice
+  has an origin box in the source's D-130 layout. On explicit confirm the control writes
+  exactly one `CropEvent` to `cropEvents` via
   `createCropEvent` with `entryId: null`, the chosen date, the chosen type, the instance's id as
   `cropInstanceId`, empty notes, `linkedProblemId: null`, and empty `photos`. Cancel/dismiss writes
   nothing. After the write the timeline reloads so the new event appears and the CTA is replaced by
@@ -124,6 +127,9 @@ D-044 and needs human approval.
 ### Out of scope
 
 - The Crop Timeline screen UI itself (9a-b, shipped). This phase only adds the CTA to it.
+- Editing a saved instance's source is separate [#184](https://github.com/apoorva89/garden-journal/issues/184).
+- Changing how existing events display. Under D-130, even a planting event outside the source
+  layout stays in the event list and suppresses the CTA (AC-14). Its origin box remains omitted.
 - Treatment link editing on the timeline (9a-1, D-121).
 - The Issues tab / Problem–Treatment threading (9b).
 - Any source-based event-type suggestion, warning, or automatic edit in the review. Removed by
@@ -225,7 +231,7 @@ built and merged in either order.
 #### app/
 
 - `app/crline/CropTimeline.tsx` — render the "Add planting date" CTA in the season summary when no
-  planting event exists; offer the three planting types defaulted from source; open the date
+  planting event exists. Offer exactly the two choices and default for the source (§2). Open the date
   picker; write the event via `createCropEvent`; reload. If extracted, the only permitted new file
   is `app/crline/AddPlantingDate.tsx` [new, optional].
 
@@ -241,7 +247,8 @@ built and merged in either order.
 
 - `e2e/crop-timeline.spec.ts` — **update** the existing 9a-b test `no Add planting date CTA when no
   planting event` (it seeds an instance with a harvest but no planting event; that CTA-absent
-  assertion is reversed in this phase — the CTA now appears) and add the CTA-shown, type-default,
+  assertion is reversed in this phase — the CTA now appears) and revise AC-11 to check the exact
+  options and default for each source, including the absence of the excluded type. Cover CTA visibility,
   date-picker-behaviour, invalid-day-clamps-to-last-valid-day, write, no-CTA-when-planting-event-exists,
   and **zero-events empty-state no-CTA** cases. The write case (AC-12) asserts the stored `CropEvent`
   has `entryId: null`, the chosen date and type, `cropInstanceId`, empty `notes`, `linkedProblemId:
@@ -256,6 +263,8 @@ built and merged in either order.
   update the §3 denormalized-fields `CropEvent.entryId` row to note it is `null` for
   manually-created planting events that have no source entry.
 - `docs/DECISIONS.md` — add **D-132** and **D-133** (finalised in §11).
+- `docs/BUILD_PLAN.md` [STOP-ASK — approved by apoorva89, 2026-12-29] — separate human edit
+  to the 9a-c Add planting date scope and corresponding "Done when" item (§6, §11).
 
 ## 4. Acceptance criteria
 
@@ -289,7 +298,7 @@ the right reason before implementation.
 | AC-8  | A `CropEvent` created with `entryId: null` is written to `cropEvents` and read back with `entryId === null`. | unit | `db.test.ts` › `createCropEvent stores a null entryId` |
 | AC-9  | `CropEvent.entryId` is typed `string \| null`, and `createCropEvent`'s input accepts `entryId: string \| null`; the existing `createCropEvent stores entryId and photo references` test reflects the nullable field. | unit | `db.test.ts` › `createCropEvent stores entryId and photo references` |
 | AC-10 | For an instance that has events but no `sown`, `transplanted`, or `nursery_pickup` event, the season summary shows an interactive "Add planting date" control in place of the omitted first stat box. | e2e | `crop-timeline.spec.ts` › `shows Add planting date when no planting event exists` |
-| AC-11 | Add planting date offers all three planting types (`sown`, `transplanted`, `nursery_pickup`), defaulting to `sown` for a `seed`-source instance and `nursery_pickup` for a `nursery`-source instance. | e2e | `crop-timeline.spec.ts` › `Add planting date offers all three types with the source default` |
+| AC-11 | With a visible summary and no planting event, open Add planting date for each source. Seed offers exactly Sown (`sown`, selected by default) and Transplanted (`transplanted`), with no Nursery pickup. Nursery offers exactly Nursery pickup (`nursery_pickup`, selected by default) and Transplanted, with no Sown. Verify Transplanted can be selected for both. | e2e | `crop-timeline.spec.ts` › `Add planting date offers exactly two types with the source default` |
 | AC-12 | Activating "Add planting date", choosing a date and a planting type, and confirming writes exactly one `CropEvent` to `cropEvents` with `entryId: null`, the chosen date and type, the instance's id as `cropInstanceId`, empty `notes`, `linkedProblemId: null`, and empty `photos` (the full stored record §2 specifies); the new event then appears in the timeline event list and renders without error, and the CTA is replaced by the origin stat box. | e2e | `crop-timeline.spec.ts` › `Add planting date writes a planting event with a null entryId` |
 | AC-13 | In Add planting date, changing month or year keeps the picker open for day selection; Confirm applies the complete valid date; Dismiss discards the pending changes and writes no `CropEvent`. Covered for a short month (February) and a leap-year date. | e2e | `crop-timeline.spec.ts` › `Add planting date keeps the picker open across month and year changes` |
 | AC-24 | In Add planting date, selecting a day that does not exist in the destination month and then changing to that month or year adjusts the provisional day to the last valid day of that month, without clearing the day, blocking Confirm, or closing the picker: day 31 → February becomes the 28th in a non-leap year and the 29th in a leap year; day 29 in February of a non-leap year becomes the 28th; day 31 → April becomes the 30th. Confirming then writes a `CropEvent` with that adjusted (valid) date. | e2e | `crop-timeline.spec.ts` › `Add planting date clamps an invalid day to the last valid day of the destination month` |
@@ -342,13 +351,16 @@ No invariant in §9 is changed by this phase.
   exist in the static export.
 - AI provider behaviour or extraction spec changes: none. The instance source is client-side only;
   no `source` reaches the AI, and no suggestion logic touches the request builder.
-- Build plan edits: **one, in Unit 1** [STOP-ASK — human-approved apoorva89, 2026-12-28]. Edit the
+- Build plan edits: **Unit 1** [STOP-ASK — human-approved apoorva89, 2026-12-28]. Edit the
   9a-c "Done when" first item (`docs/BUILD_PLAN.md` line 843) from "One instance for the entry year:
   auto-selected, no picker shown (no change from today)" to "One instance for the entry year:
   auto-selected, no picker shown, but the card displays the resolved instance (variety · year) so
   the user can see which instance will receive the event." This records the #166 display half added
   to Unit 1; auto-selection and the absence of a picker are unchanged, only the display is added.
   The edit is listed in §3 (Unit 1 `docs/`) and the decision is in §11.
+- Build plan edits: **Unit 2** [STOP-ASK — human-approved apoorva89, 2026-12-29]. The human
+  updates only the 9a-c manual CTA scope and matching "Done when" item in `docs/BUILD_PLAN.md`
+  to match §2 and AC-11. Unit 1 review still preserves all three types for either source.
 
 ## 7. Decisions needed before approval
 
@@ -453,6 +465,11 @@ None.
   Both choices are required by AC-11 and both suppress the CTA under AC-14. Request
   clarification that the event card always appears and the box follows D-130, or explicit
   approval to revise D-130 and the plan for these two combinations.
+
+- 2026-12-29 — **Resolved the 16:31 PST blocker.** apoorva89 approved option B (§11).
+  Restricting manual choices to the two types in each D-130 layout guarantees that every
+  permitted save replaces the CTA with an origin box (AC-12). AC-14 still covers all three
+  existing planting types regardless of source.
 
 ## 11. Decision log
 
@@ -694,18 +711,20 @@ None.
   > **Phase:** 9a-c
   > **Context:** The Crop Timeline season summary has no action when an instance has no planting
   > event (issue #159). Recording one needs a `CropEvent` that did not come from a journal entry.
-  > **Decision:** `CropEvent.entryId` becomes `string | null`. When an instance has no `sown`,
-  > `transplanted`, or `nursery_pickup` event, the season summary shows an "Add planting date"
-  > control in place of the omitted first stat box. It offers all three planting types — `sown`,
-  > `transplanted`, `nursery_pickup` — defaulted from the instance `source` (`seed` → `sown`,
-  > `nursery` → `nursery_pickup`). On explicit confirm it writes one `CropEvent` directly to
+  > **Decision:** `CropEvent.entryId` becomes `string | null`. When the summary is visible and
+  > no `sown`, `transplanted`, or `nursery_pickup` event exists, its first stat box offers
+  > "Add planting date". Manual choices follow D-130 exactly. Seed offers Sown (`sown`, default)
+  > and Transplanted (`transplanted`). Nursery offers Nursery pickup (`nursery_pickup`, default)
+  > and Transplanted (`transplanted`). This restriction applies only to manual creation.
+  > Existing event display and sync review (D-131) are unchanged. On explicit confirm it writes one `CropEvent` directly to
   > `cropEvents` with `entryId: null`, the chosen date and type, the instance id, empty notes, a
   > null problem link and empty photos. Cancel/dismiss writes nothing. A manually-created event's
   > timeline card renders normally with no source-entry link (none exists on the card today). This
   > write bypasses the extraction review path but is a deliberate, explicitly-confirmed user create
   > action, consistent with invariant 14's intent.
-  > **Alternatives:** Derive the type solely from source with no user choice — rejected, the build
-  > plan names all three types and only a selector reaches `transplanted`. Keep `entryId` required
+  > **Alternatives:** Offering all three types for either source would allow saves with no
+  > corresponding D-130 origin box. A fixed source default would prevent recording Transplanted.
+  > Keep `entryId` required
   > and synthesise a placeholder entry — rejected, it pollutes the journal. Defer the CTA — rejected,
   > it is the 9a-c deliverable.
   > **Consequences:** No store or index change and no wipe (see §6). The `by-entryId` index omits
@@ -860,6 +879,18 @@ None.
   `f85d35610901c4ef3576b51f786433d30a49abeb`, including initially passing AC-14 and
   AC-26. Keep these regressions because they protect existing CTA absence for planted
   and empty timelines. Forcing failures would misrepresent the baseline.
+
+- 2026-12-29 (Unit 2, D-130 blocker) — apoorva89 approved **option B**, superseding the
+  2026-12-28 D-2 decision only for manual choices. Align both the 9a-c build plan and this
+  exec plan (§§1–4, 6 and draft D-132), update the approved AC-11 test in
+  `e2e/crop-timeline.spec.ts`, run the revised test, then resume implementation. The human
+  handles the build-plan scope and "Done when" edit separately. Seed offers Sown (default)
+  and Transplanted. Nursery offers Nursery pickup (default) and Transplanted. These exact
+  pairs preserve AC-12's origin box after every manual save. Keeping all three choices
+  would require weakening AC-12 or changing D-130. Neither was approved. Preserve AC-14,
+  existing event display and Unit 1 sync behaviour. Source editing (#184) and the journal
+  picker retrofit (#171) remain separate.
+  [requires approval: approved by apoorva89, 2026-12-29]
 
 ## 12. Outcomes & retrospective
 
