@@ -502,12 +502,13 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-046 — Untagged photos are allowed
 **Type:** Product
-**Status:** Current
+**Status:** Pending supersession by D-### (to be assigned before 8e-6a exec plan approval)
 **Phase:** 4
 **Context:** Tagging every photo while writing adds friction.
 **Decision:** Photos can be saved without crop tags. Tags can be adjusted later in the Sync & Verify review.
 **Alternatives:** Not recorded.
 **Consequences:** Untagged photos don't appear as crop cover photos and aren't attached to events (D-074) until tagged.
+**Superseded by:** D-### (8e-6a removes crop-type tags from photos entirely; untagged photos are still allowed but assignment to events happens through the review photo step by instance, not by tag).
 
 ### D-047 — "Notes for next season" is a collapsible field
 **Type:** Product
@@ -797,12 +798,13 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-074 — Photos attached to confirmed events by tag
 **Type:** Product
-**Status:** Planned, not built
+**Status:** Superseded by D-### (to be assigned before 8e-6a exec plan approval)
 **Phase:** 8d
 **Context:** Events on a crop timeline should show relevant photos.
 **Decision:** When Done is tapped, each confirmed event gets every photo from the entry whose tags include the event's crop, using tags as they stand at that moment. Each card has an option to change the selection.
 **Alternatives:** Not recorded.
 **Consequences:** Adjusting tags during review changes which photos are attached.
+**Superseded by:** D-### (8e-6a/8e-6b replace tag-based attachment with instance-based photo assignment in a dedicated review step; crop-type tags are removed from photos entirely).
 
 ### D-089 — Committed events are never rewritten by sync
 **Type:** Technical
