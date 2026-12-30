@@ -442,3 +442,43 @@ test('no Add planting date CTA on an empty timeline', async ({ page }) => {
   await expect(summary(page)).toHaveCount(0)
   await expectNoPlantingAction(page)
 })
+
+test('Add planting date allows retry after a failed write', async ({ page }) => {
+  await open(page, [harvest])
+  await showPicker(page)
+  await chooseDate(page, '2026', 'April', '17')
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'cropEvents') {
+        IDBObjectStore.prototype.add = add
+        throw new DOMException('Write failed', 'QuotaExceededError')
+      }
+      return add.apply(this, args)
+    }
+  })
+  await confirm(page).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Couldn’t save the planting date. Please try again.')
+  expect(await storedEvents(page)).toEqual([harvest])
+  await confirmDate(page, '2026-04-17')
+})
+
+test('Add planting date offers no retry after a failed refresh following a save', async ({ page }) => {
+  await open(page, [harvest])
+  await showPicker(page)
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'cropTypes') {
+        IDBObjectStore.prototype.get = get
+        throw new DOMException('Refresh failed', 'UnknownError')
+      }
+      return get.call(this, key)
+    }
+  })
+  await confirm(page).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'timeline' })).toHaveText('Couldn’t load the timeline. Please reload.')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(addPlanting(page)).toHaveCount(0)
+  expect((await storedEvents(page)).filter(event => event.entryId === null)).toHaveLength(1)
+})
