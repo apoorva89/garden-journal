@@ -10,14 +10,19 @@ function daysInMonth(year: number, month: number) {
 }
 
 type Props = {
+  initialDate?: string
   initialYear: number
   saving: boolean
   onConfirm: (date: string) => void
   onDismiss: () => void
 }
 
-export default function DatePicker({ initialYear, saving, onConfirm, onDismiss }: Props) {
+export default function DatePicker({ initialDate, initialYear, saving, onConfirm, onDismiss }: Props) {
   const [{ year, month, day }, setDate] = useState(() => {
+    if (initialDate) {
+      const [y, m, d] = initialDate.split('-').map(Number)
+      return { year: y, month: m, day: d }
+    }
     const today = new Date()
     const month = today.getMonth() + 1
     return { year: initialYear, month, day: Math.min(today.getDate(), daysInMonth(initialYear, month)) }

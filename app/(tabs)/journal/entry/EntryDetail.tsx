@@ -6,12 +6,9 @@ import { getJournalEntryById, getEntryPhotosByEntry, updateJournalEntryAndPhotoD
 import { resizeToBlob } from '@/lib/resizeImage'
 import BlobImage from '@/components/BlobImage'
 import CropTagSheet from '@/components/journal/CropTagSheet'
+import Modal from '@/components/Modal'
+import DatePicker from '@/components/DatePicker'
 import type { JournalEntry } from '@/lib/db'
-
-function todayStr(): string {
-  const d = new Date()
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
-}
 
 interface PhotoItem {
   id?: string
@@ -37,6 +34,7 @@ export default function EntryDetail() {
   const [savedState, setSavedState] = useState<{ date: string; text: string; nextSeasonNote: string; photos: PhotoItem[] }>({ date: '', text: '', nextSeasonNote: '', photos: [] })
   const [deletedPhotoIds, setDeletedPhotoIds] = useState<string[]>([])
   const [tagSheetIndex, setTagSheetIndex] = useState<number | null>(null)
+  const [showDatePicker, setShowDatePicker] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -213,17 +211,14 @@ export default function EntryDetail() {
       <div className="pb-24 min-h-screen bg-cream">
         {/* Date header */}
         <div className="px-4 pt-5 pb-3">
-          <div className="relative inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-forest">
+          <button
+            type="button"
+            onClick={() => setShowDatePicker(true)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-forest"
+          >
             {formattedDate}
             <span className="text-[10px] text-mushroom normal-case tracking-normal font-normal">✎</span>
-            <input
-              type="date"
-              value={date}
-              max={todayStr()}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="absolute inset-0 opacity-0 cursor-pointer"
-            />
-          </div>
+          </button>
         </div>
 
         {/* Text area */}
@@ -319,6 +314,25 @@ export default function EntryDetail() {
           {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>
+
+      {showDatePicker && (
+        <Modal
+          sheet
+          aria-label="Pick entry date"
+          backdrop="bg-black/50 z-40"
+          onDismiss={() => setShowDatePicker(false)}
+          className="fixed bottom-0 inset-x-0 z-50 bg-surface rounded-t-2xl px-4 pt-6"
+          style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
+        >
+          <DatePicker
+            initialDate={date}
+            initialYear={new Date(date + 'T00:00:00').getFullYear()}
+            saving={false}
+            onConfirm={(d) => { setDate(d); setShowDatePicker(false) }}
+            onDismiss={() => setShowDatePicker(false)}
+          />
+        </Modal>
+      )}
 
       {tagSheetIndex !== null && (
         <CropTagSheet
