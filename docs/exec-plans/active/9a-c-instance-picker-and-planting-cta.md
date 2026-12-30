@@ -418,6 +418,9 @@ None.
 - 2026-12-29 — Human (SHA 13221a6): manual checks completed; chose to address optional
   findings. APPROVED.
 
+- 2026-12-29 16:31 PST — Verified Unit 2 test HEAD f85d356 and recorded the approved
+  baseline exception. Paused before implementation for the D-130 conflict in §10.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan
@@ -444,6 +447,12 @@ None.
     takes `Omit<CropEvent, 'id' | 'year' | 'resolved'>`, so it accepts `null` once the field widens
     exactly as §2 states. Season-summary logic (`lib/timeline/seasonSummary.ts`) is unchanged, so
     the §2/§3 "CTA in place of the omitted first stat box" placement still holds.
+
+- 2026-12-29 16:31 PST — Open blocker. §2 and AC-12 require an origin box after
+  confirmation. D-130 and `seasonSummary` omit pickup for seed and sowing for nursery.
+  Both choices are required by AC-11 and both suppress the CTA under AC-14. Request
+  clarification that the event card always appears and the box follows D-130, or explicit
+  approval to revise D-130 and the plan for these two combinations.
 
 ## 11. Decision log
 
@@ -846,6 +855,11 @@ None.
 
 - 2026-12-29 — apoorva89 approved the revised Unit 2 plan including AC-12, AC-25 and AC-26
   and directed the workflow to proceed without another plan review.
+
+- 2026-12-29 — Human approved Unit 2 tests at
+  `f85d35610901c4ef3576b51f786433d30a49abeb`, including initially passing AC-14 and
+  AC-26. Keep these regressions because they protect existing CTA absence for planted
+  and empty timelines. Forcing failures would misrepresent the baseline.
 
 ## 12. Outcomes & retrospective
 
