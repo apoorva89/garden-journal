@@ -247,7 +247,7 @@ export default function NewEntryPage() {
         >
           <DatePicker
             initialDate={date}
-            initialYear={new Date(date + 'T00:00:00').getFullYear()}
+            maxDate={todayStr()}
             saving={false}
             onConfirm={(d) => { setDate(d); setShowDatePicker(false) }}
             onDismiss={() => setShowDatePicker(false)}

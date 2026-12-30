@@ -10,6 +10,11 @@ import Modal from '@/components/Modal'
 import DatePicker from '@/components/DatePicker'
 import type { JournalEntry } from '@/lib/db'
 
+function todayStr(): string {
+  const d = new Date()
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+}
+
 interface PhotoItem {
   id?: string
   data: Blob
@@ -326,7 +331,7 @@ export default function EntryDetail() {
         >
           <DatePicker
             initialDate={date}
-            initialYear={new Date(date + 'T00:00:00').getFullYear()}
+            maxDate={todayStr()}
             saving={false}
             onConfirm={(d) => { setDate(d); setShowDatePicker(false) }}
             onDismiss={() => setShowDatePicker(false)}
