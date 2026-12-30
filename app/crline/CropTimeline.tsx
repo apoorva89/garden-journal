@@ -226,6 +226,7 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
               </div>
               <label className="block text-sm text-muted">Planting type
                 <select disabled={saving} className="mt-1 min-h-11 w-full rounded-xl border border-bone bg-surface px-2 text-base text-ink"
+                  // This fallback assumes exactly two options, the source default and Transplanted.
                   value={planting} onChange={e => setPlanting(e.target.value === 'transplanted' ? 'transplanted' : defaultType)}>
                   <option value={defaultType}>{labels[defaultType]}</option>
                   <option value="transplanted">{labels.transplanted}</option>

@@ -441,6 +441,10 @@ None.
   static export and service worker build passed. All 456 production Playwright cases
   passed across Chromium and WebKit. AC-15 and AC-16 await device checks. CI and review pending.
 
+- 2026-12-29 — Unit 2 non-blocking review follow-up added write and refresh failure
+  coverage, documented the two-option fallback and scoped small text to date captions.
+  Lint, typecheck and 32 planting-date cases passed across Chromium and WebKit.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan

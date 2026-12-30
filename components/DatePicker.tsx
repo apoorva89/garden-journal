@@ -35,18 +35,18 @@ export default function DatePicker({ initialYear, saving, onConfirm, onDismiss }
   return (
     <fieldset disabled={saving} className="space-y-5">
       <legend className="sr-only">Date</legend>
-      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1fr)] gap-2 text-sm text-muted">
-        <label>Month
+      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1fr)] gap-2 text-muted">
+        <label><span className="text-sm">Month</span>
           <select className={field} value={month} onChange={e => changeMonth(year, Number(e.target.value))}>
             {months.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
           </select>
         </label>
-        <label>Day
+        <label><span className="text-sm">Day</span>
           <select className={field} value={day} onChange={e => setDate({ year, month, day: Number(e.target.value) })}>
             {Array.from({ length: daysInMonth(year, month) }, (_, i) => <option key={i}>{i + 1}</option>)}
           </select>
         </label>
-        <label>Year
+        <label><span className="text-sm">Year</span>
           <select className={field} value={year} onChange={e => changeMonth(Number(e.target.value), month)}>
             {Array.from({ length: lastYear - firstYear + 1 }, (_, i) => <option key={i}>{lastYear - i}</option>)}
           </select>
