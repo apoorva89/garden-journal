@@ -1,5 +1,14 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
+
+async function pickDateInSheet(page: Page, isoDate: string) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  await page.getByRole('button', { name: /Change entry date/ }).click()
+  await page.getByLabel('Month').selectOption(String(month))
+  await page.getByLabel('Day').selectOption(String(day))
+  await page.getByLabel('Year').selectOption(String(year))
+  await page.getByRole('button', { name: 'Confirm' }).click()
+}
 
 // Minimal 1×1 PNG — valid image for file input tests
 const TINY_PNG = Buffer.from(
@@ -136,16 +145,15 @@ test('cancelling a new entry does not add it to the feed', async ({ page }) => {
 test('date picker updates the form header and the saved entry date', async ({ page }) => {
   await page.goto(`${BASE}/journal/new/`)
 
-  // Pick the 10th of the current month — different from today on all but one day a month,
-  // and fill() bypasses the HTML max attribute so future dates within the month work fine.
-  const yearMonth = new Date().toISOString().slice(0, 7)
-  const targetDate = `${yearMonth}-10`
+  // Use the 1st of the current month — always ≤ today and in the month the feed shows by default
+  const today = new Date()
+  const targetDate = `${today.toISOString().slice(0, 7)}-01`
   const d = new Date(`${targetDate}T00:00:00`)
   const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' })
   const day = d.getDate()
   const month = d.toLocaleDateString('en-GB', { month: 'long' })
 
-  await page.locator('input[type="date"]').fill(targetDate)
+  await pickDateInSheet(page, targetDate)
 
   // The date header in the form re-renders immediately with the new date
   await expect(page.locator('body')).toContainText(`${weekday}, ${day} ${month}`)
@@ -159,22 +167,29 @@ test('date picker updates the form header and the saved entry date', async ({ pa
 })
 
 test('entry feed is ordered newest date first', async ({ page }) => {
-  const yearMonth = new Date().toISOString().slice(0, 7)
-  // Fixed dates within the current month — fill() bypasses the max attribute,
-  // so these work regardless of what today's date is.
+  // Both dates must be in the current month (the feed's default view) and ≤ today.
+  // 1st is always valid; for the second pick today's day (capped at 15).
+  // Skip on the 1st of the month when only one distinct day is available.
+  const today = new Date()
+  const yearMonth = today.toISOString().slice(0, 7)
+  const todayDay = today.getDate()
+  if (todayDay === 1) {
+    test.skip(true, 'Only one valid day in the current month on the 1st — cannot test ordering')
+    return
+  }
   const olderDate = `${yearMonth}-01`
-  const newerDate = `${yearMonth}-20`
+  const newerDate = `${yearMonth}-${String(Math.min(todayDay, 15)).padStart(2, '0')}`
 
-  // Create the older entry via the date picker
+  // Create the older entry via the date picker sheet
   await page.goto(`${BASE}/journal/new/`)
-  await page.locator('input[type="date"]').fill(olderDate)
+  await pickDateInSheet(page, olderDate)
   await page.getByPlaceholder('What happened in the garden today?').fill('Older entry')
   await page.getByRole('button', { name: 'Save entry' }).click()
   await expect(page).toHaveURL(`${BASE}/journal/`)
 
-  // Create the newer entry via the date picker
+  // Create the newer entry via the date picker sheet
   await page.goto(`${BASE}/journal/new/`)
-  await page.locator('input[type="date"]').fill(newerDate)
+  await pickDateInSheet(page, newerDate)
   await page.getByPlaceholder('What happened in the garden today?').fill('Newer entry')
   await page.getByRole('button', { name: 'Save entry' }).click()
   await expect(page).toHaveURL(`${BASE}/journal/`)
@@ -185,64 +200,50 @@ test('entry feed is ordered newest date first', async ({ page }) => {
   await expect(cards.nth(1)).toContainText('Older entry')
 })
 
-test.describe('date pill with a mouse', () => {
-  test.use({ hasTouch: false, isMobile: false })
-
-  test('date pill opens the native picker by mouse and keyboard', async ({ page }) => {
+test.describe('date pill sheet', () => {
+  test('Confirm updates the date header', async ({ page }) => {
     await page.goto(`${BASE}/journal/new/`)
-    const date = page.locator('input[type="date"]')
-    await date.evaluate(input => {
-      Object.defineProperty(input, 'showPicker', {
-        value: () => input.setAttribute('data-opened', 'yes'),
-      })
-    })
+
+    const targetDate = '2024-03-15'
+    const d = new Date(`${targetDate}T00:00:00`)
+    const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' })
+    const day = d.getDate()
+    const month = d.toLocaleDateString('en-GB', { month: 'long' })
+
     const pill = page.getByRole('button', { name: /Change entry date/ })
     await expect(pill).toBeVisible()
     await expect(pill).toHaveCSS('border-top-style', 'solid')
-    await pill.click()
-    await expect(date).toHaveAttribute('data-opened', 'yes')
-    await date.evaluate(input => input.removeAttribute('data-opened'))
-    await pill.press('Enter')
-    await expect(date).toHaveAttribute('data-opened', 'yes')
+
+    await pickDateInSheet(page, targetDate)
+
+    await expect(pill).toContainText(`${weekday}, ${day} ${month}`)
   })
 
-  test('date pill exposes the native field if showPicker is unavailable', async ({ page }) => {
+  test('Cancel discards the change and closes the sheet', async ({ page }) => {
     await page.goto(`${BASE}/journal/new/`)
-    const date = page.locator('input[type="date"]')
-    await date.evaluate(input => Object.defineProperty(input, 'showPicker', { value: undefined }))
+
     const pill = page.getByRole('button', { name: /Change entry date/ })
+    const originalText = await pill.textContent()
+
     await pill.click()
-    await expect(date).toBeInViewport()
-    await expect(date).toBeFocused()
-    await date.fill('2020-01-02')
-    await expect(pill).toContainText('Thursday, 2 January 2020')
-    await expect(pill).toHaveAccessibleName('Change entry date Thursday, 2 January 2020')
-    await date.blur()
-    await expect(date).toHaveAttribute('tabindex', '-1')
-    await pill.click()
-    await expect(date).toBeFocused()
-    await expect(date).toHaveValue('2020-01-02')
+    await expect(page.getByLabel('Month')).toBeVisible()
+
+    await page.getByLabel('Month').selectOption('1')
+    await page.getByRole('dialog', { name: 'Pick entry date' }).getByRole('button', { name: 'Cancel' }).click()
+
+    await expect(page.getByLabel('Month')).not.toBeVisible()
+    expect(await pill.textContent()).toBe(originalText)
   })
 })
 
-test.describe('touchscreen date pill', () => {
+test.describe('touchscreen date pill sheet', () => {
   test.use({ hasTouch: true, isMobile: true })
 
-  test('taps reach the native field when showPicker silently does nothing', async ({ page }) => {
+  test('tapping the date pill opens the picker sheet', async ({ page }) => {
     await page.goto(`${BASE}/journal/new/`)
-    const date = page.locator('input[type="date"]')
-    await date.evaluate(input => {
-      Object.defineProperty(input, 'showPicker', { value: () => undefined })
-      input.addEventListener('touchstart', event => {
-        if (event.isTrusted) input.setAttribute('data-tapped', 'yes')
-      })
-    })
+
     const pill = page.getByRole('button', { name: /Change entry date/ })
-    const box = await pill.boundingBox()
-    if (!box) throw new Error('Missing date pill')
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(date).toHaveAttribute('data-tapped', 'yes')
-    await date.fill('2020-01-02')
-    await expect(pill).toContainText('Thursday, 2 January 2020')
+    await pill.tap()
+    await expect(page.getByLabel('Month')).toBeVisible()
   })
 })
