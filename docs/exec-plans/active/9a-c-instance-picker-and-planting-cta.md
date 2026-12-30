@@ -437,6 +437,10 @@ None.
   cases failed in Chromium at the missing button. TypeScript rejected null in db.test.ts.
   Implemented the manual write, summary action and provisional picker. All 222 unit tests passed.
 
+- 2026-12-29 16:48 PST — Committed Unit 2 as ea4db6a. Lint, typecheck, 222 unit tests,
+  static export and service worker build passed. All 456 production Playwright cases
+  passed across Chromium and WebKit. AC-15 and AC-16 await device checks. CI and review pending.
+
 ## 10. Surprises & discoveries
 
 - 2026-12-29 (Unit 2 review against current code, e5670d7) — Three deltas landed after this plan
