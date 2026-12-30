@@ -238,6 +238,14 @@ for (const type of ['general', 'lesson'] as const) {
   })
 }
 
+test('review card shows the resolved date in the header', async ({ page }) => {
+  await openReview(page, [roma])
+  const dateEl = card(page).getByRole('time')
+  await expect(dateEl).toBeVisible()
+  await expect(dateEl).toHaveAttribute('dateTime', '2026-06-01')
+  await expect(dateEl).toContainText(/Jun/)
+})
+
 test('failed picker save leaves Confirm blocked and allows retry', async ({ page }) => {
   await openReview(page)
   await openPicker(page)

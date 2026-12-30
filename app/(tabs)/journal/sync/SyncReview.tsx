@@ -22,7 +22,7 @@ import type { CardStatus, JournalEntry, PendingExtraction, CropType, CropEvent, 
 import { canConfirm, effectiveEvent, isReviewComplete } from '@/lib/review/cardState'
 
 const cardButtonClass = 'min-h-11 rounded-full border border-bone px-4 text-sm font-medium disabled:opacity-50'
-const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const shortDateWithYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 function formatEventType(eventType: string): string {
   return eventType.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
@@ -269,7 +269,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
             <div className="flex items-center gap-2">
               <span>{cropName}</span>
               <span className="rounded px-1 text-xs bg-weather text-forest">{eventType && formatEventType(eventType)}</span>
-              <time dateTime={review.resolvedDate} className="text-xs text-muted">{shortDate.format(new Date(review.resolvedDate))}</time>
+              <time dateTime={review.resolvedDate} className="text-xs text-muted">{shortDateWithYear.format(new Date(review.resolvedDate))}</time>
             </div>
             <p>{notes}</p>
             {problem && <p className="text-sm text-muted">{problem.notes}</p>}
