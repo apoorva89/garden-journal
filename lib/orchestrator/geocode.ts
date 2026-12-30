@@ -1,10 +1,18 @@
-export interface GeoResult {
-  name: string
-  admin1?: string
-  country?: string
-  latitude: number
-  longitude: number
-}
+import { z } from 'zod'
+
+const GeoResultSchema = z.object({
+  name: z.string(),
+  admin1: z.string().optional(),
+  country: z.string().optional(),
+  latitude: z.number(),
+  longitude: z.number(),
+})
+
+const GeoResponseSchema = z.object({
+  results: z.array(GeoResultSchema).optional(),
+})
+
+export type GeoResult = z.infer<typeof GeoResultSchema>
 
 export async function searchLocations(query: string): Promise<GeoResult[]> {
   try {
@@ -13,7 +21,8 @@ export async function searchLocations(query: string): Promise<GeoResult[]> {
     )
     if (!res.ok) return []
     const json = await res.json()
-    return (json.results as GeoResult[]) ?? []
+    const parsed = GeoResponseSchema.safeParse(json)
+    return parsed.success ? (parsed.data.results ?? []) : []
   } catch {
     return []
   }
