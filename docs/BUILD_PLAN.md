@@ -60,8 +60,9 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4e | Optional problem linkage | 8e-4d | Done |
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
-| 13 | 8e-6a | Schema migration, cover photo rederival, remove entry-level tagging | 8e-1, 8e-5 | Not started |
-| 14 | 8e-6b | Review photo step and Done transaction | 8e-6a | Not started |
+| 13 | 8e-6a | Instance model refactor | 8e-1, 8e-5 | Not started |
+| 14 | 8e-6b | Photo data model and cover photo rederival | 8e-6a | Not started |
+| 15 | 8e-6c | Review photo step and Done transaction | 8e-6b | Not started |
 | — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
 | — | 9a-b | Crop Timeline: Timeline screen | 9a-a | Done |
 | — | 9a-c | Crop Timeline: instance picker and planting CTA | 9a-a, 9a-b | Done |
@@ -577,21 +578,46 @@ Done when:
 - After Done, the entry has `extractionReviewedAt` set and no `PendingExtraction`, and reopening it makes no API call. It leaves the unsynced list if it has weather, and stays in the list until weather is filled if it has none.
 - If any write in the commit fails, none of that commit's writes are saved.
 
-### 8e-6a: Schema migration, cover photo rederival, remove entry-level tagging
+### 8e-6a: Instance model refactor
 
 **Status:** Not started. **Depends on:** 8e-1, 8e-5.
-**Decisions:** `DECISIONS.md` D-### (remove entry-level crop-type tagging; instance-scoped cover photo read; required new index — to be numbered before exec plan approval).
+**Decisions:** `DECISIONS.md` D-### (instance `label`/`variety` split; `['cropTypeId', 'label', 'year']` unique index — to be numbered before exec plan approval).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
-Scope: one schema version bump bundling all structural changes, plus the DB-layer and UI changes those changes force. Requires a database wipe (`DECISIONS.md` D-034).
+Scope: one schema version bump introducing `label` on `cropInstance`, making `variety` optional, and enforcing uniqueness. Requires a database wipe (`DECISIONS.md` D-034).
 
-- **Schema version bump (`lib/db.ts`):** remove `EntryPhoto.cropTypeIds` and the `by-cropTypeId` multiEntry index on `entryPhotos`; add `'photo'` to the `CropEvent.type` string union. Both changes are bundled so the database is wiped once.
+- **Schema (`lib/db.ts`):** add `label` as a required free-text field on `cropInstance`; make `variety` optional. `variety: string` → `label: string; variety?: string`. Add a compound unique index on `['cropTypeId', 'label', 'year']`.
+- **Forms:** `NewCropForm` and `InstanceQuickCreate` — `label` required, `variety` an optional second field. Both catch `ConstraintError` from the unique index and surface a readable message ("You already have a [crop] labeled '[label]' for [year]"). For `InstanceQuickCreate`, a constraint error must leave the review card unresolved and the picker open — it must not close the flow or lose card state.
+- **Display updates (9a-c sites):** grep `instance.variety` in `SyncReview.tsx` (two sites), `CropDetail.tsx` (one site), and `CropTimeline.tsx` (one guarded site, guard removable since `label` is always present) — replace each with `instance.label`.
+- **Validation:** the non-blank validation from PR #178 moves from `variety` to `label`.
+
+Out of scope: photo data model changes (8e-6b), review photo step (8e-6c).
+
+Done when:
+
+- After a wipe, `cropInstance` has a `label` field and `variety` is optional; the compound unique index exists; `isSchemaValid` passes.
+- A `cropInstance` can be created with only `label` (no `variety`) and read back correctly.
+- Creating two instances with the same `cropTypeId`, `label` and `year` throws a `ConstraintError`; creating with any of the three differing succeeds.
+- `NewCropForm` and `InstanceQuickCreate` require `label` and treat `variety` as an optional second field.
+- A `ConstraintError` in `InstanceQuickCreate` shows the message, leaves the review card unresolved, and keeps the picker open.
+- `SyncReview.tsx`, `CropDetail.tsx`, and `CropTimeline.tsx` display `instance.label`; the guarded `instance.variety` access in `CropTimeline.tsx` is gone.
+- All tests pass. App builds with no type errors.
+
+### 8e-6b: Photo data model and cover photo rederival
+
+**Status:** Not started. **Depends on:** 8e-6a.
+**Decisions:** `DECISIONS.md` D-### (remove entry-level crop-type tagging; instance-scoped cover photo read; required new index; `photo` event type — to be numbered before exec plan approval).
+**Architecture:** `ARCHITECTURE.md` §3, §9.
+
+Scope: one schema version bump bundling the remaining structural changes, plus the DB-layer and UI changes those changes force. Requires a database wipe (`DECISIONS.md` D-034).
+
+- **Schema (`lib/db.ts`):** remove `EntryPhoto.cropTypeIds` and the `by-cropTypeId` multiEntry index on `entryPhotos`; add `'photo'` to the `CropEvent.type` string union.
 - **Remove "Tag crops" UI** from the new-entry screen and the entry detail view; remove any dead code that wrote `cropTypeIds`.
-- **Rederive `getLatestPhotoByCropType`** (used by the crops grid): walk the crop type's instances, walk their `cropEvents` newest-first, return the first `EntryPhoto` from a non-empty `photos` array, or null. A new index to support this read path is **required** — the previous `by-cropTypeId` index on `entryPhotos` is gone (exact index shape to be named in exec plan). After this phase the crops grid shows colour swatches for all crops until 8e-6b's Done transaction populates photos; this is correct and expected.
+- **Rederive `getLatestPhotoByCropType`** (used by the crops grid): walk the crop type's instances, walk their `cropEvents` newest-first, return the first `EntryPhoto` from a non-empty `photos` array, or null. A new index to support this read path is **required** — the previous `by-cropTypeId` index on `entryPhotos` is gone. This traversal is multi-hop in a way nothing else in the app currently does; the index shape must be designed and approved in the exec plan before implementation begins, not deferred to the implementer. After this phase the crops grid shows colour swatches for all crops until 8e-6c's Done transaction populates photos; this is correct and expected.
 - **New `getLatestPhotoByInstance(instanceId)`**: walk `cropEvents` for the instance newest-first (via the existing `by-cropInstanceId` index), return the first `EntryPhoto` from a non-empty `photos` array, or null.
-- **Replace `getLatestPhotoByCropTypeAndYear`** with `getLatestPhotoByInstance` at both call sites: the Crop Timeline header (`app/crline/CropTimeline.tsx`) and instance cards on the crop detail page (`app/(tabs)/crops/detail/CropDetail.tsx`). Both show a colour swatch for any instance with no events with photos — correct until 8e-6b. See issue #155.
+- **Replace `getLatestPhotoByCropTypeAndYear`** with `getLatestPhotoByInstance` at both call sites: the Crop Timeline header (`app/crline/CropTimeline.tsx`) and instance cards on the crop detail page (`app/(tabs)/crops/detail/CropDetail.tsx`). Both show a colour swatch for any instance with no photo-carrying events — correct until 8e-6c. See issue #155.
 
-Out of scope: the review photo step, photo assignments, the Done transaction changes, timeline display of `photo` events (all 8e-6b).
+Out of scope: the review photo step, photo assignments, the Done transaction changes, timeline display of `photo` events (all 8e-6c).
 
 Done when:
 
@@ -602,21 +628,22 @@ Done when:
 - The "Tag crops" button is absent from the new-entry and entry detail screens; tagging writes no `cropTypeIds` to any new photo.
 - All tests pass. App builds with no type errors.
 
-### 8e-6b: Review photo step and Done transaction
+### 8e-6c: Review photo step and Done transaction
 
-**Status:** Not started. **Depends on:** 8e-6a.
-**Decisions:** `DECISIONS.md` D-### (instance-based photo assignment; `photo` event type; photo assigned to all confirmed events for the same instance; accumulating `photo` events are expected; timeline photo deduplication — to be numbered before exec plan approval).
+**Status:** Not started. **Depends on:** 8e-6b.
+**Decisions:** `DECISIONS.md` D-### (instance-based photo assignment; photo assigned to all confirmed events for the same instance; accumulating `photo` events are expected; timeline photo deduplication — to be numbered before exec plan approval).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: the new photo step in the review flow, photo assignments persisted to `PendingExtraction`, the changed Done transaction, and timeline display of `photo`-type events.
 
-- **Photo step** (`app/(tabs)/journal/sync/SyncReview.tsx`): becomes available once all cards are confirmed or dismissed. Each entry photo is shown as unassigned. For each photo the user opens a picker and selects one or more instances from **all instances in the DB**; confirmed-card instances are surfaced at the top (exact ordering left to exec plan). The same photo can be assigned to multiple instances. Photos left unassigned are not attached to any event. Photo assignments are stored inside `PendingExtraction` (exact field shape left to exec plan) and persist if the user closes and reopens the review before Done.
+- **Photo step** (`app/(tabs)/journal/sync/SyncReview.tsx`): becomes available once all cards are confirmed or dismissed. When an entry has no photos, the photo step is skipped entirely and Done is available immediately. Otherwise each entry photo is shown as unassigned. For each photo the user opens a picker and selects one or more instances from **all instances in the DB**; confirmed-card instances are surfaced at the top (exact ordering left to exec plan). The same photo can be assigned to multiple instances. Photos left unassigned are not attached to any event. Photo assignments are stored inside `PendingExtraction` (exact field shape left to exec plan) and persist if the user closes and reopens the review before Done.
 - **Done transaction:** for each confirmed event, collect every photo whose instance-assignment list includes that event's `cropInstanceId` and write those IDs to `CropEvent.photos`. When an instance has multiple confirmed events in the same review, every one of them receives the same photo IDs — the user assigned to the instance, not to a specific event. For each instance that has photos assigned but has no confirmed event in this review, create a `CropEvent` with `type: 'photo'`, `notes: ''`, the entry's date, the assigned instance's `cropInstanceId`, and the assigned photo IDs. If a user assigns photos to the same instance across two separate review sessions with no confirmed event either time, two `photo` events accumulate — this is expected and intended. Events with no matching photos get `photos: []`.
 - **Timeline display** (`app/crline/CropTimeline.tsx`): `photo`-type events show a label and their photos; `notes` is empty and not rendered; `photo` type is excluded from the event-type filter (like `lesson` today); excluded from the season summary stat-box logic. When the same photo ID appears on adjacent events for the same instance, the timeline renders it once.
 
 Done when:
 
-- After all cards are confirmed or dismissed, the photo step is available; each entry photo is shown unassigned.
+- When an entry has no photos, the photo step does not appear and Done is available immediately after all cards are resolved.
+- After all cards are confirmed or dismissed on a photo-carrying entry, the photo step is available; each entry photo is shown unassigned.
 - The instance picker in the photo step lists all instances; a photo can be assigned to multiple instances; assignments persist across app close and reopen mid-review.
 - After Done, each confirmed event's `CropEvent.photos` contains exactly the photos assigned to that event's instance. A photo assigned to an instance with two confirmed events in the same review appears on both events.
 - After Done, each instance that received photo assignments but had no confirmed event has exactly one new `photo`-type `CropEvent` with the assigned photo IDs, `notes: ''`, and the entry's date.
