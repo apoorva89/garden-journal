@@ -401,6 +401,35 @@ the reviewers finish, address the failure before proceeding to Step 7.
 
 
 
+## Step 4.6 — device-test-writer
+
+> Steps 5 and 6 may be launched concurrently with Step 4.6 — the device test writer's output
+> does not affect the code reviewers.
+
+```bash
+node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
+  --role device-test-writer --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
+  --task "Task: Write the device test plan for <phase>-<slug>.
+PR URL: $PR_URL
+Base branch: main
+Head SHA: $HEAD_SHA
+Diff:
+$(git diff main...$HEAD_SHA)"
+```
+
+Check the outcome:
+
+```bash
+jq -r '.result' .flow/device-test-writer-run-latest.json | grep "^DEVICE-TEST-WRITER:"
+```
+
+If `DEVICE-TEST-WRITER: DONE`, note the issue URL posted as a PR comment and proceed to Steps 5
+and 6. If the marker does not appear, log an orchestration break and stop.
+
+---
+
+
+
 ## Step 5 — pr-reviewer-a
 
 Steps 5 and 6 must be launched concurrently — start both in the same step, do not wait for one to complete before starting the other. Each invocation fetches
