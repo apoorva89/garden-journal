@@ -21,7 +21,8 @@ export interface CropType {
 export interface CropInstance {
   id: string
   cropTypeId: string
-  variety: string
+  label: string
+  variety?: string
   year: number
   source: { type: 'nursery'; name: string } | { type: 'seed' }
   createdAt: string
@@ -167,7 +168,7 @@ interface GardenDBSchema extends DBSchema {
   cropInstances: {
     key: string
     value: CropInstance
-    indexes: { 'by-cropTypeId': string }
+    indexes: { 'by-cropTypeId': string; 'by-cropType-label-year': [string, string, number] }
   }
   journalEntries: {
     key: string
@@ -219,14 +220,17 @@ export type GardenDB = IDBPDatabase<GardenDBSchema>
 // Single source of truth for stores and indexes. upgrade() loops over this,
 // and isSchemaValid() checks against it — adding a store is one edit.
 
-interface IndexSpec { keyPath: string; options?: IDBIndexParameters }
+interface IndexSpec { keyPath: string | string[]; options?: IDBIndexParameters }
 interface StoreSpec { options?: IDBObjectStoreParameters; indexes?: Record<string, IndexSpec> }
 
 export const SCHEMA: Record<string, StoreSpec> = {
   cropTypes: { options: { keyPath: 'id' } },
   cropInstances: {
     options: { keyPath: 'id' },
-    indexes: { 'by-cropTypeId': { keyPath: 'cropTypeId' } },
+    indexes: {
+      'by-cropTypeId': { keyPath: 'cropTypeId' },
+      'by-cropType-label-year': { keyPath: ['cropTypeId', 'label', 'year'], options: { unique: true } },
+    },
   },
   journalEntries: {
     options: { keyPath: 'id' },
@@ -374,10 +378,10 @@ export async function getCropInstanceById(id: string, database?: GardenDB): Prom
 }
 
 export async function createCropInstance(data: Omit<CropInstance, 'id'>, database?: GardenDB): Promise<CropInstance> {
-  const trimmedVariety = data.variety.trim()
-  if (!trimmedVariety) throw new Error('Variety is required')
+  const label = data.label.trim()
+  if (!label) throw new Error('Label is required')
   const d = await resolveDb(database)
-  const record: CropInstance = { ...data, variety: trimmedVariety, id: nanoid() }
+  const record: CropInstance = { ...data, label, id: nanoid() }
   await d.add('cropInstances', record)
   return record
 }

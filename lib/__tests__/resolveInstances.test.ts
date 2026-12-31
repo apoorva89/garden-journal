@@ -20,7 +20,7 @@ const modules = import.meta.glob<{ resolveInstances: Resolver }>('../resolveInst
 const resolveInstances = modules['../resolveInstances.ts']?.resolveInstances ?? inlineResolver()
 
 const roma: CropInstance = {
-  id: 'roma', cropTypeId: 'tomato', year: 2026, variety: 'Roma',
+  id: 'roma', cropTypeId: 'tomato', year: 2026, label: 'North bed', variety: 'Roma',
   source: { type: 'seed' }, createdAt: '2026-03-01T12:00:00Z',
 }
 const unrelated = [

@@ -285,7 +285,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                 Mark resolved
               </label>
             )}
-            {selected && <p className="text-sm">{selected.variety} · {selected.year}</p>}
+            {selected && <p className="text-sm">{selected.label} · {selected.year}</p>}
             {matches.length >= 2 && (
               <button type="button" className={cardButtonClass} disabled={saving} onClick={() => setPickerId(review.id)}>
                 {selected ? 'Change instance' : 'Choose instance'}
@@ -318,7 +318,7 @@ function EntryReview({ id, fromSync }: { id: string | null; fromSync: boolean })
                         }
                       }}
                     >
-                      {instance.variety} · {instance.year} · {instance.source.type === 'seed' ? 'Seed' : 'Nursery'}
+                      {instance.label} · {instance.year} · {instance.source.type === 'seed' ? 'Seed' : 'Nursery'}
                     </button>
                   ))}
                   <button type="button" className={cardButtonClass} onClick={() => {
