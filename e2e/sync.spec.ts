@@ -948,6 +948,7 @@ const tomatoInstance: CropInstance = {
   id: 'tomato-instance',
   cropTypeId: 'tomato',
   year: 2026,
+  label: 'North bed',
   variety: 'Roma',
   source: { type: 'nursery', name: 'Existing nursery' },
   createdAt: '2026-05-01T12:00:00Z',
@@ -1366,7 +1367,7 @@ test.describe('Interactive review: instance resolution', () => {
     await expectStoredInstanceId(page, card, null)
   })
 
-  test('the notice opens InstanceQuickCreate prefilled with crop and year, and with nursery name and variety for a nursery pickup', async ({ page }) => {
+  test('nursery-pickup quick-create pre-fills variety and nursery name but gates Create on an empty label', async ({ page }) => {
     await openReview(page, [pickup])
 
     const form = await openQuickCreate(page, pickup)
@@ -1374,8 +1375,20 @@ test.describe('Interactive review: instance resolution', () => {
     await expect(form.getByLabel(/variety/i)).toHaveValue('Sungold')
     await expect(form.getByRole('button', { name: 'Nursery', exact: true, pressed: true })).toBeVisible()
     await expect(form.getByLabel(/nursery name/i)).toHaveValue('New nursery')
-    // Variety is pre-filled so Create should be enabled without any extra input
-    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
+    const create = form.getByRole('button', { name: 'Create', exact: true })
+    const label = form.getByLabel(/label/i)
+    await expect(create).toBeDisabled()
+    await expect(label).toHaveValue('')
+    await label.fill('North bed')
+    await expect(create).toBeEnabled()
+    await create.click()
+    await expect(confirm(page, pickup)).toBeEnabled()
+    const { instances } = await storedInstanceReview(page)
+    expect(instances).toHaveLength(1)
+    expect(instances[0]).toMatchObject({
+      label: 'North bed', variety: 'Sungold', source: { type: 'nursery', name: 'New nursery' },
+    })
+    await expectStoredInstanceId(page, pickup, instances[0].id)
   })
 
   test('creating the instance clears the notice, enables Confirm, and stores resolvedInstanceId with no network call', async ({ page }) => {
@@ -1388,6 +1401,7 @@ test.describe('Interactive review: instance resolution', () => {
     })
     const before = await storedTimeline(page)
 
+    await form.getByLabel(/label/i).fill('North bed')
     await form.getByLabel(/variety/i).fill('Roma')
     await form.getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
 
@@ -1408,6 +1422,7 @@ test.describe('Interactive review: instance resolution', () => {
     await openReview(page, [card])
     const form = await openQuickCreate(page)
 
+    await form.getByLabel(/label/i).fill('North bed')
     await form.getByLabel(/variety/i).fill('Roma')
     await form.getByRole('button', { name: 'Create', exact: true }).click()
 
@@ -1461,27 +1476,31 @@ test.describe('Interactive review: instance resolution', () => {
     }
   })
 
-  test('InstanceQuickCreate create button is disabled when variety is blank and enabled after filling it', async ({ page }) => {
+  test('InstanceQuickCreate create button is gated on label and variety is optional', async ({ page }) => {
     await openReview(page, [card])
     const form = await openQuickCreate(page)
-
-    // Blank variety — create should be disabled
+    const create = form.getByRole('button', { name: 'Create', exact: true })
+    const label = form.getByLabel(/label/i)
+    await expect(create).toBeDisabled()
+    await expect(label).toHaveValue('')
+    await label.fill('   ')
+    await expect(create).toBeDisabled()
+    await label.fill('North bed')
     await expect(form.getByLabel(/variety/i)).toHaveValue('')
-    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
-
-    // Whitespace-only — still disabled
-    await form.getByLabel(/variety/i).fill('   ')
-    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
-
-    // Valid variety — enabled
-    await form.getByLabel(/variety/i).fill('Roma')
-    await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeEnabled()
+    await expect(create).toBeEnabled()
+    await create.click()
+    await expect(confirm(page)).toBeEnabled()
+    const { instances } = await storedInstanceReview(page)
+    expect(instances).toHaveLength(1)
+    expect(instances[0].label).toBe('North bed')
+    expect(instances[0].variety).toBeUndefined()
+    await expectStoredInstanceId(page, card, instances[0].id)
   })
 
   test('multiple instances require explicit selection on each fresh extraction', async ({ page }) => {
     const earliest = { ...tomatoInstance, id: 'b-earliest' }
-    const tied = { ...earliest, id: 'c-tied', variety: 'Cherry' }
-    const later = { ...earliest, id: 'a-later', variety: 'Sungold', createdAt: '2026-05-02T12:00:00Z' }
+    const tied = { ...earliest, id: 'c-tied', label: 'West bed', variety: 'Cherry' }
+    const later = { ...earliest, id: 'a-later', label: 'East bed', variety: 'Sungold', createdAt: '2026-05-02T12:00:00Z' }
     const instances = [tied, later, earliest]
     const picker = article(page).getByRole('button', { name: /instance/i })
 
@@ -1494,7 +1513,7 @@ test.describe('Interactive review: instance resolution', () => {
 
     await freshExtraction()
     await picker.click()
-    await page.getByRole('dialog').getByRole('button', { name: /Sungold/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /East bed/ }).click()
     await expectStoredInstanceId(page, card, later.id)
     await expect(confirm(page)).toBeEnabled()
     await page.reload()
@@ -2760,6 +2779,7 @@ test.describe('Interactive review: add missed event', () => {
     await expect(confirm(page)).toBeDisabled()
     expect((await storedEvents(page))[0]).toMatchObject({ resolvedCropTypeId: 'tomato', resolvedInstanceId: null })
     await notice.click()
+    await page.getByRole('dialog').getByLabel(/label/i).fill('North bed')
     await page.getByRole('dialog').getByLabel(/variety/i).fill('Roma')
     await page.getByRole('dialog').getByRole('button', { name: /^(create|save)( instance)?$/i }).click()
     await expect(notice).toHaveCount(0)
