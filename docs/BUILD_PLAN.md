@@ -607,6 +607,7 @@ Done when:
 
 **Status:** Not started. **Depends on:** 8e-6a.
 **Decisions:** `DECISIONS.md` D-### (remove entry-level crop-type tagging; instance-scoped cover photo read; required new index; `photo` event type — to be numbered before exec plan approval).
+When assigning the superseding decision number before 8e-6b exec plan approval, update D-046 and D-074 in `docs/DECISIONS.md` to attribute crop-type tag removal to 8e-6b and replace their D-### placeholders with that number. See [#195](https://github.com/apoorva89/garden-journal/issues/195).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: schema changes plus the DB-layer and UI changes those changes force. No migration needed — wipe the DB before running this phase (D-034, not in production yet).
