@@ -1619,3 +1619,11 @@ change D-044, because it adds a new CTA and does not touch the New Entry pill.
 **Decision:** Require a trimmed, nonblank `CropInstance.label` and make `variety` optional. Enforce uniqueness with the unique `by-cropType-label-variety-year` index on `['cropTypeId', 'label', 'varietyKey', 'year']`. Each create and update derives `varietyKey` from trimmed variety, preserving case. For missing or blank input, omit `variety` and store an empty key string. Permit compound indexes solely to enforce uniqueness. Reads continue to use one single-field index and filter or sort in memory (D-037).
 **Alternatives:** Requiring unique varieties would exclude repeated plantings. A separate pre-save check can race with another write. Indexing optional variety directly would let missing values bypass uniqueness.
 **Consequences:** IndexedDB rejects duplicate writes atomically. `createCropInstance` propagates `ConstraintError` so both forms can name the conflicting variety when supplied. Crop Detail, Timeline, the picker and the resolved review card show the label followed by variety when present. Events stay linked by instance ID. The implementation updates ARCHITECTURE §3 and §9 invariant 10 and requires a database wipe under D-034.
+
+### D-136 — Leave the label empty for nursery pickups
+**Type:** Product
+**Status:** Approved on 2026-12-30.
+**Phase:** 8e-6a
+**Context:** The extraction schema has no label field. Gardeners choose labels to distinguish plantings of the same variety (D-134).
+**Decision:** When a gardener opens quick-create from a `nursery_pickup` review card, prefill `variety` and `nurseryName` from the extraction. Leave `label` empty and disable Create until the gardener enters a nonblank label.
+**Alternatives:** Copying the variety would give repeated plantings the same default label. Copying the nursery name would identify the supplier. Both values already have their own fields.

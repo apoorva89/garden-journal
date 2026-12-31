@@ -243,6 +243,8 @@ so the order of work is visible.
 - [x] 2026-12-31 20:23 UTC — Derived the stored variety key on create and update, updated duplicate messages and four displays, and aligned D-131, D-134, architecture and 8e-6a. All 227 unit tests and the static and service worker builds passed.
 - [x] 2026-12-31 20:27 UTC — Typecheck and lint passed with only generated .serve and .flow/*-serve-* exports excluded from lint. Production Playwright passed 237 Chromium and 237 WebKit tests. AC-13 remains pending on the installed app.
 
+- [x] 2026-12-31 20:30 UTC — Addressed #199 non-blocking feedback. Renamed the caught exception and recorded D-136. Kept label normalization in the database layer. Lint with generated exports excluded, typecheck, 227 unit tests, 20 focused browser tests and both builds passed. AC-13 remains pending.
+
 ## 10. Surprises & discoveries
 
 During #199 verification the production static server exited with signal 9 twice under four workers. Chromium had completed. Restarted WebKit in five groups with two workers and a fresh server per group.

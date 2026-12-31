@@ -53,8 +53,8 @@ export default function InstanceQuickCreate({
         setCreated(instance)
       }
       await onCreated(instance)
-    } catch (error) {
-      if (!instance && error instanceof DOMException && error.name === 'ConstraintError') {
+    } catch (cause) {
+      if (!instance && cause instanceof DOMException && cause.name === 'ConstraintError') {
         setError(`You already have a ${cropName} labeled '${label.trim()}'${varietyValue.trim() ? ` (${varietyValue.trim()})` : ''} for ${year}`)
         return
       }
