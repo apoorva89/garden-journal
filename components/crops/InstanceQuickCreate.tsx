@@ -22,6 +22,7 @@ export default function InstanceQuickCreate({
   cropTypeId, cropName, year, variety = '', nurseryName = '', onCreated, onCancel,
 }: Props) {
   const titleId = useId()
+  const [label, setLabel] = useState('')
   const [varietyValue, setVariety] = useState(variety)
   const [nurseryValue, setNursery] = useState(nurseryName)
   const [source, setSource] = useState<CropInstance['source']['type']>(
@@ -31,9 +32,11 @@ export default function InstanceQuickCreate({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  const canSave = !saving && (!!created || (!!label.trim() && (source === 'seed' || !!nurseryValue.trim())))
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || (!created && (!varietyValue.trim() || (source === 'nursery' && !nurseryValue.trim())))) return
+    if (!canSave) return
     setSaving(true)
     setError('')
     let instance = created
@@ -42,14 +45,19 @@ export default function InstanceQuickCreate({
         instance = await createCropInstance({
           cropTypeId,
           year,
-          variety: varietyValue.trim(),
+          label,
+          ...(varietyValue.trim() && { variety: varietyValue.trim() }),
           source: source === 'nursery' ? { type: 'nursery', name: nurseryValue.trim() } : { type: 'seed' },
           createdAt: new Date().toISOString(),
         })
         setCreated(instance)
       }
       await onCreated(instance)
-    } catch {
+    } catch (cause) {
+      if (!instance && cause instanceof DOMException && cause.name === 'ConstraintError') {
+        setError(`You already have a ${cropName} labeled '${label.trim()}'${varietyValue.trim() ? ` (${varietyValue.trim()})` : ''} for ${year}`)
+        return
+      }
       setError(instance ? 'Could not link the instance to the review. Try again.' : 'Could not create the instance. Try again.')
     } finally {
       setSaving(false)
@@ -75,9 +83,13 @@ export default function InstanceQuickCreate({
             <input type="number" className={inputClass} value={year} readOnly />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Variety
-            <input className={inputClass} value={varietyValue} onChange={(event) => setVariety(event.target.value)} placeholder="e.g. Sungold or Roma" />
+            Label
+            <input required className={inputClass} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. North bed" />
             <span className="text-xs text-muted">Required — helps tell instances apart</span>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Variety (optional)
+            <input className={inputClass} value={varietyValue} onChange={(event) => setVariety(event.target.value)} placeholder="e.g. Sungold or Roma" />
           </label>
           <fieldset>
             <legend className="mb-1 text-sm">Source</legend>
@@ -107,7 +119,7 @@ export default function InstanceQuickCreate({
           <button type="button" onClick={onCancel} disabled={saving || !!created} className="min-h-11 flex-1 rounded-full border border-bone text-sm disabled:opacity-50">
             Cancel
           </button>
-          <button type="submit" disabled={saving || !varietyValue.trim() || (source === 'nursery' && !nurseryValue.trim())} className="min-h-11 flex-1 rounded-full bg-forest text-sm font-semibold text-surface disabled:opacity-50">
+          <button type="submit" disabled={!canSave} className="min-h-11 flex-1 rounded-full bg-forest text-sm font-semibold text-surface disabled:opacity-50">
             {saving ? 'Saving…' : created ? 'Retry' : 'Create'}
           </button>
         </div>

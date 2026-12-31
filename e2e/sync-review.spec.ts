@@ -3,16 +3,16 @@ import { BASE_PATH } from '../base-path.mjs'
 import type { CropEvent, CropInstance, PendingExtraction } from '../lib/db'
 
 const roma: CropInstance = {
-  id: 'roma', cropTypeId: 'tomato', variety: 'Roma', year: 2026,
+  id: 'roma', cropTypeId: 'tomato', label: 'North bed', variety: 'Roma', year: 2026,
   source: { type: 'seed' }, createdAt: '2026-04-01T12:00:00Z',
 }
 const cherry: CropInstance = {
-  ...roma, id: 'cherry', variety: 'Cherry', source: { type: 'nursery', name: 'Green Nursery' },
+  ...roma, id: 'cherry', label: 'South bed', variety: 'Cherry', source: { type: 'nursery', name: 'Green Nursery' },
   createdAt: '2026-05-01T12:00:00Z',
 }
 const card = (page: Page) => page.getByRole('article')
 const confirm = (page: Page) => card(page).getByRole('button', { name: 'Confirm', exact: true })
-const picker = (page: Page) => card(page).getByRole('button', { name: /instance|Roma|Cherry|Sungold/i })
+const picker = (page: Page) => card(page).getByRole('button', { name: /instance/i })
 const dialog = (page: Page) => page.getByRole('dialog')
 
 async function openReview(page: Page, instances = [roma, cherry], staleType?: 'general' | 'lesson') {
@@ -41,7 +41,7 @@ async function openReview(page: Page, instances = [roma, cherry], staleType?: 'g
         createdAt: pending.createdAt, updatedAt: pending.createdAt,
       })
       tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
-      for (const instance of instances) tx.objectStore('cropInstances').put(instance)
+      for (const instance of instances) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
       tx.objectStore('pendingExtractions').put(pending)
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
@@ -84,12 +84,13 @@ async function openPicker(page: Page) {
 }
 
 async function choose(page: Page, instance: CropInstance) {
-  await dialog(page).getByRole('button', { name: new RegExp(instance.variety) }).click()
+  await dialog(page).getByRole('button', { name: new RegExp(instance.label) }).click()
   await resolution(page, instance.id)
 }
 
 async function create(page: Page, source: 'Seed' | 'Nursery' = 'Seed') {
   const form = dialog(page).filter({ hasText: 'Create instance' })
+  await form.getByLabel(/label/i).fill('West bed')
   await form.getByLabel(/variety/i).fill('Sungold')
   await form.getByRole('button', { name: source, exact: true }).click()
   if (source === 'Nursery') await form.getByLabel(/nursery name/i).fill('Hill Farm')
@@ -120,8 +121,8 @@ test('multiple instances show a picker that gates Confirm until one is chosen', 
   await resolution(page, null)
   await openPicker(page)
   for (const instance of [roma, cherry]) {
-    const option = dialog(page).getByRole('button', { name: new RegExp(instance.variety) })
-    await expect(option).toContainText(instance.variety)
+    const option = dialog(page).getByRole('button', { name: new RegExp(instance.label) })
+    await expect(option).toContainText(instance.label)
     await expect(option).toContainText('2026')
     await expect(option).toContainText(new RegExp(instance.source.type, 'i'))
   }
@@ -180,10 +181,10 @@ test('zero instances show the single quick-create gate, not the picker', async (
   await create(page)
 })
 
-test('single resolved instance shows its variety and year on the card', async ({ page }) => {
+test('single resolved instance shows its label and year on the card', async ({ page }) => {
   await openReview(page, [roma])
   await resolution(page, roma.id)
-  await expect(card(page)).toContainText(/Roma\s*·\s*2026/)
+  await expect(card(page)).toContainText(/North bed · Roma · 2026/)
   await expect(picker(page)).toHaveCount(0)
   await expect(card(page).getByRole('combobox')).toHaveCount(0)
 })
@@ -259,9 +260,37 @@ test('failed picker save leaves Confirm blocked and allows retry', async ({ page
       return original.call(this, storeNames, mode, options)
     }
   })
-  await dialog(page).getByRole('button', { name: /Cherry/ }).click()
+  await dialog(page).getByRole('button', { name: /South bed/ }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Could not save the card. Try again.' })).toBeVisible()
   await resolution(page, null)
   await openPicker(page)
   await choose(page, cherry)
+})
+
+test('quick-create duplicate label keeps the card unresolved and the modal open', async ({ page }) => {
+  await openReview(page)
+  await resolution(page, null)
+  await openPicker(page)
+  await dialog(page).getByRole('button', { name: 'Create new instance' }).click()
+  const form = dialog(page).filter({ hasText: 'Create instance' })
+  const label = form.getByLabel(/label/i)
+  await expect(label).toBeVisible()
+  await label.fill(roma.label)
+  await form.getByLabel(/variety/i).fill(' Roma ')
+  await form.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(form.getByText("You already have a Tomato labeled 'North bed' (Roma) for 2026")).toBeVisible()
+  await expect(form).toBeVisible()
+  await expect(label).toHaveValue(roma.label)
+  await resolution(page, null)
+  expect((await stored(page)).instances).toHaveLength(2)
+})
+
+test('review card and picker show the instance label', async ({ page }) => {
+  await openReview(page, [roma, { ...roma, id: 'sun', variety: 'Sungold' }, { ...roma, id: 'plain', variety: undefined }])
+  for (const [id, text] of [['roma', 'North bed · Roma'], ['sun', 'North bed · Sungold'], ['plain', 'North bed']]) {
+    await openPicker(page)
+    await dialog(page).getByRole('button', { name: text + ' · 2026 · Seed', exact: true }).click()
+    await resolution(page, id)
+    await expect(card(page).getByText(text + ' · 2026', { exact: true })).toBeVisible()
+  }
 })

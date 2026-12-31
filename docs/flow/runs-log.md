@@ -21,3 +21,4 @@ One line per completed phase run. Added by Step 9.
 | 2026-12-28 | 9a-b-crop-timeline-screen |
 | 2026-12-29 | 9a-c-instance-picker-and-planting-cta-unit-1 |
 | 2026-12-30 | 9a-c-instance-picker-and-planting-cta-unit-2 |
+| 2026-12-31 | 8e-6a-instance-model-refactor |

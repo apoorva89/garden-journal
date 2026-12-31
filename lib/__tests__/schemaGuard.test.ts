@@ -5,6 +5,16 @@ import { openGardenDB, isSchemaValid, SCHEMA } from '../db'
 import type { GardenDB } from '../db'
 
 describe('isSchemaValid', () => {
+  it('cropInstances has a unique compound by-cropType-label-variety-year index', async () => {
+    const db = await openGardenDB(new IDBFactory())
+    const store = unwrap(db).transaction('cropInstances').objectStore('cropInstances')
+    expect(store.indexNames.contains('by-cropType-label-variety-year')).toBe(true)
+    const index = store.index('by-cropType-label-variety-year')
+    expect(index.keyPath).toEqual(['cropTypeId', 'label', 'varietyKey', 'year'])
+    expect(index.unique).toBe(true)
+    expect(isSchemaValid(db)).toBe(true)
+  })
+
   it('returns true for a fresh DB created from SCHEMA', async () => {
     const db = await openGardenDB(new IDBFactory())
     expect(isSchemaValid(db)).toBe(true)

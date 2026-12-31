@@ -435,7 +435,7 @@ describe('runSync: persisting extraction', () => {
     const { db, entry, sync } = await setup()
     const crop = await createCropType({ name: 'Tomato', lessons: [] }, db)
     const instance = await createCropInstance({
-      cropTypeId: crop.id, year: 2026, variety: 'Test Variety', source: { type: 'seed' }, createdAt: entry.createdAt,
+      cropTypeId: crop.id, year: 2026, label: 'North bed', variety: 'Test Variety', source: { type: 'seed' }, createdAt: entry.createdAt,
     }, db)
     const problem = await createCropEvent({
       entryId: entry.id, cropInstanceId: instance.id, date: entry.date, type: 'problem', notes: 'Damaged leaves',
@@ -465,7 +465,7 @@ describe('runSync: persisting extraction', () => {
         const crop = await createCropType({ name, lessons: [] }, db)
         ids.push(crop.id)
         const instance = await createCropInstance({
-          cropTypeId: crop.id, year: 2026, variety: 'Test Variety', source: { type: 'seed' }, createdAt: entry.createdAt,
+          cropTypeId: crop.id, year: 2026, label: 'North bed', variety: 'Test Variety', source: { type: 'seed' }, createdAt: entry.createdAt,
         }, db)
         cropInstanceId = instance.id
       }

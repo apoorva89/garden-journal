@@ -369,7 +369,7 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-037 — No compound indexes
 **Type:** Technical
-**Status:** Current
+**Status:** Current for reads. D-134 permits compound indexes solely to enforce uniqueness.
 **Phase:** Cross-cutting
 **Context:** Some queries filter on more than one field, such as type and year.
 **Decision:** Fetch with a single index, then filter and sort in memory.
@@ -1540,10 +1540,10 @@ earliest instance for that crop type and year, silently picking the wrong one wh
 has several instances in a year (issue #159).
 **Decision:** `resolveInstances` sets `resolvedInstanceId` only when exactly one instance
 matches the card's crop type and year. Two or more matches leave the card unresolved and the
-review shows a picker listing each instance by variety, year and source, with a "Create new
+review shows a picker listing each instance by label, optional variety, year and source, with a "Create new
 instance" action; zero matches keep the existing single quick-create gate. When exactly one
 instance matches it is auto-selected with no picker, but the card displays that resolved
-instance's variety and year so the gardener can see which instance will receive the event (issue
+instance's label, optional variety and year so the gardener can see which instance will receive the event (issue
 #166 display half); no picker affordance is shown in the single-instance case because there is
 nothing to change to. Confirm stays
 blocked while the instance is unresolved (existing `canConfirm` rule). The instance `source` is
@@ -1610,3 +1610,20 @@ retrofit the existing New Entry date pill and the Entry Detail date edit. That r
 the native picker those surfaces use today and therefore reverses D-044 ("Tapping it opens the
 native date picker"); it requires human approval and is out of scope here. This phase does not
 change D-044, because it adds a new CTA and does not touch the New Entry pill.
+
+### D-134 — Identify crop instances by crop type, label, variety and year
+**Type:** Technical
+**Status:** Approved for 8e-6a. Refines D-037.
+**Phase:** 8e-6a
+**Context:** A gardener can grow the same variety twice in one year. A label distinguishes those plantings even when the variety is unknown. One bed can also contain several varieties of the same crop in the same year.
+**Decision:** Require a trimmed, nonblank `CropInstance.label` and make `variety` optional. Enforce uniqueness with the unique `by-cropType-label-variety-year` index on `['cropTypeId', 'label', 'varietyKey', 'year']`. Each create and update derives `varietyKey` from trimmed variety, preserving case. For missing or blank input, omit `variety` and store an empty key string. Permit compound indexes solely to enforce uniqueness. Reads continue to use one single-field index and filter or sort in memory (D-037).
+**Alternatives:** Requiring unique varieties would exclude repeated plantings. A separate pre-save check can race with another write. Indexing optional variety directly would let missing values bypass uniqueness.
+**Consequences:** IndexedDB rejects duplicate writes atomically. `createCropInstance` propagates `ConstraintError` so both forms can name the conflicting variety when supplied. Crop Detail, Timeline, the picker and the resolved review card show the label followed by variety when present. Events stay linked by instance ID. The implementation updates ARCHITECTURE §3 and §9 invariant 10 and requires a database wipe under D-034.
+
+### D-136 — Leave the label empty for nursery pickups
+**Type:** Product
+**Status:** Approved on 2026-12-30.
+**Phase:** 8e-6a
+**Context:** The extraction schema has no label field. Gardeners choose labels to distinguish plantings of the same variety (D-134).
+**Decision:** When a gardener opens quick-create from a `nursery_pickup` review card, prefill `variety` and `nurseryName` from the extraction. Leave `label` empty and disable Create until the gardener enters a nonblank label.
+**Alternatives:** Copying the variety would give repeated plantings the same default label. Copying the nursery name would identify the supplier. Both values already have their own fields.

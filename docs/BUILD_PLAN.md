@@ -60,7 +60,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4e | Optional problem linkage | 8e-4d | Done |
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
-| 13 | 8e-6a | Instance model refactor | 8e-1, 8e-5 | Not started |
+| — | 8e-6a | Instance model refactor | 8e-1, 8e-5 | Done |
 | 14 | 8e-6b | Photo data model and cover photo rederival | 8e-6a | Not started |
 | 15 | 8e-6c | Review photo step and Done transaction | 8e-6b | Not started |
 | — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
@@ -580,15 +580,15 @@ Done when:
 
 ### 8e-6a: Instance model refactor
 
-**Status:** Not started. **Depends on:** 8e-1, 8e-5.
-**Decisions:** `DECISIONS.md` D-### (instance `label`/`variety` split; `['cropTypeId', 'label', 'year']` unique index — to be numbered before exec plan approval).
+**Status:** Done. **Depends on:** 8e-1, 8e-5.
+**Decisions:** `DECISIONS.md` D-134 (instance labels, optional variety and uniqueness).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: schema changes introducing `label` on `cropInstance`, making `variety` optional, and enforcing uniqueness. No migration needed — wipe the DB before running this phase (D-034, not in production yet).
 
-- **Schema (`lib/db.ts`):** add `label` as a required free-text field on `cropInstance`; make `variety` optional. `variety: string` → `label: string; variety?: string`. Add a compound unique index on `['cropTypeId', 'label', 'year']`.
-- **Forms:** `NewCropForm` and `InstanceQuickCreate` — `label` required, `variety` an optional second field. Both catch `ConstraintError` from the unique index and surface a readable message ("You already have a [crop] labeled '[label]' for [year]"). For `InstanceQuickCreate`, a constraint error must leave the review card unresolved and the picker open — it must not close the flow or lose card state.
-- **Display updates (9a-c sites):** grep `instance.variety` in `SyncReview.tsx` (two sites), `CropDetail.tsx` (one site), and `CropTimeline.tsx` (one guarded site, guard removable since `label` is always present) — replace each with `instance.label`.
+- **Schema** in `lib/db.ts` requires a trimmed nonblank label. On create and update, derive `varietyKey` from trimmed variety. Missing or blank variety leaves the optional field absent and sets the key to `''`. Enforce uniqueness on `['cropTypeId', 'label', 'varietyKey', 'year']`.
+- **Forms:** `NewCropForm` and `InstanceQuickCreate` — `label` required, `variety` an optional second field. Both catch `ConstraintError` from the unique index and surface a readable message ("You already have a [crop] labeled '[label]' for [year]"). Include the variety in the message when supplied. For `InstanceQuickCreate`, a constraint error must leave the review card unresolved and the picker open — it must not close the flow or lose card state.
+- **Display** the label with optional variety on Crop Detail, Timeline, picker rows and resolved review cards.
 - **Validation:** the non-blank validation from PR #178 moves from `variety` to `label`.
 
 Out of scope: photo data model changes (8e-6b), review photo step (8e-6c).
@@ -597,16 +597,17 @@ Done when:
 
 - After a wipe, `cropInstance` has a `label` field and `variety` is optional; the compound unique index exists; `isSchemaValid` passes.
 - A `cropInstance` can be created with only `label` (no `variety`) and read back correctly.
-- Creating two instances with the same `cropTypeId`, `label` and `year` throws a `ConstraintError`; creating with any of the three differing succeeds.
+- Identical crop type, label, variety key and year cause a `ConstraintError` on create or update, including missing versus blank varieties. Changing any one field permits a distinct planting.
 - `NewCropForm` and `InstanceQuickCreate` require `label` and treat `variety` as an optional second field.
 - A `ConstraintError` in `InstanceQuickCreate` shows the message, leaves the review card unresolved, and keeps the picker open.
-- `SyncReview.tsx`, `CropDetail.tsx`, and `CropTimeline.tsx` display `instance.label`; the guarded `instance.variety` access in `CropTimeline.tsx` is gone.
+- Same-bed varieties have distinct IDs and independent timelines. All four displays distinguish them and omit the extra separator when variety is absent.
 - All tests pass. App builds with no type errors.
 
 ### 8e-6b: Photo data model and cover photo rederival
 
 **Status:** Not started. **Depends on:** 8e-6a.
 **Decisions:** `DECISIONS.md` D-### (remove entry-level crop-type tagging; instance-scoped cover photo read; required new index; `photo` event type — to be numbered before exec plan approval).
+When assigning the superseding decision number before 8e-6b exec plan approval, update D-046 and D-074 in `docs/DECISIONS.md` to attribute crop-type tag removal to 8e-6b and replace their D-### placeholders with that number. See [#195](https://github.com/apoorva89/garden-journal/issues/195).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
 Scope: schema changes plus the DB-layer and UI changes those changes force. No migration needed — wipe the DB before running this phase (D-034, not in production yet).

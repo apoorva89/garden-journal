@@ -21,7 +21,8 @@ export interface CropType {
 export interface CropInstance {
   id: string
   cropTypeId: string
-  variety: string
+  label: string
+  variety?: string
   year: number
   source: { type: 'nursery'; name: string } | { type: 'seed' }
   createdAt: string
@@ -166,8 +167,8 @@ interface GardenDBSchema extends DBSchema {
   }
   cropInstances: {
     key: string
-    value: CropInstance
-    indexes: { 'by-cropTypeId': string }
+    value: CropInstance & { varietyKey: string }
+    indexes: { 'by-cropTypeId': string; 'by-cropType-label-variety-year': [string, string, string, number] }
   }
   journalEntries: {
     key: string
@@ -219,14 +220,17 @@ export type GardenDB = IDBPDatabase<GardenDBSchema>
 // Single source of truth for stores and indexes. upgrade() loops over this,
 // and isSchemaValid() checks against it — adding a store is one edit.
 
-interface IndexSpec { keyPath: string; options?: IDBIndexParameters }
+interface IndexSpec { keyPath: string | string[]; options?: IDBIndexParameters }
 interface StoreSpec { options?: IDBObjectStoreParameters; indexes?: Record<string, IndexSpec> }
 
 export const SCHEMA: Record<string, StoreSpec> = {
   cropTypes: { options: { keyPath: 'id' } },
   cropInstances: {
     options: { keyPath: 'id' },
-    indexes: { 'by-cropTypeId': { keyPath: 'cropTypeId' } },
+    indexes: {
+      'by-cropTypeId': { keyPath: 'cropTypeId' },
+      'by-cropType-label-variety-year': { keyPath: ['cropTypeId', 'label', 'varietyKey', 'year'], options: { unique: true } },
+    },
   },
   journalEntries: {
     options: { keyPath: 'id' },
@@ -373,18 +377,24 @@ export async function getCropInstanceById(id: string, database?: GardenDB): Prom
   return (await resolveDb(database)).get('cropInstances', id)
 }
 
+function instanceRecord({ variety, ...instance }: CropInstance) {
+  const label = instance.label.trim()
+  if (!label) throw new Error('Label is required')
+  // IndexedDB skips compound keys with a missing component.
+  const varietyKey = variety?.trim() ?? ''
+  return { ...instance, label, varietyKey, ...(varietyKey && { variety: varietyKey }) }
+}
+
 export async function createCropInstance(data: Omit<CropInstance, 'id'>, database?: GardenDB): Promise<CropInstance> {
-  const trimmedVariety = data.variety.trim()
-  if (!trimmedVariety) throw new Error('Variety is required')
-  const d = await resolveDb(database)
-  const record: CropInstance = { ...data, variety: trimmedVariety, id: nanoid() }
-  await d.add('cropInstances', record)
+  const record = instanceRecord({ ...data, id: nanoid() })
+  await (await resolveDb(database)).add('cropInstances', record)
   return record
 }
 
 export async function updateCropInstance(cropInstance: CropInstance, database?: GardenDB): Promise<CropInstance> {
-  await (await resolveDb(database)).put('cropInstances', cropInstance)
-  return cropInstance
+  const record = instanceRecord(cropInstance)
+  await (await resolveDb(database)).put('cropInstances', record)
+  return record
 }
 
 export async function deleteCropInstance(id: string, database?: GardenDB): Promise<CropInstance | undefined> {

@@ -21,6 +21,7 @@ test.describe('form elements render at ≥ 16px (I-22)', () => {
     await page.goto(`${BASE}/crops/new/`)
     await page.getByTestId('form-ready').waitFor()
     await page.getByPlaceholder('e.g. Tomato').fill('Mint')
+    await page.getByLabel(/label/i).fill('North bed')
     await page.getByPlaceholder('e.g. Sungold or Roma').fill('Spearmint')
     await page.getByRole('button', { name: 'Grown from seed' }).click()
     await page.getByRole('button', { name: 'Save Crop' }).click()

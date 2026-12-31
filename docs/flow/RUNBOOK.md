@@ -397,6 +397,10 @@ visible on GitHub.
 CI starts automatically on push and runs concurrently with Steps 5 and 6. If CI fails before
 the reviewers finish, address the failure before proceeding to Step 7.
 
+```bash
+git fetch origin main
+```
+
 ---
 
 
@@ -445,10 +449,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
-Base branch: main
+Base branch: origin/main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -468,10 +472,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role pr-reviewer-a --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
-Base branch: main
+Base branch: origin/main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -509,10 +513,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
-Base branch: main
+Base branch: origin/main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -532,10 +536,10 @@ node scripts/flow/run.mjs --provider "${FLOW_PROVIDER:-claude}" \
   --role pr-reviewer-b --plan "docs/exec-plans/active/<phase>-<plan-slug>.md" \
   --task "Plan: docs/exec-plans/active/<phase>-<plan-slug>.md
 PR URL: $PR_URL
-Base branch: main
+Base branch: origin/main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)

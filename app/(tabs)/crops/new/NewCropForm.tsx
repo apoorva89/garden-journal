@@ -12,6 +12,7 @@ export default function NewCropForm() {
   const [query, setQuery] = useState('')
   const [selectedType, setSelectedType] = useState<CropType | null>(null)
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [label, setLabel] = useState('')
   const [variety, setVariety] = useState('')
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [source, setSource] = useState<'nursery' | 'seed'>('nursery')
@@ -54,7 +55,7 @@ export default function NewCropForm() {
   const parsedYear = parseInt(year, 10)
   const canSave =
     trimmed.length > 0 &&
-    variety.trim().length > 0 &&
+    label.trim().length > 0 &&
     !isNaN(parsedYear) &&
     (source === 'seed' || nurseryName.trim().length > 0)
 
@@ -73,14 +74,17 @@ export default function NewCropForm() {
       }
       await createCropInstance({
         cropTypeId,
-        variety: variety.trim(),
+        label,
+        ...(variety.trim() && { variety: variety.trim() }),
         year: parsedYear,
         source: source === 'nursery' ? { type: 'nursery', name: nurseryName.trim() } : { type: 'seed' },
         createdAt: new Date().toISOString(),
       })
       router.push(`/crops/detail?id=${cropTypeId}`)
-    } catch {
-      setSaveError('Something went wrong. Please try again.')
+    } catch (error) {
+      setSaveError(error instanceof DOMException && error.name === 'ConstraintError'
+        ? `You already have a ${selectedType?.name ?? exactMatch?.name ?? trimmed} labeled '${label.trim()}'${variety.trim() ? ` (${variety.trim()})` : ''} for ${parsedYear}`
+        : 'Something went wrong. Please try again.')
       setSaving(false)
     }
   }
@@ -143,19 +147,36 @@ export default function NewCropForm() {
             </div>
           </div>
 
-          {/* Variety */}
+          {/* Label */}
           <div>
-            <label className="block text-xs font-medium text-mushroom mb-1 uppercase tracking-wide">
-              Variety
+            <label htmlFor="instance-label" className="block text-xs font-medium text-mushroom mb-1 uppercase tracking-wide">
+              Label
             </label>
             <input
+              id="instance-label"
+              required
+              type="text"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="e.g. North bed"
+              className="w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-leaf"
+            />
+            <p className="mt-1 text-xs text-muted">Required — helps tell instances apart</p>
+          </div>
+
+          {/* Variety */}
+          <div>
+            <label htmlFor="variety" className="block text-xs font-medium text-mushroom mb-1 uppercase tracking-wide">
+              Variety (optional)
+            </label>
+            <input
+              id="variety"
               type="text"
               value={variety}
               onChange={(e) => setVariety(e.target.value)}
               placeholder="e.g. Sungold or Roma"
               className="w-full rounded-xl border border-mushroom/30 bg-cream px-3 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-leaf"
             />
-            <p className="mt-1 text-xs text-muted">Required — helps tell instances apart</p>
           </div>
 
           {/* Year */}

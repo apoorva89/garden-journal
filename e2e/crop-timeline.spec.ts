@@ -8,9 +8,9 @@ const crop: CropType = {
   lessons: ['Stake earlier', 'Mulch deeply'].map((text, i) => ({ id: String(i), text, createdAt })),
 }
 const plant: CropInstance = {
-  id: 'red', cropTypeId: crop.id, variety: 'Roma', year: 2026, source: { type: 'seed' }, createdAt,
+  id: 'red', cropTypeId: crop.id, label: 'North bed', variety: 'Roma', year: 2026, source: { type: 'seed' }, createdAt,
 }
-const other = { ...plant, id: 'other', variety: '', year: 2025 }
+const other = { ...plant, id: 'other', label: 'South bed', variety: undefined, year: 2025 }
 const empty = 'No events yet. Events appear after you sync and review a journal entry.'
 
 function event(id: string, type: CropEvent['type'], date: string, notes: string): CropEvent {
@@ -31,7 +31,7 @@ const treatments = [
   event('trim', 'treatment', '2026-05-03', 'Pruned stems'),
 ]
 
-async function seedDb(page: Page, events: CropEvent[], source = plant.source) {
+async function seedDb(page: Page, events: CropEvent[], source = plant.source, sibling: CropInstance = other) {
   await page.goto(`${BASE}/crops/`)
   await expect(page.getByText('No crops yet')).toBeVisible()
   await page.evaluate(({ crop, plant, other, events, createdAt }) => {
@@ -50,7 +50,7 @@ async function seedDb(page: Page, events: CropEvent[], source = plant.source) {
         tx.oncomplete = () => { db.close(); resolve() }
         tx.objectStore('cropTypes').put(crop)
         tx.objectStore('cropTypes').put({ ...crop, id: 'pepper', name: 'Pepper' })
-        for (const instance of [plant, other]) tx.objectStore('cropInstances').put(instance)
+        for (const instance of [plant, other]) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
         for (const record of events) tx.objectStore('cropEvents').put(record)
         tx.objectStore('entryPhotos').put({
           id: 'cover', entryId: 'entry', cropTypeIds: [crop.id], entryDate: '2026-03-01',
@@ -58,7 +58,7 @@ async function seedDb(page: Page, events: CropEvent[], source = plant.source) {
         })
       }
     })
-  }, { crop, plant: { ...plant, source }, other, events, createdAt })
+  }, { crop, plant: { ...plant, source }, other: sibling, events, createdAt })
 }
 
 function url(instanceId = plant.id, cropTypeId = crop.id) {
@@ -91,17 +91,27 @@ test("lists only the instance's events, oldest to newest", async ({ page }) => {
   await expect(page.getByText(foreign.notes)).toHaveCount(0)
 })
 
-test('header shows crop name, year and variety, and year alone when variety is empty', async ({ page }) => {
+test('same bed varieties keep independent timelines', async ({ page }) => {
+  const sun = { ...plant, id: 'sun', variety: 'Sungold' }
+  await seedDb(page, [growth, { ...harvest, cropInstanceId: sun.id }], plant.source, sun)
+  for (const [instance, record] of [[plant, growth], [sun, harvest]] as const) {
+    await page.goto(url(instance.id))
+    await expect(page.getByText('2026 · North bed · ' + instance.variety, { exact: true })).toBeVisible()
+    await expect(cards(page)).toHaveCount(1)
+    await expect(cards(page)).toContainText(record.notes)
+  }
+})
+
+test('timeline header shows the label', async ({ page }) => {
   await open(page, [])
   await expect(title(page)).toBeVisible()
-  await expect(page.getByText('2026 · Roma', { exact: true })).toBeVisible()
+  await expect(page.getByText('2026 · North bed · Roma', { exact: true })).toBeVisible()
   const cover = page.getByTestId('timeline-cover')
   await expect(cover.locator('img')).toBeVisible()
   await expect(cover.locator('img')).toHaveJSProperty('naturalWidth', 4)
   await page.goto(url(other.id))
   await expect(title(page)).toBeVisible()
-  await expect(page.getByText('2025', { exact: true })).toBeVisible()
-  await expect(page.getByText(/2025\s*·/)).toHaveCount(0)
+  await expect(page.getByText('2025 · South bed', { exact: true })).toBeVisible()
   await expect(cover).toBeVisible()
   await expect(cover.locator('img')).toHaveCount(0)
   await expect(cover).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
