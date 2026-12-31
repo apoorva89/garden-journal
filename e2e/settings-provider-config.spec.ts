@@ -3,8 +3,8 @@ import { BASE_PATH as BASE } from '../base-path.mjs'
 import { PROVIDERS } from '../lib/ai/providerConfig'
 
 test('Settings page shows no extra provider buttons beyond config', async ({ page }) => {
-  // Verifies each known provider appears exactly once and is visible. Does not
-  // detect an extra pill whose label doesn't match any known provider label.
+  // Verifies each known provider appears exactly once in the DOM. Does not check
+  // visibility, and does not detect an extra pill with an unrecognised label.
   await page.goto(`${BASE}/settings/`)
   for (const provider of PROVIDERS) {
     await expect(page.getByRole('button', { name: provider.label, exact: true })).toHaveCount(1)
