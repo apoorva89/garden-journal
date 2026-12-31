@@ -27,7 +27,7 @@ export default function NewEntryDateSheet({ initialDate, onDismiss }: Props) {
     const path = `/journal/new?date=${date}`
     onDismiss()
     if (!navigator.onLine) {
-      window.location.assign(BASE_PATH + path)
+      window.location.assign(BASE_PATH + '/journal/new/?date=' + date)
     } else {
       router.push(path)
     }
