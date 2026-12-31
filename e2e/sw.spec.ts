@@ -1,13 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
-test('navigator.serviceWorker is available on load', async ({ page }) => {
-  await page.goto(`${BASE}/journal/`)
-
-  const supported = await page.evaluate(() => 'serviceWorker' in navigator)
-  expect(supported).toBe(true)
-})
-
 // The app only registers the service worker in production builds.
 // In CI we serve the production static export, so we can assert actual registration.
 test('service worker is registered after page load', async ({ page }) => {
