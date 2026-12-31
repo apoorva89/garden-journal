@@ -211,7 +211,7 @@ test('new entry form pre-fills the date from the ?date query param', async ({ pa
   const month = d.toLocaleDateString('en-GB', { month: 'long' })
   const year = d.getFullYear()
 
-  await page.goto(`${BASE}/journal/new?date=${targetDate}`)
+  await page.goto(`${BASE}/journal/new/?date=${targetDate}`)
 
   const pill = page.getByRole('button', { name: /Change entry date/ })
   await expect(pill).toContainText(`${weekday}, ${day} ${month} ${year}`)

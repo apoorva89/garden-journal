@@ -5,6 +5,7 @@ import DatePicker from '@/components/DatePicker'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { todayStr } from '@/lib/date'
+import { BASE_PATH } from '@/base-path.mjs'
 
 interface Props {
   initialDate: string
@@ -23,12 +24,12 @@ export default function NewEntryDateSheet({ initialDate, onDismiss }: Props) {
   const year = d.getFullYear()
 
   function handleStart() {
-    const url = `/journal/new?date=${date}`
+    const path = `/journal/new?date=${date}`
     onDismiss()
     if (!navigator.onLine) {
-      window.location.assign(url)
+      window.location.assign(BASE_PATH + path)
     } else {
-      router.push(url)
+      router.push(path)
     }
   }
 
