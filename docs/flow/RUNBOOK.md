@@ -397,6 +397,10 @@ visible on GitHub.
 CI starts automatically on push and runs concurrently with Steps 5 and 6. If CI fails before
 the reviewers finish, address the failure before proceeding to Step 7.
 
+```bash
+git fetch origin main
+```
+
 ---
 
 
@@ -448,7 +452,7 @@ PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -471,7 +475,7 @@ PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -512,7 +516,7 @@ PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
@@ -535,7 +539,7 @@ PR URL: $PR_URL
 Base branch: main
 Head SHA: $HEAD_SHA
 The following diff contains approved tests — reviewed and approved by a human. Do not raise findings for code in this section.
-$(git diff main...$TEST_SHA)
+$(git diff origin/main...$TEST_SHA)
 
 Implementation diff (review this section):
 $(git diff $TEST_SHA...$HEAD_SHA)
