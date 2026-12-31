@@ -83,7 +83,7 @@ export default function NewCropForm() {
       router.push(`/crops/detail?id=${cropTypeId}`)
     } catch (error) {
       setSaveError(error instanceof DOMException && error.name === 'ConstraintError'
-        ? `You already have a ${selectedType?.name ?? exactMatch?.name ?? trimmed} labeled '${label.trim()}' for ${parsedYear}`
+        ? `You already have a ${selectedType?.name ?? exactMatch?.name ?? trimmed} labeled '${label.trim()}'${variety.trim() ? ` (${variety.trim()})` : ''} for ${parsedYear}`
         : 'Something went wrong. Please try again.')
       setSaving(false)
     }

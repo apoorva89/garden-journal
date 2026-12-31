@@ -1540,10 +1540,10 @@ earliest instance for that crop type and year, silently picking the wrong one wh
 has several instances in a year (issue #159).
 **Decision:** `resolveInstances` sets `resolvedInstanceId` only when exactly one instance
 matches the card's crop type and year. Two or more matches leave the card unresolved and the
-review shows a picker listing each instance by label, year and source, with a "Create new
+review shows a picker listing each instance by label, optional variety, year and source, with a "Create new
 instance" action; zero matches keep the existing single quick-create gate. When exactly one
 instance matches it is auto-selected with no picker, but the card displays that resolved
-instance's label and year so the gardener can see which instance will receive the event (issue
+instance's label, optional variety and year so the gardener can see which instance will receive the event (issue
 #166 display half); no picker affordance is shown in the single-instance case because there is
 nothing to change to. Confirm stays
 blocked while the instance is unresolved (existing `canConfirm` rule). The instance `source` is
@@ -1611,11 +1611,11 @@ the native picker those surfaces use today and therefore reverses D-044 ("Tappin
 native date picker"); it requires human approval and is out of scope here. This phase does not
 change D-044, because it adds a new CTA and does not touch the New Entry pill.
 
-### D-134 — Identify crop instances by crop type, label and year
+### D-134 — Identify crop instances by crop type, label, variety and year
 **Type:** Technical
 **Status:** Approved for 8e-6a. Refines D-037.
 **Phase:** 8e-6a
-**Context:** A gardener can grow the same variety twice in one year. A label distinguishes those plantings even when the variety is unknown.
-**Decision:** Require a trimmed, nonblank `CropInstance.label` and make `variety` optional. Enforce uniqueness with the unique `by-cropType-label-year` index on `['cropTypeId', 'label', 'year']`. Permit compound indexes solely to enforce uniqueness. Reads continue to use one single-field index and filter or sort in memory (D-037).
-**Alternatives:** Requiring unique varieties would exclude repeated plantings. A separate pre-save check can race with another write. A synthetic key would duplicate the identity fields.
-**Consequences:** IndexedDB rejects duplicate writes atomically. `createCropInstance` propagates `ConstraintError` so both forms can explain the conflict. The implementation updates ARCHITECTURE §3 and §9 invariant 10 and requires a database wipe under D-034.
+**Context:** A gardener can grow the same variety twice in one year. A label distinguishes those plantings even when the variety is unknown. One bed can also contain several varieties of the same crop in the same year.
+**Decision:** Require a trimmed, nonblank `CropInstance.label` and make `variety` optional. Enforce uniqueness with the unique `by-cropType-label-variety-year` index on `['cropTypeId', 'label', 'varietyKey', 'year']`. Each create and update derives `varietyKey` from trimmed variety, preserving case. For missing or blank input, omit `variety` and store an empty key string. Permit compound indexes solely to enforce uniqueness. Reads continue to use one single-field index and filter or sort in memory (D-037).
+**Alternatives:** Requiring unique varieties would exclude repeated plantings. A separate pre-save check can race with another write. Indexing optional variety directly would let missing values bypass uniqueness.
+**Consequences:** IndexedDB rejects duplicate writes atomically. `createCropInstance` propagates `ConstraintError` so both forms can name the conflicting variety when supplied. Crop Detail, Timeline, the picker and the resolved review card show the label followed by variety when present. Events stay linked by instance ID. The implementation updates ARCHITECTURE §3 and §9 invariant 10 and requires a database wipe under D-034.

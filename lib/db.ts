@@ -167,8 +167,8 @@ interface GardenDBSchema extends DBSchema {
   }
   cropInstances: {
     key: string
-    value: CropInstance
-    indexes: { 'by-cropTypeId': string; 'by-cropType-label-year': [string, string, number] }
+    value: CropInstance & { varietyKey: string }
+    indexes: { 'by-cropTypeId': string; 'by-cropType-label-variety-year': [string, string, string, number] }
   }
   journalEntries: {
     key: string
@@ -229,7 +229,7 @@ export const SCHEMA: Record<string, StoreSpec> = {
     options: { keyPath: 'id' },
     indexes: {
       'by-cropTypeId': { keyPath: 'cropTypeId' },
-      'by-cropType-label-year': { keyPath: ['cropTypeId', 'label', 'year'], options: { unique: true } },
+      'by-cropType-label-variety-year': { keyPath: ['cropTypeId', 'label', 'varietyKey', 'year'], options: { unique: true } },
     },
   },
   journalEntries: {
@@ -377,18 +377,24 @@ export async function getCropInstanceById(id: string, database?: GardenDB): Prom
   return (await resolveDb(database)).get('cropInstances', id)
 }
 
-export async function createCropInstance(data: Omit<CropInstance, 'id'>, database?: GardenDB): Promise<CropInstance> {
-  const label = data.label.trim()
+function instanceRecord({ variety, ...instance }: CropInstance) {
+  const label = instance.label.trim()
   if (!label) throw new Error('Label is required')
-  const d = await resolveDb(database)
-  const record: CropInstance = { ...data, label, id: nanoid() }
-  await d.add('cropInstances', record)
+  // IndexedDB skips compound keys with a missing component.
+  const varietyKey = variety?.trim() ?? ''
+  return { ...instance, label, varietyKey, ...(varietyKey && { variety: varietyKey }) }
+}
+
+export async function createCropInstance(data: Omit<CropInstance, 'id'>, database?: GardenDB): Promise<CropInstance> {
+  const record = instanceRecord({ ...data, id: nanoid() })
+  await (await resolveDb(database)).add('cropInstances', record)
   return record
 }
 
 export async function updateCropInstance(cropInstance: CropInstance, database?: GardenDB): Promise<CropInstance> {
-  await (await resolveDb(database)).put('cropInstances', cropInstance)
-  return cropInstance
+  const record = instanceRecord(cropInstance)
+  await (await resolveDb(database)).put('cropInstances', record)
+  return record
 }
 
 export async function deleteCropInstance(id: string, database?: GardenDB): Promise<CropInstance | undefined> {

@@ -239,7 +239,13 @@ so the order of work is visible.
 - [x] 2026-12-31 01:00 UTC — Bare lint passed with generated copies temporarily moved aside and then restored. Local Playwright passed 462 tests and the production export passed the other six. AC-1–12 verified. AC-13 remains pending on device.
 - [x] 2026-12-31 01:00 UTC — Recorded the architecture, decisions, approved #195 handoff and execution history in the documentation commit.
 
+- [x] 2026-12-31 20:22 UTC — Reproduced #199 on fresh databases. Three unit and seven Chromium cases failed before source changes. Committed the regression tests in da76060.
+- [x] 2026-12-31 20:23 UTC — Derived the stored variety key on create and update, updated duplicate messages and four displays, and aligned D-131, D-134, architecture and 8e-6a. All 227 unit tests and the static and service worker builds passed.
+- [x] 2026-12-31 20:27 UTC — Typecheck and lint passed with only generated .serve and .flow/*-serve-* exports excluded from lint. Production Playwright passed 237 Chromium and 237 WebKit tests. AC-13 remains pending on the installed app.
+
 ## 10. Surprises & discoveries
+
+During #199 verification the production static server exited with signal 9 twice under four workers. Chromium had completed. Restarted WebKit in five groups with two workers and a fresh server per group.
 
 Bare lint found 32 errors, all in generated exports under .flow/185-serve-988431b and .serve. Resolved by excluding only those two generated copies for lint.
 

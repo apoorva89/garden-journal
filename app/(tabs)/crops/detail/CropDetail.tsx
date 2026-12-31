@@ -198,7 +198,7 @@ export default function CropDetail() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                   <div className="relative px-3 py-2.5">
                     <div className="text-white font-semibold text-sm leading-tight">
-                      {instance.year} · {instance.label}
+                      {instance.year} · {instance.label}{instance.variety && ` · ${instance.variety}`}
                     </div>
                     <div className="text-white/70 text-xs mt-0.5">{source}</div>
                   </div>

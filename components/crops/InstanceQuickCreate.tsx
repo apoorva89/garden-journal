@@ -55,7 +55,7 @@ export default function InstanceQuickCreate({
       await onCreated(instance)
     } catch (error) {
       if (!instance && error instanceof DOMException && error.name === 'ConstraintError') {
-        setError(`You already have a ${cropName} labeled '${label.trim()}' for ${year}`)
+        setError(`You already have a ${cropName} labeled '${label.trim()}'${varietyValue.trim() ? ` (${varietyValue.trim()})` : ''} for ${year}`)
         return
       }
       setError(instance ? 'Could not link the instance to the review. Try again.' : 'Could not create the instance. Try again.')

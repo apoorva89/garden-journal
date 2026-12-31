@@ -185,7 +185,7 @@ function Timeline({ cropId, instanceId }: { cropId: string; instanceId: string }
         {photo && <BlobImage blob={photo.data} alt="" className="absolute inset-0 h-full w-full object-cover" />}
         <div className="relative bg-gradient-to-t from-black/80 to-transparent px-5 pb-4 pt-20 break-words">
           <h1 className="text-3xl font-semibold">{crop.name}</h1>
-          <p>{instance.year} · {instance.label}</p>
+          <p>{instance.year} · {instance.label}{instance.variety && ` · ${instance.variety}`}</p>
         </div>
       </header>
       {events.length === 0 ? (
