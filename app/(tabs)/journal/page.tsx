@@ -9,11 +9,7 @@ import { setSyncFragment, useSyncFragment } from '@/components/journal/syncFragm
 import { getEntriesByMonth, getEntryPhotosByEntry, getUnsyncedEntries } from '@/lib/db'
 import type { JournalEntry, EntryPhoto } from '@/lib/db'
 import LoadingSpinner from '@/components/LoadingSpinner'
-
-function todayStr() {
-  const d = new Date()
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
-}
+import { todayStr } from '@/lib/date'
 
 export default function JournalPage() {
   return (

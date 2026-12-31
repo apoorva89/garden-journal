@@ -4,11 +4,7 @@ import Modal from '@/components/Modal'
 import DatePicker from '@/components/DatePicker'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-
-function todayStr() {
-  const d = new Date()
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
-}
+import { todayStr } from '@/lib/date'
 
 interface Props {
   initialDate: string
@@ -69,6 +65,7 @@ export default function NewEntryDateSheet({ initialDate, onDismiss }: Props) {
                 <rect x="3" y="5" width="18" height="16" rx="3" />
                 <path d="M7 3v4m10-4v4M3 11h18" />
               </svg>
+              <span className="sr-only">Change entry date</span>{' '}
               {weekday}, {day} {monthName} {year}
             </button>
             <button
