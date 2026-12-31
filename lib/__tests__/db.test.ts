@@ -53,17 +53,35 @@ describe('createCropInstance', () => {
     expect(stored?.variety).toBeUndefined()
   })
 
-  it('createCropInstance enforces uniqueness by cropTypeId, label and year', async () => {
+  it('createCropInstance enforces uniqueness by cropTypeId, label, variety and year', async () => {
     const db = await freshDb()
     const input = { ...planting, variety: 'Roma' }
     const ids = new Set<string>()
-    for (const change of [{}, { cropTypeId: 'pepper' }, { label: 'South bed' }, { year: 2025 }]) {
+    for (const change of [{}, { variety: 'Sungold' }, { cropTypeId: 'pepper' }, { label: 'South bed' }, { year: 2025 }]) {
       const record = await createCropInstance({ ...input, ...change }, db)
       ids.add(record.id)
       expect(await getCropInstanceById(record.id, db)).toMatchObject({ ...input, ...change })
     }
-    expect(ids.size).toBe(4)
-    await expect(createCropInstance({ ...input, variety: 'Cherry' }, db))
+    expect(ids.size).toBe(5)
+    await expect(createCropInstance(input, db)).rejects.toMatchObject({ name: 'ConstraintError' })
+    await expect(createCropInstance({ ...input, variety: ' Roma ' }, db))
+      .rejects.toMatchObject({ name: 'ConstraintError' })
+  })
+
+  it('indexes absent and blank varieties together and recomputes keys on update', async () => {
+    const db = await freshDb()
+    const blank = await createCropInstance({ ...planting, variety: '  ' }, db)
+    expect(blank).not.toHaveProperty('variety')
+    expect(await getCropInstanceById(blank.id, db)).toMatchObject({ varietyKey: '' })
+    await expect(createCropInstance(planting, db)).rejects.toMatchObject({ name: 'ConstraintError' })
+    const roma = await createCropInstance({ ...planting, variety: ' Roma ' }, db)
+    expect(roma).toMatchObject({ variety: 'Roma', varietyKey: 'Roma' })
+    await expect(gardenDb.updateCropInstance({ ...roma, variety: undefined }, db))
+      .rejects.toMatchObject({ name: 'ConstraintError' })
+    expect(await getCropInstanceById(roma.id, db)).toEqual(roma)
+    const changed = await gardenDb.updateCropInstance({ ...roma, variety: ' Sungold ' }, db)
+    expect(changed).toMatchObject({ variety: 'Sungold', varietyKey: 'Sungold' })
+    await expect(createCropInstance({ ...planting, variety: 'Sungold' }, db))
       .rejects.toMatchObject({ name: 'ConstraintError' })
   })
 

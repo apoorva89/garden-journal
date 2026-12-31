@@ -41,7 +41,7 @@ async function openReview(page: Page, instances = [roma, cherry], staleType?: 'g
         createdAt: pending.createdAt, updatedAt: pending.createdAt,
       })
       tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
-      for (const instance of instances) tx.objectStore('cropInstances').put(instance)
+      for (const instance of instances) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
       tx.objectStore('pendingExtractions').put(pending)
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
@@ -184,7 +184,7 @@ test('zero instances show the single quick-create gate, not the picker', async (
 test('single resolved instance shows its label and year on the card', async ({ page }) => {
   await openReview(page, [roma])
   await resolution(page, roma.id)
-  await expect(card(page)).toContainText(/North bed\s*·\s*2026/)
+  await expect(card(page)).toContainText(/North bed · Roma · 2026/)
   await expect(picker(page)).toHaveCount(0)
   await expect(card(page).getByRole('combobox')).toHaveCount(0)
 })
@@ -276,8 +276,9 @@ test('quick-create duplicate label keeps the card unresolved and the modal open'
   const label = form.getByLabel(/label/i)
   await expect(label).toBeVisible()
   await label.fill(roma.label)
+  await form.getByLabel(/variety/i).fill(' Roma ')
   await form.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(form.getByText("You already have a Tomato labeled 'North bed' for 2026")).toBeVisible()
+  await expect(form.getByText("You already have a Tomato labeled 'North bed' (Roma) for 2026")).toBeVisible()
   await expect(form).toBeVisible()
   await expect(label).toHaveValue(roma.label)
   await resolution(page, null)
@@ -285,11 +286,11 @@ test('quick-create duplicate label keeps the card unresolved and the modal open'
 })
 
 test('review card and picker show the instance label', async ({ page }) => {
-  await openReview(page)
-  await openPicker(page)
-  await expect(dialog(page)).toContainText(roma.label)
-  await expect(dialog(page)).not.toContainText('Roma')
-  await choose(page, roma)
-  await expect(card(page)).toContainText(roma.label)
-  await expect(card(page)).not.toContainText('Roma')
+  await openReview(page, [roma, { ...roma, id: 'sun', variety: 'Sungold' }, { ...roma, id: 'plain', variety: undefined }])
+  for (const [id, text] of [['roma', 'North bed · Roma'], ['sun', 'North bed · Sungold'], ['plain', 'North bed']]) {
+    await openPicker(page)
+    await dialog(page).getByRole('button', { name: text + ' · 2026 · Seed', exact: true }).click()
+    await resolution(page, id)
+    await expect(card(page).getByText(text + ' · 2026', { exact: true })).toBeVisible()
+  }
 })

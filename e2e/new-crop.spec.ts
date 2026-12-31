@@ -114,8 +114,8 @@ test('label is required and variety is optional', async ({ page }) => {
   expect(instances[0].variety).toBeUndefined()
 })
 
-test('duplicate crop/label/year shows a readable message and does not navigate', async ({ page }) => {
-  for (const variety of ['Roma', 'Cherry']) {
+for (const duplicate of ['Roma', '']) test(`duplicate crop/label/variety/year (${duplicate}) shows a readable message and does not navigate`, async ({ page }) => {
+  for (const [index, variety] of ['Sungold', duplicate, duplicate].entries()) {
     await page.goto(`${BASE}/crops/new/`)
     await page.getByTestId('form-ready').waitFor()
     await page.getByPlaceholder('e.g. Tomato').fill('Tomato')
@@ -125,9 +125,13 @@ test('duplicate crop/label/year shows a readable message and does not navigate',
     await page.getByRole('spinbutton').fill('2026')
     await page.getByRole('button', { name: 'Grown from seed' }).click()
     await page.getByRole('button', { name: 'Save Crop' }).click()
-    if (variety === 'Roma') await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
+    if (index < 2) await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
+    if (index === 1) {
+      await expect(page.getByRole('link', { name: /North bed · Sungold/ })).toBeVisible()
+      await expect(page.getByRole('link', { name: duplicate ? /North bed · Roma/ : /North bed(?! ·)/ })).toBeVisible()
+    }
   }
-  await expect(page.getByText("You already have a Tomato labeled 'North bed' for 2026")).toBeVisible()
+  await expect(page.getByText(`You already have a Tomato labeled 'North bed'${duplicate ? ' (Roma)' : ''} for 2026`)).toBeVisible()
   await expect(page).toHaveURL(`${BASE}/crops/new/`)
 })
 

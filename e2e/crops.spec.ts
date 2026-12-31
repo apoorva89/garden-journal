@@ -165,7 +165,7 @@ test('instance card shows the label', async ({ page }) => {
       const tx = db.transaction(['cropTypes', 'cropInstances'], 'readwrite')
       tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
       tx.objectStore('cropInstances').put({
-        id: 'north', cropTypeId: 'tomato', label: 'North bed', variety: 'Roma',
+        id: 'north', cropTypeId: 'tomato', label: 'North bed', variety: 'Roma', varietyKey: 'Roma',
         year: 2026, source: { type: 'seed' }, createdAt: '2026-04-01T00:00:00Z',
       })
       tx.oncomplete = () => resolve()
@@ -176,5 +176,5 @@ test('instance card shows the label', async ({ page }) => {
   await page.goto(`${BASE}/crops/detail/?id=tomato`)
   const instance = page.locator('a[href*="instanceId=north"]')
   await expect(instance).toContainText('North bed')
-  await expect(instance).not.toContainText('Roma')
+  await expect(instance).toContainText('North bed · Roma')
 })
