@@ -13,7 +13,7 @@ const opusRoles = new Set([
 
 export const executionRoles = Object.freeze([
   ...reviewRoles, ...writingRoles, ...implementationRoles,
-  'question-resolver', 'portfolio-tracker', 'test-writer',
+  'question-resolver', 'portfolio-tracker', 'test-writer', 'device-test-writer',
 ]);
 
 export function providerCommand({ provider, role, plan, model }) {
@@ -30,7 +30,7 @@ export function providerCommand({ provider, role, plan, model }) {
        !/^docs\/exec-plans\/active\/[a-zA-Z0-9][a-zA-Z0-9-]*\.md$/.test(plan))) {
     throw new TypeError('plan must name a Markdown file in docs/exec-plans/active');
   }
-  if ((writingRoles.has(role) || role === 'question-resolver' || role === 'test-writer') && !plan) {
+  if ((writingRoles.has(role) || role === 'question-resolver' || role === 'test-writer' || role === 'device-test-writer') && !plan) {
     throw new TypeError(`${role} requires a plan path`);
   }
 
@@ -46,9 +46,9 @@ export function providerCommand({ provider, role, plan, model }) {
     const sandboxMode = reviewRoles.has(role) ? 'read-only'
       : (isImpl || role === 'test-writer') ? 'danger-full-access'
       : 'workspace-write';
-    // question-resolver needs outbound network for api.github.com via gh.
+    // question-resolver and device-test-writer need outbound network for api.github.com via gh.
     // sandbox_workspace_write flags do not apply to danger-full-access.
-    const implFlags = !isImpl && role === 'question-resolver' ? [
+    const implFlags = !isImpl && (role === 'question-resolver' || role === 'device-test-writer') ? [
       '-c', 'sandbox_workspace_write.network_access=true',
     ] : [];
     return [
@@ -95,6 +95,12 @@ export function providerCommand({ provider, role, plan, model }) {
     ];
   } else if (role === 'portfolio-tracker') {
     tools = ['Read', 'Edit(docs/portfolio-evidence.md)', 'Write(docs/portfolio-evidence.md)'];
+  } else if (role === 'device-test-writer') {
+    tools = [
+      'Read', ...gitTools,
+      'Bash(gh issue create *)',
+      'Bash(gh pr comment *)',
+    ];
   }
   const toolTypes = [...new Set(tools.map((tool) => tool.split('(')[0]))];
   return [
