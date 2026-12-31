@@ -1,14 +1,15 @@
 'use client'
 
 import { Suspense, useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
 import CalendarStrip from '@/components/journal/CalendarStrip'
+import NewEntryDateSheet from '@/components/journal/NewEntryDateSheet'
 import EntryFeed from '@/components/journal/EntryFeed'
 import SyncSheet from '@/components/journal/SyncSheet'
 import { setSyncFragment, useSyncFragment } from '@/components/journal/syncFragment'
 import { getEntriesByMonth, getEntryPhotosByEntry, getUnsyncedEntries } from '@/lib/db'
 import type { JournalEntry, EntryPhoto } from '@/lib/db'
 import LoadingSpinner from '@/components/LoadingSpinner'
+import { todayStr } from '@/lib/date'
 
 export default function JournalPage() {
   return (
@@ -27,6 +28,7 @@ function Journal() {
   const [photosByEntry, setPhotosByEntry] = useState<Record<string, EntryPhoto[]>>({})
   const [loaded, setLoaded] = useState(false)
   const [unsyncedCount, setUnsyncedCount] = useState(0)
+  const [showDateSheet, setShowDateSheet] = useState(false)
   const showSync = useSyncFragment()
 
   const fetchMonthData = useCallback(async (year: number, month: number) => {
@@ -113,20 +115,20 @@ function Journal() {
           onMonthChange={handleMonthChange}
         />
         <EntryFeed entries={entries} photosByEntry={photosByEntry} />
-        <Link
-          href="/journal/new"
-          onClick={(e) => {
-            if (!navigator.onLine) {
-              e.preventDefault();
-              window.location.assign((e.currentTarget as HTMLAnchorElement).href);
-            }
-          }}
+        <button
+          onClick={() => setShowDateSheet(true)}
           className="fixed bottom-20 right-4 w-14 h-14 bg-terra rounded-full flex items-center justify-center text-surface text-3xl shadow-lg active:scale-95 transition-transform z-10"
           aria-label="New entry"
         >
           +
-        </Link>
+        </button>
       </div>
+      {showDateSheet && (
+        <NewEntryDateSheet
+          initialDate={selectedDate ?? todayStr()}
+          onDismiss={() => setShowDateSheet(false)}
+        />
+      )}
       {showSync && (
         <SyncSheet
           onClose={() => setSyncFragment(false)}

@@ -65,8 +65,9 @@ test('photos can be tagged with crop tags in a new entry', async ({ page }) => {
 test('a crop created in one entry is available in the next', async ({ page }) => {
   // Entry 1: navigate from /journal/ so Cancel (router.back) reliably returns there
   await page.goto(`${BASE}/journal/`)
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'garden.png',
@@ -86,8 +87,9 @@ test('a crop created in one entry is available in the next', async ({ page }) =>
   await expect(page).toHaveURL(`${BASE}/journal/`)
 
   // Entry 2: open a new entry and verify Lavender shows up in the tag sheet
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'garden.png',
@@ -132,8 +134,9 @@ test('a photo can be removed from a new entry before saving', async ({ page }) =
 test('cancelling a new entry does not add it to the feed', async ({ page }) => {
   // Navigate from /journal/ so that Cancel (router.back) reliably returns there
   await page.goto(`${BASE}/journal/`)
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.getByPlaceholder('What happened in the garden today?').fill('Entry that should not be saved')
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -198,6 +201,50 @@ test('entry feed is ordered newest date first', async ({ page }) => {
   const cards = page.locator('.rounded-2xl p.text-sm')
   await expect(cards.first()).toContainText('Newer entry')
   await expect(cards.nth(1)).toContainText('Older entry')
+})
+
+test('new entry form pre-fills the date from the ?date query param', async ({ page }) => {
+  const targetDate = '2024-03-15'
+  const d = new Date(`${targetDate}T00:00:00`)
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' })
+  const day = d.getDate()
+  const month = d.toLocaleDateString('en-GB', { month: 'long' })
+  const year = d.getFullYear()
+
+  await page.goto(`${BASE}/journal/new/?date=${targetDate}`)
+
+  const pill = page.getByRole('button', { name: /Change entry date/ })
+  await expect(pill).toContainText(`${weekday}, ${day} ${month} ${year}`)
+})
+
+test('changing the date in the sheet pre-fills the form with the updated date', async ({ page }) => {
+  const targetDate = '2024-03-15'
+  const d = new Date(`${targetDate}T00:00:00`)
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' })
+  const day = d.getDate()
+  const month = d.toLocaleDateString('en-GB', { month: 'long' })
+  const year = d.getFullYear()
+  const [y, m, dy] = targetDate.split('-').map(Number)
+
+  await page.goto(`${BASE}/journal/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+
+  // Change the date inside the sheet — scope to the sheet dialog to avoid
+  // matching the CalendarStrip's Previous/Next month buttons in the background
+  const sheet = page.getByRole('dialog', { name: 'New entry date' })
+  await sheet.getByRole('button', { name: /Change entry date/ }).click()
+  await sheet.getByLabel('Month').selectOption(String(m))
+  await sheet.getByLabel('Day').selectOption(String(dy))
+  await sheet.getByLabel('Year').selectOption(String(y))
+  await sheet.getByRole('button', { name: 'Confirm' }).click()
+
+  // Proceed to the form
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
+
+  // Form date pill reflects the date chosen in the sheet
+  const pill = page.getByRole('button', { name: /Change entry date/ })
+  await expect(pill).toContainText(`${weekday}, ${day} ${month} ${year}`)
 })
 
 test.describe('date pill sheet', () => {
