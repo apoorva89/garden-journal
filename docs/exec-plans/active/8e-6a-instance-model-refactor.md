@@ -13,7 +13,7 @@ Rules for this file:
 ## 1. Purpose
 
 This phase changes the `CropInstance` data model so every instance carries a required free-text
-`label`, makes `variety` optional, and enforces at most one instance per crop type, label and year.
+`label`, makes `variety` optional, and enforces at most one instance per crop type, label, variety and year.
 It updates the two creation forms (`NewCropForm`, `InstanceQuickCreate`) and the four display sites
 that currently read `instance.variety`. The point is to let a gardener grow the same variety twice
 in one year (two beds, two sowings) and tell those instances apart by a human-chosen label, while
@@ -25,9 +25,17 @@ wiped before this phase runs (D-034).
 
 ### In scope
 
+**Approved revision for PR #199 (takes precedence over earlier descriptions).** Keep variety optional.
+Persist a string `varietyKey` derived on every instance create and update from trimmed variety,
+using the empty string for missing or blank variety. Preserve the absent optional variety field.
+The index enforces uniqueness across crop type, trimmed label, variety key and year.
+Display label plus variety when present on all four surfaces, with no empty separator.
+Keep the existing duplicate message for absent variety and identify variety when supplied.
+Keep timeline routing and event ownership keyed by instance ID.
+
 - `lib/db.ts` schema: add required `label` to `CropInstance`; change `variety: string` to
-  `variety?: string`; add a compound **unique** index `by-cropType-label-year` on
-  `['cropTypeId', 'label', 'year']`.
+  `variety?: string`; add a compound **unique** index `by-cropType-label-variety-year` on
+  `['cropTypeId', 'label', 'varietyKey', 'year']`.
 - `createCropInstance`: move the non-blank validation (from PR #178) off `variety` and onto `label`;
   trim `label`; build the record with the optional `variety`. The unique index makes `d.add` throw
   a `ConstraintError` on a duplicate; the function propagates it (it does not swallow or translate
@@ -38,13 +46,13 @@ wiped before this phase runs (D-034).
 - `InstanceQuickCreate`: `label` required, `variety` optional. On a `ConstraintError`, show the same
   readable message, leave the review card unresolved, and keep the modal/picker open (do not call
   `onCreated`, do not close the flow, do not lose card state).
-- Display updates: replace `instance.variety` with `instance.label` in `SyncReview.tsx` (two sites),
+- Display updates: show label plus optional variety in `SyncReview.tsx` (two sites),
   `CropDetail.tsx` (one site), and `CropTimeline.tsx` (one site, removing the `instance.variety &&`
   guard since `label` is always present).
 - Docs (same PR, approval-gated — see §5/§6): amend `ARCHITECTURE.md` §9 invariant 10 and §3 index
   rule to permit a compound index used solely for uniqueness; update the two §4 sync-pipeline
   sentences that describe the review card and picker as showing an instance's "variety" to say
-  "label" (since the display sites now read `instance.label`), and the matching two `D-131` phrases
+  "label and optional variety" (since the display sites now read `instance.label`), and the matching two `D-131` phrases
   that likewise describe the card and picker as showing an instance's "variety" (picker "by variety,
   year and source"; card "resolved instance's variety and year"); add `D-134`; mark `D-037` as
   refined by `D-134`.
@@ -64,10 +72,13 @@ wiped before this phase runs (D-034).
 
 Grouped by layer. A file in a stop-and-ask area is marked [STOP-ASK].
 
+- `docs/BUILD_PLAN.md`: align 8e-6a with the approved D-134 amendment. Retain #195.
+- Update D-134, D-131, architecture (including derived key maintenance), and relevant tests below.
+
 ### lib/
 
 - `lib/db.ts` [STOP-ASK]: change the `CropInstance` interface (`label: string`, `variety?: string`);
-  widen `IndexSpec.keyPath` to `string | string[]`; add the `by-cropType-label-year` compound unique
+  widen `IndexSpec.keyPath` to `string | string[]`; add the `by-cropType-label-variety-year` compound unique
   index to `SCHEMA.cropInstances.indexes` and to the `GardenDBSchema['cropInstances'].indexes`
   type; move the non-blank check in `createCropInstance` from `variety` to `label` and build the
   record with the optional `variety`. Schema change — DB wipe required (§6).
@@ -82,11 +93,11 @@ Grouped by layer. A file in a stop-and-ask area is marked [STOP-ASK].
 
 - `app/(tabs)/crops/new/NewCropForm.tsx`: `label` required input + optional `variety` input;
   `canSave` keyed on `label`; `ConstraintError` → readable message, no navigation.
-- `app/(tabs)/journal/sync/SyncReview.tsx`: two display sites, `instance.variety` → `instance.label`
+- `app/(tabs)/journal/sync/SyncReview.tsx`: two display sites, show label plus optional variety
   (the selected-instance line and the picker list). The `nursery_pickup` `variety` prefill passed to
   `InstanceQuickCreate` is unchanged.
-- `app/(tabs)/crops/detail/CropDetail.tsx`: one display site, `instance.variety` → `instance.label`.
-- `app/crline/CropTimeline.tsx`: one display site, `instance.variety` → `instance.label`, removing
+- `app/(tabs)/crops/detail/CropDetail.tsx`: one display site, show label plus optional variety.
+- `app/crline/CropTimeline.tsx`: one display site, show label plus optional variety, removing
   the `instance.variety &&` guard.
 
 ### tests/
@@ -97,7 +108,7 @@ Grouped by layer. A file in a stop-and-ask area is marked [STOP-ASK].
   "trims variety" `createCropInstance` cases to target `label`; add the label-only create case and
   the compound-uniqueness cases. All other fixtures that build an instance gain a `label`.
 - `lib/__tests__/schemaGuard.test.ts`: add an assertion that a fresh DB has the
-  `by-cropType-label-year` compound unique index on `cropInstances`.
+  `by-cropType-label-variety-year` compound unique index on `cropInstances`.
 
 ### e2e/
 
@@ -136,11 +147,11 @@ Grouped by layer. A file in a stop-and-ask area is marked [STOP-ASK].
   permit a compound index that enforces a uniqueness constraint. Also update §4 (sync pipeline),
   which currently says the auto-selected card shows "its variety and year" and that the gardener
   "chooses by variety, year and source"; after this phase the card and picker show `instance.label`,
-  so those two sentences read "label and year" and "chooses by label, year and source". (Source
+  so those two sentences read "label, optional variety and year" and "chooses by label, optional variety, year and source". (Source
   remains display context only, D-131.)
 - `docs/DECISIONS.md`: update `D-131`'s two display-behaviour phrases ("a picker listing each
-  instance by variety, year and source" → "by label, year and source"; "the card displays that
-  resolved instance's variety and year" → "label and year") so they match the display sites now
+  instance by variety, year and source" → "by label, optional variety, year and source"; "the card displays that
+  resolved instance's variety and year" → "label, optional variety and year") so they match the display sites now
   reading `instance.label`. D-131's decision — the picker, source-as-context, the auto-select rule —
   is unchanged; only the stale "variety" wording is refined. Add `D-134`; annotate `D-037` as refined
   by `D-134`.
@@ -151,25 +162,26 @@ Each criterion is a test case. Write the test first and confirm it fails for the
 
 | ID    | Observable behaviour | Level | Test file and name |
 | ----- | -------------------- | ----- | ------------------ |
-| AC-1  | A fresh DB opened from `SCHEMA` has a `by-cropType-label-year` index on `cropInstances` whose `keyPath` is `['cropTypeId','label','year']` and whose `unique` flag is true; `isSchemaValid` returns true. | unit | `lib/__tests__/schemaGuard.test.ts` › "cropInstances has a unique compound by-cropType-label-year index" |
+| AC-1  | A fresh DB opened from `SCHEMA` has a `by-cropType-label-variety-year` index on `cropInstances` whose `keyPath` is `['cropTypeId','label','varietyKey','year']` and whose `unique` flag is true; `isSchemaValid` returns true. | unit | `lib/__tests__/schemaGuard.test.ts` › "cropInstances has a unique compound by-cropType-label-variety-year index" |
 | AC-2  | `createCropInstance` with a `label` and no `variety` saves and `getCropInstanceById` reads it back with the trimmed `label` and `variety` undefined. | unit | `lib/__tests__/db.test.ts` › "createCropInstance saves with only a label and no variety" |
-| AC-3  | Creating two instances with the same `cropTypeId`, `label` and `year` rejects with a `ConstraintError`; creating with a differing `cropTypeId`, a differing `label`, or a differing `year` each succeeds and stores a record. | unit | `lib/__tests__/db.test.ts` › "createCropInstance enforces uniqueness by cropTypeId, label and year" |
+| AC-3 | Reject exact duplicates with ConstraintError, including absent vs blank variety. Allow each of crop, label, variety and year to differ independently. Verify updates recompute the key and reject collisions. | unit | db.test.ts |
 | AC-4  | `createCropInstance` rejects with "Label is required" when `label` is empty or whitespace-only; a `label` with surrounding whitespace is trimmed before storage. | unit | `lib/__tests__/db.test.ts` › "createCropInstance requires a non-blank label" |
 | AC-5  | On `NewCropForm`, Save is disabled until `label` is non-blank and stays enabled with `variety` empty; saving with a label and no variety stores an instance whose `label` is set and `variety` is absent. | e2e | `e2e/new-crop.spec.ts` › "label is required and variety is optional" |
-| AC-6  | On `NewCropForm`, saving a second instance with the same crop type, label and year shows the message "You already have a <crop> labeled '<label>' for <year>" and the screen stays on New Crop (no navigation to the detail page). | e2e | `e2e/new-crop.spec.ts` › "duplicate crop/label/year shows a readable message and does not navigate" |
+| AC-6  | On `NewCropForm`, saving a second instance with the same crop type, label, variety and year shows the message "You already have a <crop> labeled '<label>' for <year>" and the screen stays on New Crop (no navigation to the detail page). | e2e | `e2e/new-crop.spec.ts` › "duplicate crop/label/variety/year shows a readable message and does not navigate" |
 | AC-7  | In the review, `InstanceQuickCreate`'s Create button is disabled while `label` is blank or whitespace-only and stays enabled with `variety` empty; submitting with a non-blank label and no variety creates an instance whose `label` is set and `variety` is absent. | e2e | `e2e/sync.spec.ts` › "InstanceQuickCreate create button is gated on label and variety is optional" |
-| AC-8  | In the review, with an instance already present for the card's crop/label/year, submitting `InstanceQuickCreate` with that same label shows the readable duplicate message, leaves the card's Confirm disabled (card unresolved), and leaves the quick-create modal open. | e2e | `e2e/sync-review.spec.ts` › "quick-create duplicate label keeps the card unresolved and the modal open" |
-| AC-9  | A review card with a resolved instance, and the instance picker, each display the instance `label` (not `variety`). | e2e | `e2e/sync-review.spec.ts` › "review card and picker show the instance label" |
-| AC-10 | A crop type's instance card on the crop detail page shows the instance `label`. | e2e | `e2e/crops.spec.ts` › "instance card shows the label" |
-| AC-11 | The Crop Timeline header shows the instance `label`. | e2e | `e2e/crop-timeline.spec.ts` › "timeline header shows the label" |
+| AC-8  | In the review, with an instance already present for the card's crop/label/variety/year, submitting `InstanceQuickCreate` with that same label and variety shows the readable duplicate message, leaves the card's Confirm disabled (card unresolved), and leaves the quick-create modal open. | e2e | `e2e/sync-review.spec.ts` › "quick-create duplicate label keeps the card unresolved and the modal open" |
+| AC-9  | A review card with a resolved instance, and the instance picker, each display the instance `label` and optional variety. | e2e | `e2e/sync-review.spec.ts` › "review card and picker show the instance label" |
+| AC-10 | A crop type's instance card on the crop detail page shows the instance `label` and optional variety. | e2e | `e2e/crops.spec.ts` › "instance card shows the label" |
+| AC-11 | The Crop Timeline header shows the instance `label` and optional variety. | e2e | `e2e/crop-timeline.spec.ts` › "timeline header shows the label" |
 | AC-12 | In the review, opening `InstanceQuickCreate` from a `nursery_pickup` notice pre-fills `variety` and `nurseryName` from the extraction while `label` opens empty and Create is disabled; after a non-blank `label` is typed Create enables, and submitting creates an instance with both the typed `label` and the pre-filled `variety` (and `nurseryName`) set and resolves the card (Confirm enabled). | e2e | `e2e/sync.spec.ts` › "nursery-pickup quick-create pre-fills variety and nursery name but gates Create on an empty label" |
 | AC-13 | On a test device, the local database is wiped (Settings → Wipe local database) before testing; the app reopens past the schema guard (`isSchemaValid` passes) with the new store shape. | manual | On-device, installed home-screen app (D-079). Listed pending in the PR. |
+| AC-14 | Create Sungold and Roma with the same crop, label, optional variety and year. Verify distinct IDs, independent timeline events, unambiguous detail cards, timeline headers, picker and resolved card. Verify missing variety renders cleanly. | unit and e2e | db and approved display suites |
 
 ## 5. Invariant check (ARCHITECTURE §9)
 
 | Invariant | Touched | How it is held | Test or check |
 | --------- | ------- | -------------- | ------------- |
-| 10. All indexes are single-field (§3). | yes | **This invariant is amended, not merely held — approved (see §11, D-134).** The phase adds one compound index `by-cropType-label-year` used *solely* to enforce uniqueness, never to query. Multi-dimension reads keep the D-037 single-index-plus-in-memory-filter pattern. Invariant 10 and §3's "All indexes are single-field" rule are reworded to permit a compound index when it enforces a uniqueness constraint. | AC-1 asserts the compound unique index exists; a reviewer confirms the amended invariant text in `ARCHITECTURE.md`. |
+| 10. All indexes are single-field (§3). | yes | **This invariant is amended, not merely held — approved (see §11, D-134).** The phase adds one compound index `by-cropType-label-variety-year` used *solely* to enforce uniqueness, never to query. Multi-dimension reads keep the D-037 single-index-plus-in-memory-filter pattern. Invariant 10 and §3's "All indexes are single-field" rule are reworded to permit a compound index when it enforces a uniqueness constraint. | AC-1 asserts the compound unique index exists; a reviewer confirms the amended invariant text in `ARCHITECTURE.md`. |
 | 6. No migration code. The `upgradeneeded` handler creates all stores from scratch, with no version checks. A startup `isSchemaValid` check detects when the local DB is missing a store or index; it is not a migration (D-101). If it fails, the app blocks on a wipe prompt before any data is read. | yes | The schema change adds a field and an index with no upgrade/version logic; the local DB is wiped before the phase (D-034). `isSchemaValid` already checks index names and now covers the new index. | AC-1 (fresh DB valid); AC-13 (manual on-device wipe). |
 | 11. Every create, update, and delete function in `lib/db.ts` returns the affected record (D-036). | yes | `createCropInstance` still returns the created `CropInstance`; the signature is unchanged aside from the record shape. | AC-2 reads the returned/stored record. |
 | 1. Dependencies run one way: `app/` → `components/` → `lib/`. `lib/` never imports from `components/` or `app/`, and `components/` never imports from `app/`. | no | The phase edits files in all three layers but adds no cross-layer import: `lib/db.ts` defines the type and `createCropInstance`; `components/crops/InstanceQuickCreate.tsx` and the `app/` forms and display sites import downward from `lib/` only. | Existing layering; no change. Reviewer confirms no new upward import. |
@@ -177,22 +189,21 @@ Each criterion is a test case. Write the test first and confirm it fails for the
 | 21. Every modal dialog and sheet uses the shared `<Modal>` in `components/Modal.tsx`. It locks background scrolling while open and restores the original page position on close. SchemaGuard replaces the page and is exempt (D-123). | yes | `InstanceQuickCreate` already renders inside `<Modal>`; the added `label`/`variety` fields and the constraint-error message are inside that modal, so its existing scroll-lock behaviour is preserved. `NewCropForm` is a full screen, not a modal, and its error renders inline (existing `saveError` pattern). No new overlay or custom backdrop is introduced. | Reviewer check; existing `modal.test.ts` unaffected. |
 | 22. All `<input>`, `<select>`, and `<textarea>` elements must render at ≥ 16 px (1 rem). Never apply `text-sm`, `text-xs`, or any arbitrary size below `1rem` directly to these elements — iOS Safari auto-zooms the viewport on focus and does not restore it on blur. Use `text-base` or larger. `app/globals.css` sets a `@layer base` fallback for elements without an explicit size class, but explicit Tailwind utilities override it, so the rule must be followed in source. | yes | The new `label` and `variety` inputs reuse the existing `text-base` input classes in both forms; no `text-sm`/`text-xs` or sub-`1rem` size is applied to any input. | Reviewer check; `e2e/input-font-size.spec.ts` covers the surfaces. |
 
-Adds a field derived from another field: no. `label` is user-entered, not derived; the
-denormalized-fields cascade table in §3 is unaffected.
+Derived field: recompute varietyKey on every instance write. Document this in ARCHITECTURE §3.
 
 ## 6. Dependencies and stop-and-ask triggers
 
 - New packages: none.
 - `lib/db.ts` schema or store changes: **yes [STOP-ASK].** Store `cropInstances`: field `variety`
   changes from required `string` to optional `string?`; new required field `label: string`; new
-  compound unique index `by-cropType-label-year` on `['cropTypeId','label','year']`. No store added
+  compound unique index `by-cropType-label-variety-year` on `['cropTypeId','label','varietyKey','year']`. No store added
   or removed. This changes what a stored field can hold (nullability) and adds an index, so there is
   no migration path: a DB wipe on every test device is required before testing (D-034, D-081) —
   captured as AC-13.
 - Service worker, manifest, or base path changes: none.
 - AI provider behaviour or extraction spec changes: none. The extraction schema's `variety` field
   (D-095) is untouched; it is distinct from `CropInstance.variety`.
-- Build plan edits: none.
+- Build plan edits: align 8e-6a with the approved revision and retain #195.
 
 Approval-gated items beyond the schema change: amending ARCHITECTURE §9 invariant 10 (a §9
 invariant change is a stop-and-ask) and refining D-037. The user approved both under D-134 in §11.
@@ -207,6 +218,7 @@ cross-phase D-entry for the new `CropInstance` shape that 8e-6b/8e-6c and 9a rea
 ## 8. Open questions
 
 None. Q-1 resolved as D-135 (issue #195); Q-2 resolved as D-136 (issue #196).
+
 
 ## 9. Progress
 
@@ -239,6 +251,11 @@ Resolved (scope approval): The three fixtures flagged at 2026-12-31 00:55 UTC la
 The production build passed. CI-mode Playwright could not start because serve was unavailable (exit 127). Resolved using local configuration for development tests and cached serve on PATH for production-only tests.
 
 ## 11. Decision log
+
+- 2026-12-31 — User approved revising D-134 and §§1–8 on PR #199. A bed can contain multiple
+  varieties of one crop in one year. Include normalized variety in uniqueness and show it with the label.
+  Missing varieties must still participate in the index. This supersedes the three-field rule below.
+  #182, #206 and #207 remain separate.
 
 - 2026-12-31 — Used the cached serve executable for the six production-only checks because the dev server does not register the service worker. This avoided installing a dependency or changing Playwright configuration.
 
