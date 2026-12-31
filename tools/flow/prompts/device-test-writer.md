@@ -9,8 +9,8 @@ Before doing anything, read the following in order:
 
 1. **The workflow guide** — scan "Definition of done" and "Working rules".
 2. **The approved plan** — focus on §4 (acceptance criteria) and §3 (files in scope).
-3. **The architecture invariants doc** — focus on §2 (data model) and §4 (sync pipeline) to
-   understand what state is stored and what a sync cycle does.
+3. **The architecture doc** (`docs/ARCHITECTURE.md`) — focus on §2 (data model) and §4 (sync
+   pipeline) to understand what state is stored and what a sync cycle does.
 4. **The diff** — given in your task. Identify every UI-visible change, navigation path change,
    and data-layer change that affects what the user sees or touches.
 
