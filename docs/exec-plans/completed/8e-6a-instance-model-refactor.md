@@ -245,6 +245,17 @@ so the order of work is visible.
 
 - [x] 2026-12-31 20:30 UTC — Addressed #199 non-blocking feedback. Renamed the caught exception and recorded D-136. Kept label normalization in the database layer. Lint with generated exports excluded, typecheck, 227 unit tests, 20 focused browser tests and both builds passed. AC-13 remains pending.
 
+- [x] 2026-12-31 — Reviewer A round 1 at 83660a8: APPROVED. Non-blocking: variable shadow in `InstanceQuickCreate` catch block (A1); label trim responsibility at db layer (A2).
+- [x] 2026-12-31 — Reviewer B round 1 at 83660a8: initial BLOCKING on four items (DatePicker changes, D-044 reversal, deleted e2e tests, geocode changes) based on a local diff that included changes from other PRs merged into the branch. Reviewer B issued a corrected report using GitHub base 39d9fbf; all four blocking items fell away. APPROVED with one non-blocking: D-136 missing from DECISIONS.md.
+- [x] 2026-12-31 — Human review at 83660a8: items 1–3 tracked as issues #206, #182, #207. Items 4–5 (variety on displays; variety in uniqueness) left as open questions.
+- [x] 2026-12-31 — Human approved scope revision: variety participates in uniqueness (4-field index), variety shown alongside label on all four surfaces, D-134 amended. Committed in c97e278.
+- [x] 2026-12-31 20:22 UTC — Fix round 1: da76060 (reproduction tests) + 77d3aec (fix). Three unit and seven Chromium cases reproduced the defect before source changes. 227 unit, 237 Chromium, 237 WebKit, and production build passed.
+- [x] 2026-12-31 20:30 UTC — Fix round 2 at 2b6f7a6: renamed catch variable to `cause` (A1), added D-136 to DECISIONS.md (B1), declined label-trim change (A2). Lint, typecheck, 227 unit, 20 focused browser tests, and both builds passed.
+- [x] 2026-12-31 — Reviewer A round 2 at 2b6f7a6: APPROVED. Confirmed TDD commit order, complete AC-1–AC-12 and AC-14 coverage, error-message consistency, no weakened or deleted tests.
+- [x] 2026-12-31 — Reviewer B round 2 at 2b6f7a6 (pinned to GitHub base 8eeee37): APPROVED. Non-blocking: D-135 absent from DECISIONS.md; D-136 omitted from PR "Doc changes" section; varietyKey runtime type gap.
+- [x] 2026-12-31 — Fix round 3: no source or documentation changes. D-135 (B NB1 round 2) closed — phase coordination note, stays in exec plan. varietyKey gap (A NB6, B NB3) closed — harmless. D-136 PR-body omission (B NB2) already corrected.
+- [x] 2026-12-31 — Human APPROVED at 2b6f7a6. All manual checks including AC-13 (on-device DB wipe and schema-guard startup) confirmed on 2026-12-31.
+
 ## 10. Surprises & discoveries
 
 During #199 verification the production static server exited with signal 9 twice under four workers. Chromium had completed. Restarted WebKit in five groups with two workers and a fresh server per group.
@@ -258,7 +269,19 @@ Resolved (scope approval): The three fixtures flagged at 2026-12-31 00:55 UTC la
 
 The production build passed. CI-mode Playwright could not start because serve was unavailable (exit 127). Resolved using local configuration for development tests and cached serve on PATH for production-only tests.
 
+Reviewer B round 1 raised four blocking items based on a local diff that included changes from other PRs merged into the branch. Resolved 2026-12-31: Reviewer B corrected the report using the GitHub base SHA (39d9fbf); all four items were from the polluted diff and did not appear in the PR.
+
+Scope revision mid-review (variety participating in uniqueness, variety on all four display surfaces) required an additional fix round after initial CI-green implementation. Resolved 2026-12-31 at 77d3aec.
+
 ## 11. Decision log
+
+- 2026-12-31 — Error variable renamed `cause` in `InstanceQuickCreate` catch block (A1 non-blocking, 2b6f7a6). Reviewer A identified the shadow with component-level `error` state as a readability issue; renamed without behavioral change.
+
+- 2026-12-31 — Label trimming responsibility unchanged (A2 non-blocking). Both creation forms pass untrimmed labels to `createCropInstance`, which trims before storage. Declined: single-authoritative-trim at the db layer is intentional per D-134; both duplicate messages derive trimmed labels separately and consistently.
+
+- 2026-12-31 — D-135 not added to `docs/DECISIONS.md` (B NB1 raised in rounds 1 and 2). D-135 is a phase coordination note appropriate to exec plan §11; the correction belongs in the 8e-6b plan alongside the actual decision it defers to.
+
+- 2026-12-31 — `varietyKey` runtime-type gap not addressed (A NB6, B NB3). `createCropInstance` and `updateCropInstance` are declared `Promise<CropInstance>` but return the stored record including `varietyKey`. Closed without change: no caller depends on the returned field, the store type explicitly includes it, and invariant 11 is satisfied.
 
 - 2026-12-31 — User approved revising D-134 and §§1–8 on PR #199. A bed can contain multiple
   varieties of one crop in one year. Include normalized variety in uniqueness and show it with the label.
@@ -330,4 +353,61 @@ The production build passed. CI-mode Playwright could not start because serve wa
 
 ## 12. Outcomes & retrospective
 
-To be completed at merge by the retro-writer.
+### What was delivered
+
+Required `label` on `CropInstance`, optional `variety`, and a compound unique index on (`cropTypeId`, `label`, `varietyKey`, `year`) with `varietyKey` derived from trimmed variety (`''` for absent or blank). Variety was included in uniqueness after a human-approved scope revision mid-review; all four display surfaces show label plus optional variety. Duplicate messages identify variety when present. `createCropInstance` propagates `ConstraintError`; both creation forms catch it with a readable message. D-134 and D-136 added to `docs/DECISIONS.md`; D-037 and D-131 refined; `ARCHITECTURE.md` §3 and §9 invariant 10 updated. 227 unit tests, 237 Chromium, 237 WebKit, and the production build including service worker passed. AC-13 confirmed on-device on 2026-12-31. CI `deploy` and `test` gates passed at HEAD.
+
+### Deviations from plan
+
+The scope revision mid-review (human approved 2026-12-31) changed D-134 from a 3-field (`cropTypeId`, `label`, `year`) to a 4-field (`cropTypeId`, `label`, `varietyKey`, `year`) unique index and required updating all four display surfaces and both duplicate messages to include variety. This added a fix round (da76060 + 77d3aec), documentation updates, and AC-14 and to D-131, D-134, and architecture. Two crop-linking fixtures received distinct labels (second planting used south bed) to satisfy the expanded uniqueness constraint without changing assertions; this is noted in the PR body.
+
+### What went well
+
+- TDD was clean: failing-test commit `7b3c10b` preceded the implementation commit `e74103e` by ten minutes; reproduction tests `da76060` preceded the fix `77d3aec`.
+- Reviewer B recognized their first-round BLOCKING report was based on a stale diff and issued a corrected report quickly using the GitHub base SHA, without requiring a full re-review cycle.
+- Both reviewers cleared all blocking items in a single second round with no blocking findings.
+- Human on-device testing confirmed all manual checks including AC-13 on 2026-12-31.
+- CI passed on the first attempt for the final head SHA (`2b6f7a6`).
+
+### What was harder than expected
+
+- Local `main` lagged behind GitHub. Step 4b used `origin/main` to exclude eight unrelated files. Reviewer B independently compared against local `main` in Step 6 and flagged changes from #188 and #191. Pinning the GitHub base cleared those findings. Later reviews excluded the unrelated #205 workflow update.
+- Scope revision mid-review (variety in uniqueness, variety on displays) required a full additional fix round after initial CI-green implementation, covering four display surface changes, two duplicate message changes, and documentation updates across D-131, D-134, architecture, and the exec plan.
+
+### Process changes
+
+No `PROCESS IMPROVEMENT` entries appear in `.flow/orchestration-breaks.md` for this run.
+
+Observation: Reviewer B followed the named local base and flagged #188 and #191 even though the supplied diff was correct. Pinning the GitHub base SHA cleared all four findings. Consider updating Steps 5–6 in `docs/flow/RUNBOOK.md` to supply the verified GitHub base SHA for each reviewer’s own diff and check that the supplied files match the PR.
+
+### Workflow evidence
+
+**Reviewer findings**
+
+- A1 (variable shadow in `InstanceQuickCreate` catch block): non-blocking. Fixed in `2b6f7a6` by renaming `error` → `cause`. **VERIFIED** via fix round 2 report.
+- A2 (label trim responsibility at db layer): non-blocking. Declined — single-authoritative-trim in `lib/db.ts` is intentional per D-134. **VERIFIED** via fix round 2 report.
+- B round 1 four blocking items (DatePicker, D-044 reversal, e2e test deletion, geocode): based on stale diff. All fell away in Reviewer B corrected report using GitHub base 39d9fbf. **VERIFIED** via corrected PR comment (sha=83660a80).
+- B round 1 NB1 (D-136 missing from DECISIONS.md): non-blocking. Added in `2b6f7a6`. **VERIFIED** via fix round 2 report.
+- B round 2 NB1 (D-135 absent from DECISIONS.md): non-blocking. Closed without change — phase coordination note stays in §11. **VERIFIED** via fix round 3 report.
+- A NB6 + B NB3 (varietyKey runtime type gap): non-blocking, raised by both. Closed without change — harmless, no caller reads the returned field, store type is explicit. **VERIFIED** via fix round 3 report.
+- B round 2 NB2 (D-136 omitted from PR "Doc changes" section): already corrected before the report. **VERIFIED** via fix round 3 report.
+
+**Human calls**
+
+- Reviewer B submitted BLOCKING based on a stale diff. Orchestrator (2026-12-31T01:13:29Z log entry) authorized rerunning B with the pinned GitHub base SHA. Changed direction from accepting the BLOCKING verdict to requiring a corrected diff-base. Outcome: corrected report changed verdict to APPROVED; all four blocking items fell away.
+- Human review items 4–5 were left as open questions, then resolved as scope approval: include variety in uniqueness (4-field index) and show variety on all four surfaces. Changed direction from the approved 3-field index to a 4-field variety-aware index. Outcome: scope revision commit c97e278, additional fix round (da76060 + 77d3aec), AC-14 extended.
+- Human confirmed all manual checks including AC-13 on 2026-12-31, superseding prior pending status. **VERIFIED** via task instruction.
+
+**Pre-merge manual testing**
+
+- AC-13 (on-device DB wipe and schema-guard startup): listed pending at PR open; confirmed by human on 2026-12-31. All other visual and functional manual checks (new crop fields, duplicate message, quick-create nursery prefill, review card labels, instance picker navigation, Crop Detail instance cards, Timeline navigation, Sungold/Roma independent timelines, duplicate with/without variety, installed iPhone layout) also confirmed on 2026-12-31. **VERIFIED** via human review comment and task instruction.
+
+**Verification coverage**
+
+- WebKit initial run: static server exited with signal 9 during four-worker run (§10). Rerun in five groups with two workers; 237 WebKit tests passed. **INFERRED** as infrastructure flakiness, not a test failure.
+- Lint: 32 errors from generated exports under `.flow/` and `.serve/` (§10). Excluded two generated copies; CI and both reviewer rounds passed after exclusion.
+- CI `deploy` and `test` gates: both passed at `2b6f7a6` per supplied CI results. **VERIFIED**.
+
+**Improvements and follow-through**
+
+1. Stale-main reviewer diff mitigation (`docs/flow/RUNBOOK.md` Steps 5–6 note): **proposed**. Not yet exercised in a later phase.

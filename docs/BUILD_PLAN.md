@@ -60,7 +60,7 @@ Phases that are Done are listed first. Order numbers apply to phases not yet bui
 | — | 8e-4e | Optional problem linkage | 8e-4d | Done |
 | — | 8e-4f | Standalone Treatment extraction | 8e-4e | Done |
 | — | 8e-5 | Commit on Done | 8e-1, 8e-3, 8e-4f | Done |
-| 13 | 8e-6a | Instance model refactor | 8e-1, 8e-5 | Not started |
+| — | 8e-6a | Instance model refactor | 8e-1, 8e-5 | Done |
 | 14 | 8e-6b | Photo data model and cover photo rederival | 8e-6a | Not started |
 | 15 | 8e-6c | Review photo step and Done transaction | 8e-6b | Not started |
 | — | 9a-a | Crop Timeline: sown + transplanted event types | 8e-5 | Done |
@@ -580,7 +580,7 @@ Done when:
 
 ### 8e-6a: Instance model refactor
 
-**Status:** Not started. **Depends on:** 8e-1, 8e-5.
+**Status:** Done. **Depends on:** 8e-1, 8e-5.
 **Decisions:** `DECISIONS.md` D-134 (instance labels, optional variety and uniqueness).
 **Architecture:** `ARCHITECTURE.md` §3, §9.
 
