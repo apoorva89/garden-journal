@@ -65,8 +65,9 @@ test('photos can be tagged with crop tags in a new entry', async ({ page }) => {
 test('a crop created in one entry is available in the next', async ({ page }) => {
   // Entry 1: navigate from /journal/ so Cancel (router.back) reliably returns there
   await page.goto(`${BASE}/journal/`)
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'garden.png',
@@ -86,8 +87,9 @@ test('a crop created in one entry is available in the next', async ({ page }) =>
   await expect(page).toHaveURL(`${BASE}/journal/`)
 
   // Entry 2: open a new entry and verify Lavender shows up in the tag sheet
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'garden.png',
@@ -132,8 +134,9 @@ test('a photo can be removed from a new entry before saving', async ({ page }) =
 test('cancelling a new entry does not add it to the feed', async ({ page }) => {
   // Navigate from /journal/ so that Cancel (router.back) reliably returns there
   await page.goto(`${BASE}/journal/`)
-  await page.getByRole('link', { name: 'New entry' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/new/`)
+  await page.getByRole('button', { name: 'New entry' }).click()
+  await page.getByRole('button', { name: 'Start entry' }).click()
+  await expect(page).toHaveURL(/journal\/new/)
 
   await page.getByPlaceholder('What happened in the garden today?').fill('Entry that should not be saved')
   await page.getByRole('button', { name: 'Cancel' }).click()

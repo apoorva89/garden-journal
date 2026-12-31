@@ -2,8 +2,9 @@
 
 import Modal from '@/components/Modal'
 import DatePicker from '@/components/DatePicker'
-import { useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useCallback, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import LoadingSpinner from '@/components/LoadingSpinner'
 import { createEntryPhoto, createJournalEntry, updateJournalEntry } from '@/lib/db'
 import { resizeToBlob } from '@/lib/resizeImage'
 import BlobImage from '@/components/BlobImage'
@@ -25,9 +26,18 @@ interface LocalPhoto {
 }
 
 export default function NewEntryPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <NewEntry />
+    </Suspense>
+  )
+}
+
+function NewEntry() {
+  const searchParams = useSearchParams()
   const router = useRouter()
   const [showDatePicker, setShowDatePicker] = useState(false)
-  const [date, setDate] = useState(todayStr)
+  const [date, setDate] = useState(() => searchParams.get('date') ?? todayStr())
   const [text, setText] = useState('')
   const [nextSeasonNote, setNextSeasonNote] = useState('')
   const [nextSeasonOpen, setNextSeasonOpen] = useState(false)
