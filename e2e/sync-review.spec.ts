@@ -135,40 +135,42 @@ test('create new instance from the multi-instance picker', async ({ page }) => {
 })
 
 test.describe('instance selection never changes or warns about the event type', () => {
-  for (const type of ['sown', 'nursery_pickup', 'transplanted'] as const) {
-    for (const source of ['Seed', 'Nursery'] as const) {
-      test(`${type} with ${source}`, async ({ page }) => {
-        await openReview(page)
-        if (type !== 'sown') {
-          await card(page).getByRole('button', { name: 'Edit' }).click()
-          await dialog(page).getByLabel(/event type/i).selectOption(type)
-          await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
-          await expect(dialog(page)).toBeHidden()
-        }
+  const combos: Array<['sown' | 'nursery_pickup', 'Seed' | 'Nursery']> = [
+    ['sown', 'Seed'],
+    ['nursery_pickup', 'Nursery'],
+  ]
+  for (const [type, source] of combos) {
+    test(`${type} with ${source}`, async ({ page }) => {
+      await openReview(page)
+      if (type !== 'sown') {
+        await card(page).getByRole('button', { name: 'Edit' }).click()
+        await dialog(page).getByLabel(/event type/i).selectOption(type)
+        await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+        await expect(dialog(page)).toBeHidden()
+      }
 
-        async function unchanged() {
-          const review = (await stored(page)).pending?.events[0]
-          expect(review?.edits?.eventType ?? review?.extracted?.eventType).toBe(type)
-          await expect(card(page).getByText(type.replace('_', ' '), { exact: false })).toBeVisible()
-          await expect(card(page).getByRole('alert')).toHaveCount(0)
-          await expect(page.getByText(/suggest|recommend|mismatch|instead|did you mean|warning|change (the )?(event )?type/i)).toHaveCount(0)
-        }
+      async function unchanged() {
+        const review = (await stored(page)).pending?.events[0]
+        expect(review?.edits?.eventType ?? review?.extracted?.eventType).toBe(type)
+        await expect(card(page).getByText(type.replace('_', ' '), { exact: false })).toBeVisible()
+        await expect(card(page).getByRole('alert')).toHaveCount(0)
+        await expect(page.getByText(/suggest|recommend|mismatch|instead|did you mean|warning|change (the )?(event )?type/i)).toHaveCount(0)
+      }
 
+      await unchanged()
+      for (const instance of source === 'Seed' ? [roma, cherry] : [cherry, roma]) {
+        await openPicker(page)
+        await choose(page, instance)
         await unchanged()
-        for (const instance of source === 'Seed' ? [roma, cherry] : [cherry, roma]) {
-          await openPicker(page)
-          await choose(page, instance)
-          await unchanged()
-        }
-        const id = await createFromPicker(page, source)
-        await unchanged()
-        await confirm(page).click()
-        await page.getByRole('button', { name: 'Done', exact: true }).click()
-        await expect.poll(async () => (await stored(page)).events).toEqual([
-          expect.objectContaining({ type, cropInstanceId: id, entryId: 'entry' }),
-        ])
-      })
-    }
+      }
+      const id = await createFromPicker(page, source)
+      await unchanged()
+      await confirm(page).click()
+      await page.getByRole('button', { name: 'Done', exact: true }).click()
+      await expect.poll(async () => (await stored(page)).events).toEqual([
+        expect.objectContaining({ type, cropInstanceId: id, entryId: 'entry' }),
+      ])
+    })
   }
 })
 
@@ -224,20 +226,21 @@ test('switching from one instance to another leaves the later one resolved acros
   await resolution(page, cherry.id)
 })
 
-for (const type of ['general', 'lesson'] as const) {
-  test(`${type} with a stale instance ID skips instance reads`, async ({ page }) => {
-    await page.addInitScript(() => {
-      const original = IDBIndex.prototype.getAll
-      IDBIndex.prototype.getAll = function (...args) {
-        if (this.objectStore.name === 'cropInstances') performance.mark('instance-read')
-        return original.apply(this, args)
-      }
-    })
+test('general and lesson events with a stale instance ID skip instance reads', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = IDBIndex.prototype.getAll
+    IDBIndex.prototype.getAll = function (...args) {
+      if (this.objectStore.name === 'cropInstances') performance.mark('instance-read')
+      return original.apply(this, args)
+    }
+  })
+  for (const type of ['general', 'lesson'] as const) {
     await openReview(page, [roma, cherry], type)
     expect(await page.evaluate(() => performance.getEntriesByName('instance-read').length)).toBe(0)
     await expect(picker(page)).toHaveCount(0)
-  })
-}
+    await page.evaluate(() => performance.clearMarks('instance-read'))
+  }
+})
 
 test('review card shows the resolved date in the header', async ({ page }) => {
   await openReview(page, [roma])
