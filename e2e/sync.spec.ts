@@ -131,7 +131,7 @@ const WEATHER_MOCK = {
 
 // ── AC-12: Banner tests ───────────────────────────────────────────────────────
 
-test.describe('SyncSheet banner: names missing location', () => {
+test.describe('SyncSheet banner', () => {
   test('shows location missing banner when no location configured', async ({ page }) => {
     await page.goto(`${BASE}/journal/`)
     await seedDb(page, [{ id: 'e1', date: '2026-06-01', text: 'Some text' }], {
@@ -145,9 +145,7 @@ test.describe('SyncSheet banner: names missing location', () => {
     await page.getByRole('button', { name: /Sync/ }).click()
     await expect(page.getByTestId('missing-config-banner')).toContainText('Location not set')
   })
-})
 
-test.describe('SyncSheet banner: names missing AI config', () => {
   test('shows AI missing banner when no AI configured', async ({ page }) => {
     await page.route('**/archive-api.open-meteo.com/**', (route) => route.fulfill({ json: WEATHER_MOCK }))
     await page.goto(`${BASE}/journal/`)
@@ -159,9 +157,7 @@ test.describe('SyncSheet banner: names missing AI config', () => {
     await page.getByRole('button', { name: /Sync/ }).click()
     await expect(page.getByTestId('missing-config-banner')).toContainText('AI not configured')
   })
-})
 
-test.describe('SyncSheet banner: names both', () => {
   test('shows both missing when neither location nor AI configured', async ({ page }) => {
     await page.goto(`${BASE}/journal/`)
     await seedDb(page, [{ id: 'e1', date: '2026-06-01', text: 'Some text' }], {
@@ -172,9 +168,7 @@ test.describe('SyncSheet banner: names both', () => {
     await page.getByRole('button', { name: /Sync/ }).click()
     await expect(page.getByTestId('missing-config-banner')).toContainText('Location and AI config missing')
   })
-})
 
-test.describe('SyncSheet banner: shows nothing when both configured', () => {
   test('no banner when both location and AI are configured', async ({ page }) => {
     await page.route('**/archive-api.open-meteo.com/**', (route) => route.fulfill({ json: WEATHER_MOCK }))
     await page.goto(`${BASE}/journal/`)
@@ -313,8 +307,7 @@ test.describe('SyncSheet rows: oldest-first order and state columns', () => {
 
 // ── AC-14: Post-run summary ───────────────────────────────────────────────────
 
-test.describe('SyncSheet: post-run summary shows weather and AI counts separately', () => {
-  test('summary appears after sync and reports weather and AI separately', async ({ page }) => {
+test('summary appears after sync and reports weather and AI separately', async ({ page }) => {
     await page.route('**/archive-api.open-meteo.com/**', (route) => route.fulfill({ json: WEATHER_MOCK }))
     await page.goto(`${BASE}/journal/`)
     await seedDb(
@@ -339,7 +332,6 @@ test.describe('SyncSheet: post-run summary shows weather and AI counts separatel
     const summaryText = await page.getByTestId('sync-summary').textContent()
     expect(summaryText).toMatch(/Weather:/)
     expect(summaryText).toMatch(/AI:/)
-  })
 })
 
 // ── AC-15: Sync Now disabled during run and on reopen ─────────────────────────
@@ -464,8 +456,7 @@ test.describe('SyncSheet: background touchmove is blocked while sheet is open (i
 
 // ── AC-16: Journal tab shows weather after sync ───────────────────────────────
 
-test.describe('SyncSheet: Journal tab shows weather after sync', () => {
-  test('weather icon appears on entry card after sync completes', async ({ page }) => {
+test('weather icon appears on entry card after sync completes', async ({ page }) => {
     await page.route('**/archive-api.open-meteo.com/**', (route) =>
       route.fulfill({ json: WEATHER_MOCK }),
     )
@@ -515,7 +506,6 @@ test.describe('SyncSheet: Journal tab shows weather after sync', () => {
     await expect(page.getByText('My garden notes')).toBeVisible()
     // Weather icon should now be visible (☀️ for code 0)
     await expect(page.getByText('18°')).toBeVisible()
-  })
 })
 
 // ── TC-1: Reopen rebuilds rows from stored data (issue #49) ───────────────────
@@ -677,8 +667,7 @@ test.describe('SyncSheet reopen: persisted weather and AI state (issue #49 TC-1)
 
 // ── Issue #51: flushSync oracle — per-step intermediate state ─────────────────
 
-test.describe('SyncSheet: per-step intermediate state is visible during sync (issue #51)', () => {
-  test('weather-status updates per entry, not all at once when runSync resolves', async ({ page }) => {
+test('weather-status updates per entry, not all at once when runSync resolves', async ({ page }) => {
     let requestCount = 0
     await page.route('**/archive-api.open-meteo.com/**', async (route) => {
       if (requestCount++ === 0) {
@@ -710,13 +699,11 @@ test.describe('SyncSheet: per-step intermediate state is visible during sync (is
     await expect(page.getByTestId('weather-status-e2')).toHaveAttribute('aria-label', 'weather: fetching')
 
     await expect(page.getByTestId('sync-summary')).toBeVisible({ timeout: 10000 })
-  })
 })
 
 // ── TC-2: Re-run: synced weather stays synced; no second weather request (issue #49) ─
 
-test.describe('SyncSheet re-run: synced weather stays synced (issue #49 TC-2)', () => {
-  test('second Sync Now leaves weather-status as ✓ and makes zero new weather requests', async ({ page }) => {
+test('second Sync Now leaves weather-status as ✓ and makes zero new weather requests', async ({ page }) => {
     let weatherCallCount = 0
     await page.route('**/archive-api.open-meteo.com/**', (route) => {
       weatherCallCount++
@@ -748,7 +735,6 @@ test.describe('SyncSheet re-run: synced weather stays synced (issue #49 TC-2)', 
 
     // The orchestrator skips already-synced entries — no second weather request should be made
     expect(weatherCallCount).toBe(1)
-  })
 })
 
 async function storedReviewData(page: Page) {
