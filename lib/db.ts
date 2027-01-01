@@ -32,7 +32,6 @@ export interface EntryPhoto {
   id: string
   entryId: string
   data: Blob
-  cropTypeIds: string[]
   createdAt: string
   entryDate?: string
 }
@@ -43,17 +42,17 @@ interface StoredEntryPhoto {
   entryId: string
   data: ArrayBuffer
   mimeType: string
-  cropTypeIds: string[]
   createdAt: string
   entryDate?: string
 }
 
 async function toStored(photo: EntryPhoto): Promise<StoredEntryPhoto> {
-  return { ...photo, data: await photo.data.arrayBuffer(), mimeType: photo.data.type || 'image/jpeg' }
+  const { id, entryId, createdAt, entryDate, data } = photo
+  return { id, entryId, createdAt, entryDate, data: await data.arrayBuffer(), mimeType: data.type || 'image/jpeg' }
 }
 
-function fromStored({ data, mimeType, ...rest }: StoredEntryPhoto): EntryPhoto {
-  return { ...rest, data: new Blob([data], { type: mimeType }) }
+function fromStored({ data, mimeType, id, entryId, createdAt, entryDate }: StoredEntryPhoto): EntryPhoto {
+  return { id, entryId, createdAt, entryDate, data: new Blob([data], { type: mimeType }) }
 }
 
 export interface JournalEntry {
@@ -77,9 +76,10 @@ export interface CropEvent {
   id: string
   entryId: string | null
   cropInstanceId: string
+  readonly cropTypeId?: string
   date: string
   year: number
-  type: 'observation' | 'problem' | 'treatment' | 'nursery_pickup' | 'sown' | 'transplanted' | 'harvest' | 'lesson'
+  type: 'observation' | 'problem' | 'treatment' | 'nursery_pickup' | 'sown' | 'transplanted' | 'harvest' | 'lesson' | 'photo'
   notes: string
   linkedProblemId: string | null
   photos: string[]
@@ -178,12 +178,12 @@ interface GardenDBSchema extends DBSchema {
   entryPhotos: {
     key: string
     value: StoredEntryPhoto
-    indexes: { 'by-entryId': string; 'by-cropTypeId': string }
+    indexes: { 'by-entryId': string }
   }
   cropEvents: {
     key: string
     value: CropEvent
-    indexes: { 'by-cropInstanceId': string; 'by-type': string; 'by-entryId': string }
+    indexes: { 'by-cropInstanceId': string; 'by-cropTypeId': string; 'by-type': string; 'by-entryId': string }
   }
   careTasks: {
     key: string
@@ -243,13 +243,13 @@ export const SCHEMA: Record<string, StoreSpec> = {
     options: { keyPath: 'id' },
     indexes: {
       'by-entryId': { keyPath: 'entryId' },
-      'by-cropTypeId': { keyPath: 'cropTypeIds', options: { multiEntry: true } },
     },
   },
   cropEvents: {
     options: { keyPath: 'id' },
     indexes: {
       'by-cropInstanceId': { keyPath: 'cropInstanceId' },
+      'by-cropTypeId': { keyPath: 'cropTypeId' },
       'by-type': { keyPath: 'type' },
       'by-entryId': { keyPath: 'entryId' },
     },
@@ -477,9 +477,10 @@ export async function getCropEventsByEntryId(entryId: string, database?: GardenD
   return (await resolveDb(database)).getAllFromIndex('cropEvents', 'by-entryId', entryId)
 }
 
-export async function createCropEvent(data: Omit<CropEvent, 'id' | 'year' | 'resolved'>, database?: GardenDB): Promise<CropEvent> {
+export async function createCropEvent(data: Omit<CropEvent, 'id' | 'year' | 'resolved' | 'cropTypeId'>, database?: GardenDB): Promise<CropEvent> {
   const d = await resolveDb(database)
-  const record: CropEvent = { ...data, id: nanoid(), year: Number(data.date.slice(0, 4)), resolved: false }
+  const instance = await d.get('cropInstances', data.cropInstanceId)
+  const record: CropEvent = { ...data, cropTypeId: instance?.cropTypeId, id: nanoid(), year: Number(data.date.slice(0, 4)), resolved: false }
   await d.add('cropEvents', record)
   return record
 }
@@ -595,25 +596,28 @@ export async function getOpenProblemsByType(
   return relevantProblems.filter((p) => !linkedProblemIds.has(p.id))
 }
 
-export async function getLatestPhotoByCropType(
-  cropTypeId: string,
+async function latestEventPhoto(
+  index: 'by-cropTypeId' | 'by-cropInstanceId',
+  key: string,
   database?: GardenDB,
 ): Promise<EntryPhoto | null> {
-  const records = await (await resolveDb(database)).getAllFromIndex('entryPhotos', 'by-cropTypeId', cropTypeId)
-  const latest = records.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-  return latest ? fromStored(latest) : null
+  const d = await resolveDb(database)
+  const events = await d.getAllFromIndex('cropEvents', index, key)
+  const latest = events
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .find(event => event.photos.length > 0)
+  if (!latest) return null
+
+  const photo = await d.get('entryPhotos', latest.photos[0])
+  return photo ? fromStored(photo) : null
 }
 
-export async function getLatestPhotoByCropTypeAndYear(
-  cropTypeId: string,
-  year: number,
-  database?: GardenDB,
-): Promise<EntryPhoto | null> {
-  const records = await (await resolveDb(database)).getAllFromIndex('entryPhotos', 'by-cropTypeId', cropTypeId)
-  const yearStr = String(year)
-  const filtered = records.filter((r) => r.entryDate && r.entryDate.slice(0, 4) === yearStr)
-  const latest = filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-  return latest ? fromStored(latest) : null
+export function getLatestPhotoByCropType(cropTypeId: string, database?: GardenDB): Promise<EntryPhoto | null> {
+  return latestEventPhoto('by-cropTypeId', cropTypeId, database)
+}
+
+export function getLatestPhotoByInstance(instanceId: string, database?: GardenDB): Promise<EntryPhoto | null> {
+  return latestEventPhoto('by-cropInstanceId', instanceId, database)
 }
 
 export async function updateJournalEntryAndPhotoDates(entry: JournalEntry, database?: GardenDB): Promise<JournalEntry> {

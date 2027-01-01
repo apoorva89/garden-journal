@@ -6,12 +6,12 @@ import DatePicker from '@/components/DatePicker'
 import Modal from '@/components/Modal'
 import BlobImage from '@/components/BlobImage'
 import {
-  createCropEvent, getCropTypeById, getCropInstanceById, getLatestPhotoByCropTypeAndYear,
+  createCropEvent, getCropTypeById, getCropInstanceById, getLatestPhotoByInstance,
   getEventsByInstance, getCropEventById, type CropEvent,
 } from '@/lib/db'
 import { seasonSummary } from '@/lib/timeline/seasonSummary'
 
-const labels: Record<CropEvent['type'], string> = {
+const labels: Record<Exclude<CropEvent['type'], 'photo'>, string> & { photo?: never } = {
   observation: 'Observation', problem: 'Problem', treatment: 'Treatment',
   nursery_pickup: 'Nursery pickup', sown: 'Sown', transplanted: 'Transplanted',
   harvest: 'Harvest', lesson: 'Lesson',
@@ -44,7 +44,7 @@ async function loadTimeline(cropId: string, instanceId: string) {
   if (!crop || !instance || instance.cropTypeId !== crop.id) return null
 
   const [photo, events] = await Promise.all([
-    getLatestPhotoByCropTypeAndYear(cropId, instance.year),
+    getLatestPhotoByInstance(instance.id),
     getEventsByInstance(instanceId),
   ])
   events.sort((a, b) => a.date.localeCompare(b.date))

@@ -90,7 +90,8 @@ On every instance create and update, `lib/db.ts` recomputes `varietyKey` from th
 | Field | Derived from | Why | Rule |
 |---|---|---|---|
 | `JournalEntry.yearMonth` | `date` | Month queries use a direct index lookup | Set on create. A date edit must update it, together with `EntryPhoto.entryDate`, in one transaction: `updateJournalEntryAndPhotoDates` (D-025). |
-| `EntryPhoto.entryDate` | the entry's `date` | Photo-by-year queries filter without a join | Set on create. Same cascade as above. |
+| `EntryPhoto.entryDate` | the entry's `date` | Keep the entry date available on each photo | Set on create. Same cascade as above. |
+| `CropEvent.cropTypeId` | `CropInstance.cropTypeId` | Direct crop-type cover lookup | Optional and immutable. `createCropEvent` copies it on create (D-137). |
 | `CropEvent.year` | `date` | Open-problem queries filter by year without a join | Set on create (D-026). |
 | `GeneralNote.date` | the entry's `date` | General-note dates match their entry for display and cascade accuracy | Set on create. A date edit must update all `GeneralNote` records for the entry in the same transaction as the entry and its photos (D-083). |
 | Entry weather | the entry's `date` | Weather is fetched for the date the entry records | Cleared on a date edit. Refreshed only by a user-started "Refresh weather" action on the detail view (D-090). |
@@ -104,6 +105,9 @@ New entries are written with `needsSync: 1`. IndexedDB leaves a record out of an
 ### Photo storage
 
 Photos are resized before storage and stored as `ArrayBuffer`, not `Blob`, because WebKit's Blob storage in IndexedDB is unreliable. `toStored` and `fromStored` in `lib/db.ts` convert at the boundary, so callers only ever see `Blob`.
+Entry photos remain in their own store (D-020). D-137 removes crop tags and their index. Cover reads query `cropEvents` by `by-cropTypeId` for the grid or `by-cropInstanceId` for a single planting. In descending event date order, the first event with photos supplies its first `entryPhotos` ID. Without a cover the UI shows a colour swatch.
+
+`photo` is a storage-only `CropEvent.type` outside the extraction schema. The review transaction starts writing photo assignments and crop type IDs in 8e-6c.
 
 ---
 
