@@ -25,7 +25,7 @@ test('a saved crop appears in the crops list', async ({ page }) => {
   await expect(page.getByText('Rosemary')).toBeVisible()
 })
 
-test('tapping a crop card navigates to the detail page', async ({ page }) => {
+test('tapping a crop card navigates to detail page and back button returns to list', async ({ page }) => {
   await page.goto(`${BASE}/crops/new/`)
   await page.getByPlaceholder('e.g. Tomato').fill('Lavender')
   await labelInput(page).fill('North bed')
@@ -40,17 +40,7 @@ test('tapping a crop card navigates to the detail page', async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
   await expect(page.getByText('Lavender')).toBeVisible()
-})
 
-test('back button on detail page returns to crops list', async ({ page }) => {
-  await page.goto(`${BASE}/crops/new/`)
-  await page.getByPlaceholder('e.g. Tomato').fill('Sage')
-  await labelInput(page).fill('North bed')
-  await page.getByPlaceholder('e.g. Sungold or Roma').fill('Common')
-  await page.getByRole('button', { name: 'Grown from seed' }).click()
-  await page.getByRole('button', { name: 'Save Crop' }).click()
-
-  await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
   await page.getByRole('button', { name: /Back/ }).click()
 
   await expect(page).toHaveURL(`${BASE}/crops/`)
