@@ -4,9 +4,9 @@ import { BASE_PATH as BASE } from '../base-path.mjs'
 async function pickDateInSheet(page: Page, isoDate: string) {
   const [year, month, day] = isoDate.split('-').map(Number)
   await page.getByRole('button', { name: /Change entry date/ }).click()
+  await page.getByLabel('Year').selectOption(String(year))
   await page.getByLabel('Month').selectOption(String(month))
   await page.getByLabel('Day').selectOption(String(day))
-  await page.getByLabel('Year').selectOption(String(year))
   await page.getByRole('button', { name: 'Confirm' }).click()
 }
 
@@ -233,9 +233,9 @@ test('changing the date in the sheet pre-fills the form with the updated date', 
   // matching the CalendarStrip's Previous/Next month buttons in the background
   const sheet = page.getByRole('dialog', { name: 'New entry date' })
   await sheet.getByRole('button', { name: /Change entry date/ }).click()
+  await sheet.getByLabel('Year').selectOption(String(y))
   await sheet.getByLabel('Month').selectOption(String(m))
   await sheet.getByLabel('Day').selectOption(String(dy))
-  await sheet.getByLabel('Year').selectOption(String(y))
   await sheet.getByRole('button', { name: 'Confirm' }).click()
 
   // Proceed to the form
