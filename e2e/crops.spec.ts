@@ -219,7 +219,10 @@ test('crops grid renders colour swatches when no cover photo exists', async ({ p
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))
   await seedUnassignedPhoto(page)
-  await page.reload()
+  // Remount the grid without aborting in-flight Next.js prefetches on WebKit.
+  await page.getByRole('link', { name: /Journal/ }).click()
+  await page.waitForURL(/\/journal\/?$/)
+  await page.getByRole('link', { name: /Crops/ }).click()
   await expectSwatch(page, /Tomato/)
   expect(errors).toEqual([])
 })
