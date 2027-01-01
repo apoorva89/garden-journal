@@ -28,6 +28,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Claude Code worktrees and job scratch dirs — not project source
     ".claude/**",
+    // Playwright export copies and flow archived builds — generated output, not source
+    ".serve/**",
+    ".flow/*-serve-*/**",
   ]),
 ]);
 
