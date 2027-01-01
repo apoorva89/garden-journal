@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from './seed-db'
+import type { Page } from '@playwright/test'
 import type { CropEvent, CropInstance, CropType } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
@@ -40,23 +41,15 @@ async function seedDb(page: Page, events: CropEvent[], source = plant.source, si
     canvas.height = 3
     canvas.getContext('2d')!.fillRect(0, 0, 4, 3)
     const data = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0)).buffer
-    return new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('garden-journal', 1)
-      req.onerror = () => reject(req.error)
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction(['cropTypes', 'cropInstances', 'cropEvents', 'entryPhotos'], 'readwrite')
-        tx.onabort = () => reject(tx.error)
-        tx.oncomplete = () => { db.close(); resolve() }
-        tx.objectStore('cropTypes').put(crop)
-        tx.objectStore('cropTypes').put({ ...crop, id: 'pepper', name: 'Pepper' })
-        for (const instance of [plant, other]) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
-        for (const record of events) tx.objectStore('cropEvents').put(record)
-        tx.objectStore('entryPhotos').put({
-          id: 'cover', entryId: 'entry', cropTypeIds: [crop.id], entryDate: '2026-03-01',
-          createdAt, data, mimeType: 'image/png',
-        })
-      }
+    return window.__idb(['cropTypes', 'cropInstances', 'cropEvents', 'entryPhotos'], 'readwrite', (tx) => {
+      tx.objectStore('cropTypes').put(crop)
+      tx.objectStore('cropTypes').put({ ...crop, id: 'pepper', name: 'Pepper' })
+      for (const instance of [plant, other]) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
+      for (const record of events) tx.objectStore('cropEvents').put(record)
+      tx.objectStore('entryPhotos').put({
+        id: 'cover', entryId: 'entry', cropTypeIds: [crop.id], entryDate: '2026-03-01',
+        createdAt, data, mimeType: 'image/png',
+      })
     })
   }, { crop, plant: { ...plant, source }, other: sibling, events, createdAt })
 }
@@ -320,17 +313,13 @@ async function chooseDate(page: Page, yyyy: string, monthName: string, dd: strin
 }
 
 async function storedEvents(page: Page) {
-  return page.evaluate(() => new Promise<CropEvent[]>((resolve, reject) => {
-    const request = indexedDB.open('garden-journal', 1)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result
-      const read = db.transaction('cropEvents').objectStore('cropEvents').getAll()
-      read.onerror = () => reject(read.error)
-      read.onsuccess = () => resolve(read.result)
-      db.close()
-    }
-  }))
+  return page.evaluate(() => {
+    let read!: IDBRequest<CropEvent[]>
+    return window.__idb('cropEvents', 'readonly',
+      (tx) => { read = tx.objectStore('cropEvents').getAll() },
+      () => read.result,
+    )
+  })
 }
 
 async function confirmDate(page: Page, date: string) {

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { test, expect } from './seed-db'
+import type { Page } from '@playwright/test'
 import { BASE_PATH } from '../base-path.mjs'
 import type { CropEvent, CropInstance, PendingExtraction } from '../lib/db'
 
@@ -29,12 +30,10 @@ async function openReview(page: Page, instances = [roma, cherry], staleType?: 'g
       },
     }],
   }
-  await page.evaluate(({ instances, date, pending }) => new Promise<void>((resolve, reject) => {
-    const req = indexedDB.open('garden-journal', 1)
-    req.onerror = () => reject(req.error)
-    req.onsuccess = () => {
-      const db = req.result
-      const tx = db.transaction(['journalEntries', 'cropTypes', 'cropInstances', 'pendingExtractions'], 'readwrite')
+  await page.evaluate(({ instances, date, pending }) => window.__idb(
+    ['journalEntries', 'cropTypes', 'cropInstances', 'pendingExtractions'],
+    'readwrite',
+    (tx) => {
       tx.objectStore('journalEntries').put({
         id: pending.entryId, date, yearMonth: date.slice(0, 7), text: 'Garden review',
         nextSeasonNote: '', photoIds: [], weatherC: null, weatherIcon: null, needsSync: 1,
@@ -43,32 +42,28 @@ async function openReview(page: Page, instances = [roma, cherry], staleType?: 'g
       tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
       for (const instance of instances) tx.objectStore('cropInstances').put({ ...instance, varietyKey: instance.variety ?? '' })
       tx.objectStore('pendingExtractions').put(pending)
-      tx.oncomplete = () => resolve()
-      tx.onabort = () => reject(tx.error)
-      db.close()
-    }
-  }), { instances, date, pending })
+    },
+  ), { instances, date, pending })
   await page.goto(`${BASE_PATH}/journal/sync/?id=entry`)
   await expect(confirm(page)).toBeVisible()
 }
 
 async function stored(page: Page) {
-  return page.evaluate(() => new Promise<{
-    pending?: PendingExtraction, instances: CropInstance[], events: CropEvent[]
-  }>((resolve, reject) => {
-    const req = indexedDB.open('garden-journal', 1)
-    req.onerror = () => reject(req.error)
-    req.onsuccess = () => {
-      const db = req.result
-      const tx = db.transaction(['pendingExtractions', 'cropInstances', 'cropEvents'])
-      const pending = tx.objectStore('pendingExtractions').get('entry')
-      const instances = tx.objectStore('cropInstances').getAll()
-      const events = tx.objectStore('cropEvents').getAll()
-      tx.oncomplete = () => resolve({ pending: pending.result, instances: instances.result, events: events.result })
-      tx.onabort = () => reject(tx.error)
-      db.close()
-    }
-  }))
+  return page.evaluate(() => {
+    let pending!: IDBRequest<PendingExtraction | undefined>
+    let instances!: IDBRequest<CropInstance[]>
+    let events!: IDBRequest<CropEvent[]>
+    return window.__idb(
+      ['pendingExtractions', 'cropInstances', 'cropEvents'],
+      'readonly',
+      (tx) => {
+        pending = tx.objectStore('pendingExtractions').get('entry')
+        instances = tx.objectStore('cropInstances').getAll()
+        events = tx.objectStore('cropEvents').getAll()
+      },
+      () => ({ pending: pending.result, instances: instances.result, events: events.result }),
+    )
+  })
 }
 
 async function resolution(page: Page, id: string | null) {
