@@ -5,7 +5,7 @@ function labelInput(page: Page) {
   return page.getByLabel(/label/i).or(page.locator('label').filter({ hasText: /label/i }).locator('..').locator('input'))
 }
 
-interface SeedCrop {
+interface SeedCropOptions {
   cropTypeId: string
   cropTypeName: string
   instanceId: string
@@ -15,7 +15,7 @@ interface SeedCrop {
   source?: { type: 'seed' } | { type: 'nursery'; name: string }
 }
 
-async function seedCrop(page: Page, opts: SeedCrop) {
+async function seedCrop(page: Page, opts: SeedCropOptions) {
   const year = opts.year ?? new Date().getFullYear()
   const source = opts.source ?? { type: 'seed' }
   await page.evaluate(

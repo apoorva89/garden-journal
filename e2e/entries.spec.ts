@@ -31,8 +31,8 @@ async function seedEntry(
           createdAt: e.date + 'T10:00:00Z',
           updatedAt: e.date + 'T10:00:00Z',
         })
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
       }
     })
   }, entry)
