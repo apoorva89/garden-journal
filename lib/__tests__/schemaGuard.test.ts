@@ -69,3 +69,16 @@ describe('isSchemaValid', () => {
     expect(isSchemaValid(null as unknown as GardenDB)).toBe(false)
   })
 })
+
+it('new schema drops entryPhotos by-cropTypeId, adds cropEvents by-cropTypeId read index, and passes isSchemaValid', async () => {
+  const db = await openGardenDB(new IDBFactory())
+  const tx = unwrap(db).transaction(['entryPhotos', 'cropEvents'])
+  expect(isSchemaValid(db)).toBe(true)
+  expect.soft(tx.objectStore('entryPhotos').indexNames.contains('by-cropTypeId')).toBe(false)
+  const events = tx.objectStore('cropEvents')
+  expect(events.indexNames.contains('by-cropTypeId')).toBe(true)
+  const index = events.index('by-cropTypeId')
+  expect(index.keyPath).toBe('cropTypeId')
+  expect(index.multiEntry).toBe(false)
+  expect(index.unique).toBe(false)
+})

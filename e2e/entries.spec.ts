@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 // Minimal 1×1 PNG — valid image for file input tests
@@ -113,7 +113,7 @@ test('Save from edit mode returns to read mode showing updated content', async (
   await expect(page.getByPlaceholder('What happened in the garden today?')).not.toBeVisible()
 })
 
-test('Cancel in edit mode restores a photo removed during editing', async ({ page }) => {
+async function editEntryWithPhoto(page: Page) {
   await page.goto(`${BASE}/journal/new/`)
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -133,6 +133,20 @@ test('Cancel in edit mode restores a photo removed during editing', async ({ pag
   await expect(page.getByTestId('read-photo')).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Edit' }).click()
+}
+
+test('no crop-tagging control in entry detail', async ({ page }) => {
+  await editEntryWithPhoto(page)
+  const remove = page.getByRole('button', { name: 'Remove photo' })
+  await expect(remove).toBeVisible()
+  await remove.locator('..').locator('img').click()
+  await expect(page.getByText('Tag crops in photo')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /tag crops/i })).toHaveCount(0)
+  await expect(page.getByText(/\d+ tagged/i)).toHaveCount(0)
+})
+
+test('Cancel in edit mode restores a photo removed during editing', async ({ page }) => {
+  await editEntryWithPhoto(page)
   await page.getByRole('button', { name: 'Remove photo' }).click()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
