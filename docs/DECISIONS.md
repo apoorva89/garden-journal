@@ -502,13 +502,13 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-046 — Untagged photos are allowed
 **Type:** Product
-**Status:** Pending supersession by D-### (to be assigned before 8e-6a exec plan approval)
+**Status:** Pending supersession by D-137 (8e-6b)
 **Phase:** 4
 **Context:** Tagging every photo while writing adds friction.
 **Decision:** Photos can be saved without crop tags. Tags can be adjusted later in the Sync & Verify review.
 **Alternatives:** Not recorded.
 **Consequences:** Untagged photos don't appear as crop cover photos and aren't attached to events (D-074) until tagged.
-**Superseded by:** D-### (8e-6a removes crop-type tags from photos entirely; untagged photos are still allowed but assignment to events happens through the review photo step by instance, not by tag).
+**Superseded by:** D-137 (8e-6b removes crop-type tags from photos. Photos can still be saved without an assignment. In 8e-6c, users assign photos to events by instance during review).
 
 ### D-047 — "Notes for next season" is a collapsible field
 **Type:** Product
@@ -798,13 +798,13 @@ Entries written before this log existed have no dates. New entries include a **D
 
 ### D-074 — Photos attached to confirmed events by tag
 **Type:** Product
-**Status:** Superseded by D-### (to be assigned before 8e-6a exec plan approval)
+**Status:** Superseded by D-137 (8e-6b)
 **Phase:** 8d
 **Context:** Events on a crop timeline should show relevant photos.
 **Decision:** When Done is tapped, each confirmed event gets every photo from the entry whose tags include the event's crop, using tags as they stand at that moment. Each card has an option to change the selection.
 **Alternatives:** Not recorded.
 **Consequences:** Adjusting tags during review changes which photos are attached.
-**Superseded by:** D-### (8e-6a/8e-6b replace tag-based attachment with instance-based photo assignment in a dedicated review step; crop-type tags are removed from photos entirely).
+**Superseded by:** D-137 (8e-6b removes crop-type tags from photos. In 8e-6c, a dedicated review step lets users assign photos to events by instance).
 
 ### D-089 — Committed events are never rewritten by sync
 **Type:** Technical
@@ -1627,3 +1627,13 @@ change D-044, because it adds a new CTA and does not touch the New Entry pill.
 **Context:** The extraction schema has no label field. Gardeners choose labels to distinguish plantings of the same variety (D-134).
 **Decision:** When a gardener opens quick-create from a `nursery_pickup` review card, prefill `variety` and `nurseryName` from the extraction. Leave `label` empty and disable Create until the gardener enters a nonblank label.
 **Alternatives:** Copying the variety would give repeated plantings the same default label. Copying the nursery name would identify the supplier. Both values already have their own fields.
+
+### D-137 — Derive cover photos from crop events
+**Type:** Architecture
+**Status:** Current
+**Phase:** 8e-6b
+**Supersedes:** D-046 and D-074
+**Context:** A gardener can grow several instances of one crop in the same year. A crop tag and a year cannot identify which planting a photo shows.
+**Decision:** Save entry photos without crop tags. For each cover, read events by crop type or instance, order by descending event date and use the first photo ID on the first event with photos. A single-field `cropEvents.by-cropTypeId` index uses the immutable crop type copied from the instance on creation. Instance covers use `by-cropInstanceId`. The storage-only event type `photo` allows a photo assignment without an extracted observation. The extraction schema stays unchanged.
+**Alternatives:** Looking up each instance separately would require multiple event queries per grid tile. Keeping tags would duplicate the assignment and still leave same-year plantings ambiguous.
+**Consequences:** The schema requires a wipe (D-034). Covers fall back to colour swatches until the review transaction writes photo assignments and crop type IDs in 8e-6c.

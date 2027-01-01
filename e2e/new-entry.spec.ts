@@ -35,7 +35,7 @@ test('photos added to a new entry appear in the feed', async ({ page }) => {
   await expect(page.locator('.rounded-2xl img').first()).toBeVisible()
 })
 
-test('photos can be tagged with crop tags in a new entry', async ({ page }) => {
+test('no crop-tagging control on the new-entry screen', async ({ page }) => {
   await page.goto(`${BASE}/journal/new/`)
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -45,62 +45,11 @@ test('photos can be tagged with crop tags in a new entry', async ({ page }) => {
   })
   await expect(page.locator('img[alt="Photo 1"]')).toBeVisible()
 
-  // Clicking the thumbnail opens the crop tag sheet
-  await page.locator('img[alt="Photo 1"]').click()
-  await expect(page.getByText('Tag crops in photo')).toBeVisible()
-
-  // Create a brand-new crop and confirm it is auto-checked
-  await page.getByText('Create new crop').click()
-  await page.getByPlaceholder('Crop name…').fill('Sunflowers')
-  await page.getByRole('button', { name: 'Add' }).click()
-
-  // Done button reflects the 1 selected crop
-  await expect(page.getByRole('button', { name: /Done — 1 crop tagged/ })).toBeVisible()
-  await page.getByRole('button', { name: /Done — 1 crop tagged/ }).click()
-
-  // Badge appears on the photo thumbnail
-  await expect(page.getByText('1 tagged')).toBeVisible()
-})
-
-test('a crop created in one entry is available in the next', async ({ page }) => {
-  // Entry 1: navigate from /journal/ so Cancel (router.back) reliably returns there
-  await page.goto(`${BASE}/journal/`)
-  await page.getByRole('button', { name: 'New entry' }).click()
-  await page.getByRole('button', { name: 'Start entry' }).click()
-  await expect(page).toHaveURL(/journal\/new/)
-
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'garden.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  })
-  await expect(page.locator('img[alt="Photo 1"]')).toBeVisible()
-
-  await page.locator('img[alt="Photo 1"]').click()
-  await page.getByText('Create new crop').click()
-  await page.getByPlaceholder('Crop name…').fill('Lavender')
-  await page.getByRole('button', { name: 'Add' }).click()
-  await page.getByRole('button', { name: /Done/ }).click()
-
-  // Cancel — createCropType already wrote to IndexedDB so Lavender persists
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page).toHaveURL(`${BASE}/journal/`)
-
-  // Entry 2: open a new entry and verify Lavender shows up in the tag sheet
-  await page.getByRole('button', { name: 'New entry' }).click()
-  await page.getByRole('button', { name: 'Start entry' }).click()
-  await expect(page).toHaveURL(/journal\/new/)
-
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'garden.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  })
-  await expect(page.locator('img[alt="Photo 1"]')).toBeVisible()
-
-  await page.locator('img[alt="Photo 1"]').click()
-  await expect(page.getByText('Tag crops in photo')).toBeVisible()
-  await expect(page.getByText('Lavender')).toBeVisible()
+  await page.getByAltText('Photo 1').click()
+  await expect(page.getByText('Tag crops in photo')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /tag crops/i })).toHaveCount(0)
+  await expect(page.getByText(/\d+ tagged/i)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Remove Photo 1' })).toBeVisible()
 })
 
 test('a photo can be removed from a new entry before saving', async ({ page }) => {

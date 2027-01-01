@@ -8,13 +8,11 @@ import LoadingSpinner from '@/components/LoadingSpinner'
 import { createEntryPhoto, createJournalEntry, updateJournalEntry } from '@/lib/db'
 import { resizeToBlob } from '@/lib/resizeImage'
 import BlobImage from '@/components/BlobImage'
-import CropTagSheet from '@/components/journal/CropTagSheet'
 import { todayStr } from '@/lib/date'
 
 interface LocalPhoto {
   data: Blob
   label: string
-  cropTypeIds: string[]
 }
 
 export default function NewEntryPage() {
@@ -34,7 +32,6 @@ function NewEntry() {
   const [nextSeasonNote, setNextSeasonNote] = useState('')
   const [nextSeasonOpen, setNextSeasonOpen] = useState(false)
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
-  const [tagSheetIndex, setTagSheetIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const handleFileChange = useCallback(
@@ -46,7 +43,6 @@ function NewEntry() {
         files.map(async (file, i) => ({
           data: await resizeToBlob(file),
           label: `Photo ${base + i + 1}`,
-          cropTypeIds: [] as string[],
         })),
       )
       setPhotos((prev) => [...prev, ...newPhotos])
@@ -54,10 +50,6 @@ function NewEntry() {
     },
     [photos.length],
   )
-
-  const updateCropTags = useCallback((idx: number, cropTypeIds: string[]) => {
-    setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, cropTypeIds } : p)))
-  }, [])
 
   async function handleSave() {
     if (saving) return
@@ -81,7 +73,6 @@ function NewEntry() {
         const ep = await createEntryPhoto({
           entryId: entry.id,
           data: photo.data,
-          cropTypeIds: photo.cropTypeIds,
           createdAt: now,
           entryDate: date,
         })
@@ -146,20 +137,14 @@ function NewEntry() {
             {photos.map((photo, i) => (
               <div key={i} className="flex-none flex flex-col items-center gap-1">
                 <div className="relative">
-                  <button
-                    onClick={() => setTagSheetIndex(i)}
-                    className="block active:opacity-70"
-                  >
-                    <BlobImage
-                      blob={photo.data}
-                      alt={photo.label}
-                      className="w-20 h-20 object-cover rounded-xl"
-                    />
-                  </button>
+                  <BlobImage
+                    blob={photo.data}
+                    alt={photo.label}
+                    className="w-20 h-20 object-cover rounded-xl"
+                  />
                   <button
                     onClick={() => {
                       setPhotos((prev) => prev.filter((_, j) => j !== i))
-                      setTagSheetIndex(null)
                     }}
                     aria-label={`Remove ${photo.label}`}
                     className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/60 text-white text-[11px] flex items-center justify-center leading-none active:opacity-70 before:absolute before:content-[''] before:inset-[-12px]"
@@ -168,11 +153,6 @@ function NewEntry() {
                   </button>
                 </div>
                 <span className="text-[10px] text-muted max-w-[5rem] truncate">{photo.label}</span>
-                {photo.cropTypeIds.length > 0 && (
-                  <span className="text-[9px] text-leaf font-semibold">
-                    {photo.cropTypeIds.length} tagged
-                  </span>
-                )}
               </div>
             ))}
 
@@ -270,18 +250,6 @@ function NewEntry() {
           <p className="text-red-600 font-bold text-sm mb-2">Save error (tap to dismiss)</p>
           <pre className="text-xs text-gray-800 whitespace-pre-wrap break-all">{saveError}</pre>
         </Modal>
-      )}
-
-      {tagSheetIndex !== null && (
-        <CropTagSheet
-          photoLabel={photos[tagSheetIndex].label}
-          selectedIds={photos[tagSheetIndex].cropTypeIds}
-          onDone={(ids) => {
-            updateCropTags(tagSheetIndex, ids)
-            setTagSheetIndex(null)
-          }}
-          onClose={() => setTagSheetIndex(null)}
-        />
       )}
     </>
   )

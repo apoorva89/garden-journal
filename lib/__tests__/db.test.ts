@@ -16,7 +16,6 @@ import {
   getEntriesByMonth,
   getUnsyncedEntries,
   getLatestPhotoByCropType,
-  getLatestPhotoByCropTypeAndYear,
   getOpenProblemsByType,
   getAllOpenProblems,
   addLessonToCropType,
@@ -178,48 +177,6 @@ describe('getUnsyncedEntries', () => {
     const results = await getUnsyncedEntries(db)
     expect(results).toHaveLength(1)
     expect(results[0].text).toBe('unsynced')
-  })
-})
-
-// ── getLatestPhotoByCropType ──────────────────────────────────────────────────
-
-describe('getLatestPhotoByCropType', () => {
-  it('returns the photo with the latest createdAt tagged with the cropTypeId', async () => {
-    const db = await freshDb()
-    const cropTypeId = 'ct-tomato'
-
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['older']), cropTypeIds: [cropTypeId], createdAt: '2026-05-01T10:00:00Z' },
-      db,
-    )
-    await createEntryPhoto(
-      { entryId: 'e2', data: new Blob(['newer']), cropTypeIds: [cropTypeId], createdAt: '2026-06-15T10:00:00Z' },
-      db,
-    )
-
-    const photo = await getLatestPhotoByCropType(cropTypeId, db)
-    expect(photo).not.toBeNull()
-    expect(photo!.createdAt).toBe('2026-06-15T10:00:00Z')
-  })
-
-  it('returns null when no photos are tagged with that cropTypeId', async () => {
-    const db = await freshDb()
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['other']), cropTypeIds: ['ct-pepper'], createdAt: '2026-06-01T10:00:00Z' },
-      db,
-    )
-    const photo = await getLatestPhotoByCropType('ct-nonexistent', db)
-    expect(photo).toBeNull()
-  })
-
-  it('ignores photos tagged with a different cropTypeId', async () => {
-    const db = await freshDb()
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['other']), cropTypeIds: ['ct-pepper'], createdAt: '2026-06-01T10:00:00Z' },
-      db,
-    )
-    const photo = await getLatestPhotoByCropType('ct-tomato', db)
-    expect(photo).toBeNull()
   })
 })
 
@@ -385,52 +342,6 @@ describe('addLessonToCropType', () => {
   })
 })
 
-// ── getLatestPhotoByCropTypeAndYear ───────────────────────────────────────────
-
-describe('getLatestPhotoByCropTypeAndYear', () => {
-  it('returns the latest photo tagged with the cropTypeId in the given year', async () => {
-    const db = await freshDb()
-    const cropTypeId = 'ct-tomato'
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['older']), cropTypeIds: [cropTypeId], createdAt: '2025-06-01T10:00:00Z', entryDate: '2025-06-01' },
-      db,
-    )
-    await createEntryPhoto(
-      { entryId: 'e2', data: new Blob(['newer-2026']), cropTypeIds: [cropTypeId], createdAt: '2026-05-01T10:00:00Z', entryDate: '2026-05-01' },
-      db,
-    )
-    await createEntryPhoto(
-      { entryId: 'e3', data: new Blob(['latest-2026']), cropTypeIds: [cropTypeId], createdAt: '2026-06-15T10:00:00Z', entryDate: '2026-06-15' },
-      db,
-    )
-    const photo = await getLatestPhotoByCropTypeAndYear(cropTypeId, 2026, db)
-    expect(photo).not.toBeNull()
-    expect(photo!.createdAt).toBe('2026-06-15T10:00:00Z')
-  })
-
-  it('returns null when no photos in the given year', async () => {
-    const db = await freshDb()
-    const cropTypeId = 'ct-tomato'
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['old']), cropTypeIds: [cropTypeId], createdAt: '2025-06-01T10:00:00Z', entryDate: '2025-06-01' },
-      db,
-    )
-    const photo = await getLatestPhotoByCropTypeAndYear(cropTypeId, 2026, db)
-    expect(photo).toBeNull()
-  })
-
-  it('ignores photos without entryDate', async () => {
-    const db = await freshDb()
-    const cropTypeId = 'ct-tomato'
-    await createEntryPhoto(
-      { entryId: 'e1', data: new Blob(['no-date']), cropTypeIds: [cropTypeId], createdAt: '2026-06-01T10:00:00Z' },
-      db,
-    )
-    const photo = await getLatestPhotoByCropTypeAndYear(cropTypeId, 2026, db)
-    expect(photo).toBeNull()
-  })
-})
-
 // ── updateJournalEntryAndPhotoDates ───────────────────────────────────────────
 
 describe('updateJournalEntryAndPhotoDates', () => {
@@ -441,11 +352,11 @@ describe('updateJournalEntryAndPhotoDates', () => {
       db,
     )
     const p1 = await createEntryPhoto(
-      { entryId: entry.id, data: new Blob(['a']), cropTypeIds: [], createdAt: '2026-06-01T10:00:00Z', entryDate: '2026-06-01' },
+      { entryId: entry.id, data: new Blob(['a']), createdAt: '2026-06-01T10:00:00Z', entryDate: '2026-06-01' },
       db,
     )
     const p2 = await createEntryPhoto(
-      { entryId: entry.id, data: new Blob(['b']), cropTypeIds: [], createdAt: '2026-06-01T10:01:00Z', entryDate: '2026-06-01' },
+      { entryId: entry.id, data: new Blob(['b']), createdAt: '2026-06-01T10:01:00Z', entryDate: '2026-06-01' },
       db,
     )
     const updatedEntry = { ...entry, date: '2026-07-15', yearMonth: '2026-07', photoIds: [p1.id, p2.id] }
@@ -1091,4 +1002,100 @@ it('getCropEventsByEntryId excludes events with a null entryId', async () => {
   expect(await getCropEventById(manual.id, db)).toHaveProperty('entryId', null)
   expect(await gardenDb.getCropEventsByEntryId(cropEventInput.entryId, db)).toEqual([linked])
   expect(await gardenDb.getCropEventsByEntryId('entry-2', db)).toEqual([other])
+})
+
+describe('event cover photos', () => {
+  async function fixture() {
+    const db = await freshDb()
+    const createdAt = '2026-05-01T12:00:00Z'
+    const plant = (cropTypeId: string, label: string) => createCropInstance({
+      cropTypeId, label, year: 2026, source: { type: 'seed' }, createdAt,
+    }, db)
+    const north = await plant('tomato', 'North')
+    const south = await plant('tomato', 'South')
+    const pepper = await plant('pepper', 'West')
+    const photo = (text: string) => createEntryPhoto({
+      entryId: cropEventInput.entryId, data: new Blob([text], { type: 'image/png' }), createdAt,
+    }, db)
+    const add = (cropInstanceId: string, date: string, ...photos: string[]) =>
+      createCropEvent({ ...cropEventInput, cropInstanceId, date, photos }, db)
+    return { db, north, south, pepper, photo, add }
+  }
+
+  it("createCropEvent accepts type 'photo' and reads it back", async () => {
+    const { db, north, photo } = await fixture()
+    const image = await photo('flowers')
+    const event = await createCropEvent({
+      ...cropEventInput, cropInstanceId: north.id, type: 'photo', photos: [image.id],
+    }, db)
+    expect(await getCropEventById(event.id, db)).toMatchObject({ type: 'photo', photos: [image.id] })
+  })
+
+  it("getLatestPhotoByCropType returns the newest photo-carrying event's photo across the crop type's instances", async () => {
+    const { db, north, south, pepper, photo, add } = await fixture()
+    const first = await photo('first')
+    const second = await photo('second')
+    await add(south.id, '2026-06-04', first.id, second.id)
+    await add(north.id, '2026-06-01', (await photo('older')).id)
+    await add(north.id, '2026-06-05')
+    await add(pepper.id, '2026-06-06', (await photo('pepper')).id)
+    const cover = await getLatestPhotoByCropType(north.cropTypeId, db)
+    expect(cover?.id).toBe(first.id)
+    expect(await cover?.data.text()).toBe('first')
+    await add(north.id, '2026-06-07', second.id)
+    expect((await getLatestPhotoByCropType(north.cropTypeId, db))?.id).toBe(second.id)
+  })
+
+  it('getLatestPhotoByCropType returns null when no event carries a photo', async () => {
+    const { db, north, photo, add } = await fixture()
+    await add(north.id, '2026-06-01')
+    // A stale tag alone must never qualify a photo as a cover.
+    const image = await photo('unassigned')
+    const stored = await db.get('entryPhotos', image.id)
+    const tagged = { ...stored!, cropTypeIds: [north.cropTypeId] }
+    await db.put('entryPhotos', tagged)
+    expect(await getLatestPhotoByCropType('unknown', db)).toBeNull()
+    expect(await getLatestPhotoByCropType(north.cropTypeId, db)).toBeNull()
+  })
+
+  it('getLatestPhotoByInstance returns null when the instance has no photo-carrying events', async () => {
+    const { db, north, south, photo, add } = await fixture()
+    await add(south.id, '2026-06-01', (await photo('south')).id)
+    await add(north.id, '2026-06-02')
+    expect(await gardenDb.getLatestPhotoByInstance(north.id, db)).toBeNull()
+  })
+
+  it('getLatestPhotoByInstance returns the most recent photo for the instance', async () => {
+    const { db, north, south, photo, add } = await fixture()
+    const first = await photo('north')
+    await add(north.id, '2026-06-02', first.id, (await photo('second')).id)
+    await add(north.id, '2026-06-01', (await photo('older')).id)
+    await add(north.id, '2026-06-03')
+    await add(south.id, '2026-06-04', (await photo('south')).id)
+    const cover = await gardenDb.getLatestPhotoByInstance(north.id, db)
+    expect(cover?.id).toBe(first.id)
+    expect(await cover?.data.text()).toBe('north')
+  })
+
+  it('createEntryPhoto stores no cropTypeIds', async () => {
+    const { db } = await fixture()
+    expectTypeOf<gardenDb.EntryPhoto>().not.toHaveProperty('cropTypeIds')
+    const image = await createEntryPhoto({
+      entryId: 'entry', data: new Blob(['photo']), createdAt: '2026-06-01T12:00:00Z',
+    }, db)
+    const stored = await db.get('entryPhotos', image.id)
+    expect(stored?.id).toBe(image.id)
+    expect(stored).not.toHaveProperty('cropTypeIds')
+    const [read] = await getEntryPhotosByEntry('entry', db)
+    expect(read.id).toBe(image.id)
+    expect(read).not.toHaveProperty('cropTypeIds')
+  })
+
+  it('createCropEvent derives cropTypeId from the instance', async () => {
+    const { db, pepper, add } = await fixture()
+    const event = await add(pepper.id, '2026-06-01')
+    expect(event).toMatchObject({ cropTypeId: pepper.cropTypeId })
+    expect(await getCropEventById(event.id, db)).toEqual(event)
+    expect(await db.getAllFromIndex('cropEvents', 'by-cropTypeId', pepper.cropTypeId)).toEqual([event])
+  })
 })

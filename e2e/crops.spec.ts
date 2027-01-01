@@ -178,3 +178,57 @@ test('instance card shows the label', async ({ page }) => {
   await expect(instance).toContainText('North bed')
   await expect(instance).toContainText('North bed · Roma')
 })
+
+// An unassigned image with an obsolete tag exposes accidental tag-based reads.
+async function seedUnassignedPhoto(page: Page) {
+  await page.goto(`${BASE}/crops/`)
+  await expect(page.getByText('No crops yet')).toBeVisible()
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('garden-journal', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction(['cropTypes', 'cropInstances', 'entryPhotos'], 'readwrite')
+      tx.onabort = () => reject(tx.error)
+      tx.oncomplete = () => { db.close(); resolve() }
+      const createdAt = '2026-06-01T12:00:00Z'
+      tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
+      tx.objectStore('cropInstances').put({
+        id: 'north', cropTypeId: 'tomato', label: 'North bed', varietyKey: '',
+        year: 2026, source: { type: 'seed' }, createdAt,
+      })
+      const png = document.createElement('canvas').toDataURL().split(',')[1]
+      tx.objectStore('entryPhotos').put({
+        id: 'unused', entryId: 'entry', cropTypeIds: ['tomato'], entryDate: '2026-06-01',
+        createdAt, data: Uint8Array.from(atob(png), c => c.charCodeAt(0)).buffer, mimeType: 'image/png',
+      })
+    }
+  }))
+}
+
+async function expectSwatch(page: Page, name: RegExp) {
+  const card = page.getByRole('link', { name })
+  await expect(card).toBeVisible()
+  const swatch = card.locator('[style*="background-color"]')
+  await expect(swatch).toBeVisible()
+  await expect(swatch).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(card.locator('img')).toHaveCount(0)
+}
+
+test('crops grid renders colour swatches when no cover photo exists', async ({ page }) => {
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  await seedUnassignedPhoto(page)
+  // Remount the grid without aborting in-flight Next.js prefetches on WebKit.
+  await page.getByRole('link', { name: /Journal/ }).click()
+  await page.waitForURL(/\/journal\/?$/)
+  await page.getByRole('link', { name: /Crops/ }).click()
+  await expectSwatch(page, /Tomato/)
+  expect(errors).toEqual([])
+})
+
+test('detail page instance card shows colour swatch when the instance has no photo', async ({ page }) => {
+  await seedUnassignedPhoto(page)
+  await page.goto(`${BASE}/crops/detail/?id=tomato`)
+  await expectSwatch(page, /North bed/)
+})

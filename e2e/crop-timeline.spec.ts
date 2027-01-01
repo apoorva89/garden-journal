@@ -102,8 +102,18 @@ test('same bed varieties keep independent timelines', async ({ page }) => {
   }
 })
 
+test('timeline header shows colour swatch when the instance has no photo', async ({ page }) => {
+  // The tagged image in seedDb belongs to no event.
+  await open(page, [growth])
+  await expect(title(page)).toBeVisible()
+  const cover = page.getByTestId('timeline-cover')
+  await expect(cover).toBeVisible()
+  await expect(cover).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(cover.locator('img')).toHaveCount(0)
+})
+
 test('timeline header shows the label', async ({ page }) => {
-  await open(page, [])
+  await open(page, [{ ...growth, photos: ['cover'] }])
   await expect(title(page)).toBeVisible()
   await expect(page.getByText('2026 · North bed · Roma', { exact: true })).toBeVisible()
   const cover = page.getByTestId('timeline-cover')

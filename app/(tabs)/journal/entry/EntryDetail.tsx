@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { getJournalEntryById, getEntryPhotosByEntry, updateJournalEntryAndPhotoDates, createEntryPhoto, updateEntryPhoto, deleteEntryPhoto } from '@/lib/db'
 import { resizeToBlob } from '@/lib/resizeImage'
 import BlobImage from '@/components/BlobImage'
-import CropTagSheet from '@/components/journal/CropTagSheet'
 import Modal from '@/components/Modal'
 import DatePicker from '@/components/DatePicker'
 import type { JournalEntry } from '@/lib/db'
@@ -18,7 +17,6 @@ function todayStr(): string {
 interface PhotoItem {
   id?: string
   data: Blob
-  cropTypeIds: string[]
   createdAt?: string
 }
 
@@ -38,7 +36,6 @@ export default function EntryDetail() {
   const [photos, setPhotos] = useState<PhotoItem[]>([])
   const [savedState, setSavedState] = useState<{ date: string; text: string; nextSeasonNote: string; photos: PhotoItem[] }>({ date: '', text: '', nextSeasonNote: '', photos: [] })
   const [deletedPhotoIds, setDeletedPhotoIds] = useState<string[]>([])
-  const [tagSheetIndex, setTagSheetIndex] = useState<number | null>(null)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -48,7 +45,7 @@ export default function EntryDetail() {
       const e = await getJournalEntryById(id!)
       if (!e) { router.replace('/journal'); return }
       const ps = await getEntryPhotosByEntry(id!)
-      const loaded = ps.map((p) => ({ id: p.id, data: p.data, cropTypeIds: p.cropTypeIds, createdAt: p.createdAt }))
+      const loaded = ps.map((p) => ({ id: p.id, data: p.data, createdAt: p.createdAt }))
       const snap = { date: e.date, text: e.text, nextSeasonNote: e.nextSeasonNote, photos: loaded }
       setEntry(e)
       setSavedState(snap)
@@ -66,7 +63,7 @@ export default function EntryDetail() {
     const files = Array.from(e.target.files ?? [])
     if (files.length === 0) return
     const newItems = await Promise.all(
-      files.map(async (file) => ({ data: await resizeToBlob(file), cropTypeIds: [] as string[] })),
+      files.map(async (file) => ({ data: await resizeToBlob(file) })),
     )
     setPhotos((prev) => [...prev, ...newItems])
     e.target.value = ''
@@ -77,10 +74,6 @@ export default function EntryDetail() {
     if (photo.id) setDeletedPhotoIds((prev) => [...prev, photo.id!])
     setPhotos((prev) => prev.filter((_, i) => i !== index))
   }
-
-  const updateCropTags = useCallback((idx: number, cropTypeIds: string[]) => {
-    setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, cropTypeIds } : p)))
-  }, [])
 
   function handleCancel() {
     setDate(savedState.date)
@@ -106,11 +99,11 @@ export default function EntryDetail() {
       const nextSavedPhotos: PhotoItem[] = []
       for (const photo of photos) {
         if (photo.id) {
-          await updateEntryPhoto({ id: photo.id, entryId: entry.id, data: photo.data, cropTypeIds: photo.cropTypeIds, createdAt: photo.createdAt ?? now, entryDate: date })
+          await updateEntryPhoto({ id: photo.id, entryId: entry.id, data: photo.data, createdAt: photo.createdAt ?? now, entryDate: date })
           photoIds.push(photo.id)
           nextSavedPhotos.push(photo)
         } else {
-          const ep = await createEntryPhoto({ entryId: entry.id, data: photo.data, cropTypeIds: photo.cropTypeIds, createdAt: now, entryDate: date })
+          const ep = await createEntryPhoto({ entryId: entry.id, data: photo.data, createdAt: now, entryDate: date })
           photoIds.push(ep.id)
           nextSavedPhotos.push({ ...photo, id: ep.id })
         }
@@ -245,9 +238,7 @@ export default function EntryDetail() {
           >
             {photos.map((photo, i) => (
               <div key={i} className="flex-none flex flex-col items-center gap-1 relative">
-                <button onClick={() => setTagSheetIndex(i)} className="active:opacity-70">
-                  <BlobImage blob={photo.data} alt="" className="w-20 h-20 object-cover rounded-xl" />
-                </button>
+                <BlobImage blob={photo.data} alt="" className="w-20 h-20 object-cover rounded-xl" />
                 <button
                   onClick={() => removePhoto(i)}
                   className="absolute -top-1 -right-1 w-5 h-5 bg-ink text-surface rounded-full text-[11px] flex items-center justify-center leading-none"
@@ -255,9 +246,6 @@ export default function EntryDetail() {
                 >
                   ×
                 </button>
-                {photo.cropTypeIds.length > 0 && (
-                  <span className="text-[9px] text-leaf font-semibold">{photo.cropTypeIds.length} tagged</span>
-                )}
               </div>
             ))}
 
@@ -337,18 +325,6 @@ export default function EntryDetail() {
             onDismiss={() => setShowDatePicker(false)}
           />
         </Modal>
-      )}
-
-      {tagSheetIndex !== null && (
-        <CropTagSheet
-          photoLabel={`Photo ${tagSheetIndex + 1}`}
-          selectedIds={photos[tagSheetIndex].cropTypeIds}
-          onDone={(ids) => {
-            updateCropTags(tagSheetIndex, ids)
-            setTagSheetIndex(null)
-          }}
-          onClose={() => setTagSheetIndex(null)}
-        />
       )}
     </>
   )

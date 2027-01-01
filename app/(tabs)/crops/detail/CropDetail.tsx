@@ -7,7 +7,7 @@ import BlobImage from '@/components/BlobImage'
 import {
   getCropTypeById,
   getCropInstancesByType,
-  getLatestPhotoByCropTypeAndYear,
+  getLatestPhotoByInstance,
   addLessonToCropType,
 } from '@/lib/db'
 import type { CropType, CropInstance, EntryPhoto } from '@/lib/db'
@@ -65,7 +65,7 @@ export default function CropDetail() {
         const cards: InstanceCard[] = await Promise.all(
           sorted.map(async (instance) => ({
             instance,
-            photo: await getLatestPhotoByCropTypeAndYear(id, instance.year),
+            photo: await getLatestPhotoByInstance(instance.id),
           })),
         )
         if (!cancelled) { setInstances(cards); setInstancesLoaded(true) }
