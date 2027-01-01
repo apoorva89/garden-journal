@@ -135,7 +135,7 @@ test('create new instance from the multi-instance picker', async ({ page }) => {
 })
 
 test.describe('instance selection never changes or warns about the event type', () => {
-  const combos: Array<['sown' | 'nursery_pickup' | 'transplanted', 'Seed' | 'Nursery']> = [
+  const combos: Array<['sown' | 'nursery_pickup', 'Seed' | 'Nursery']> = [
     ['sown', 'Seed'],
     ['nursery_pickup', 'Nursery'],
   ]
