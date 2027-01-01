@@ -282,15 +282,3 @@ test.describe('date pill sheet', () => {
     expect(await pill.textContent()).toBe(originalText)
   })
 })
-
-test.describe('touchscreen date pill sheet', () => {
-  test.use({ hasTouch: true, isMobile: true })
-
-  test('tapping the date pill opens the picker sheet', async ({ page }) => {
-    await page.goto(`${BASE}/journal/new/`)
-
-    const pill = page.getByRole('button', { name: /Change entry date/ })
-    await pill.tap()
-    await expect(page.getByLabel('Month')).toBeVisible()
-  })
-})

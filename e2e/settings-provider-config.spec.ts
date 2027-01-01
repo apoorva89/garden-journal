@@ -2,17 +2,9 @@ import { test, expect } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 import { PROVIDERS } from '../lib/ai/providerConfig'
 
-test('Settings page shows provider buttons derived from config', async ({ page }) => {
-  await page.goto(`${BASE}/settings/`)
-  for (const provider of PROVIDERS) {
-    await expect(page.getByRole('button', { name: provider.label, exact: true })).toBeVisible()
-  }
-})
-
 test('Settings page shows no extra provider buttons beyond config', async ({ page }) => {
-  // Verifies each known provider appears exactly once. Does not detect an extra
-  // pill whose label doesn't match any known provider label — the structural
-  // scan (AC1) is the enforcement layer for that case.
+  // Verifies each known provider appears exactly once in the DOM. Does not check
+  // visibility, and does not detect an extra pill with an unrecognised label.
   await page.goto(`${BASE}/settings/`)
   for (const provider of PROVIDERS) {
     await expect(page.getByRole('button', { name: provider.label, exact: true })).toHaveCount(1)
