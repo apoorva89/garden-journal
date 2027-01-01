@@ -129,8 +129,11 @@ None. D-1 and D-2 were resolved by the human and moved to §11.
 - 2026-12-31 17:15 PST — Implemented the schema, cover reads and journal UI removal. All 229 unit tests passed and typecheck succeeded.
 - 2026-12-31 17:16 PST — Production static export and service worker build passed. Documented D-137 and the §3 storage changes. Started the complete local Playwright suite.
 - 2026-12-31 17:26 PST — Commit for 8e-6b includes the DB, UI, D-137, pre-approval cross-references and plan. Production Playwright with UTC runner and browsers yielded 481 passes, one pass on retry and two existing calendar skips. AC-1–AC-13 passed. AC-M1 remains pending.
+- 2026-12-31 17:35 PST — After merge eaaeb49, reproduced AC-10 on clean WebKit contexts in 10 of 20 production runs without retries. Replaced the test reload with Journal → Crops navigation.
+- 2026-12-31 17:38 PST — Committed AC-10 setup correction in f55a06c. Production WebKit passed 30/30 repetitions. Full production Playwright passed 476 with two existing first-of-month skips, zero failures and retries disabled. Used temporary UTC browser and runner settings and cached serve. Clean-copy lint, source lint, typecheck, 229 unit tests, static export and service worker build passed.
 
 ## 10. Surprises & discoveries
+- 2026-12-31 17:35 PST — Trace showed a route prefetch starting 8 ms before reload and a page error 7 ms after reload began. Resolved at 17:38 PST by remounting via the tabs. The stale tag and unfiltered page-error assertion remain intact.
 - 2026-12-31 17:15 PST — Plain lint reported 33 errors in generated bundles under untracked `.flow` and `.serve`. Resolved for source verification at 17:16 PST. Lint passed with those directories excluded and plain npm run lint passed in a clean source copy. The original workspace still contains the generated files.
 - 2026-12-31 17:16 PST — The CI-mode Playwright server could not launch because `serve` is unavailable. Switched to the configured local dev server without adding dependencies.
 - 2026-12-31 17:19 PST — Local Playwright reported 472 passes, six production-only skips and four timeouts (new-entry date header and ordering in both engines). UTC is already January 1 while the local calendar is December 31. The tests select a UTC month beyond the local picker's limit. Rerunning in UTC without test changes. Located an existing npm-cached serve executable for production checks.
@@ -150,6 +153,8 @@ None. D-1 and D-2 were resolved by the human and moved to §11.
 - 2026-12-31: Preserve exhaustive timeline labels for existing types and exclude `photo` at the type level. Adding a label would introduce a visible filter ahead of 8e-6c. Making every label optional would weaken existing checks.
 - 2026-12-31: Share the two cover reads through one indexed helper to keep ordering and fallback consistent. Return null if the selected photo is missing instead of picking a different event. Explicitly copy photo fields at the storage boundary to avoid persisting extra caller fields through object spread.
 - 2026-12-31: Leave the optional crop type undefined for a missing instance to preserve existing event creation behaviour instead of rejecting the write.
+
+- 2026-12-31: Use tab navigation to remount the seeded grid in the same document. A hard reload interrupts production prefetches in WebKit. Tab navigation keeps the empty-state assertion and all page errors observable without waiting for network silence or filtering errors.
 
 ## 12. Outcomes & retrospective
 
