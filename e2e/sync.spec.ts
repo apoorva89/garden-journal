@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from './seed-db'
+import type { Page } from '@playwright/test'
 import type { CropEvent, CropInstance, CropType, EventReview, PendingExtraction } from '../lib/db'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
@@ -24,50 +25,39 @@ async function seedDb(
   settings: SeedSettings,
 ) {
   await page.evaluate(
-    ({ entries, settings }) => {
-      return new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('garden-journal', 1)
-        req.onerror = () => reject(req.error)
-        req.onsuccess = () => {
-          const db = req.result
-          const tx = db.transaction(['journalEntries', 'settings'], 'readwrite')
-          const entryStore = tx.objectStore('journalEntries')
-          const settingsStore = tx.objectStore('settings')
+    ({ entries, settings }) => window.__idb(['journalEntries', 'settings'], 'readwrite', (tx) => {
+      const entryStore = tx.objectStore('journalEntries')
+      const settingsStore = tx.objectStore('settings')
 
-          for (const e of entries) {
-            entryStore.put({
-              id: e.id,
-              date: e.date,
-              yearMonth: e.date.slice(0, 7),
-              text: e.text !== undefined ? e.text : '',
-              nextSeasonNote: '',
-              weatherC: null,
-              weatherIcon: null,
-              photoIds: [],
-              needsSync: 1,
-              createdAt: e.date + 'T10:00:00Z',
-              updatedAt: e.date + 'T10:00:00Z',
-            })
-          }
+      for (const e of entries) {
+        entryStore.put({
+          id: e.id,
+          date: e.date,
+          yearMonth: e.date.slice(0, 7),
+          text: e.text !== undefined ? e.text : '',
+          nextSeasonNote: '',
+          weatherC: null,
+          weatherIcon: null,
+          photoIds: [],
+          needsSync: 1,
+          createdAt: e.date + 'T10:00:00Z',
+          updatedAt: e.date + 'T10:00:00Z',
+        })
+      }
 
-          settingsStore.put(
-            {
-              locationName: settings.latitude ? 'Seattle' : '',
-              lastFrostDate: null,
-              latitude: settings.latitude ?? null,
-              longitude: settings.longitude ?? null,
-              aiProvider: settings.aiProvider ?? '',
-              aiModel: settings.aiModel ?? '',
-              apiKeys: settings.apiKey ? { [settings.aiProvider ?? 'anthropic']: settings.apiKey } : {},
-            },
-            'settings',
-          )
-
-          tx.oncomplete = () => resolve()
-          tx.onerror = () => reject(tx.error)
-        }
-      })
-    },
+      settingsStore.put(
+        {
+          locationName: settings.latitude ? 'Seattle' : '',
+          lastFrostDate: null,
+          latitude: settings.latitude ?? null,
+          longitude: settings.longitude ?? null,
+          aiProvider: settings.aiProvider ?? '',
+          aiModel: settings.aiModel ?? '',
+          apiKeys: settings.apiKey ? { [settings.aiProvider ?? 'anthropic']: settings.apiKey } : {},
+        },
+        'settings',
+      )
+    }),
     { entries, settings },
   )
 }
@@ -82,42 +72,36 @@ async function seedPendingExtraction(
   cropTypes: CropType[] = [],
 ) {
   await page.evaluate(
-    ({ entryId, withCard, events, instances, problems, cropTypes }) => {
-      return new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('garden-journal', 1)
-        req.onerror = () => reject(req.error)
-        req.onsuccess = () => {
-          const db = req.result
-          const tx = db.transaction(['pendingExtractions', 'cropTypes', 'cropEvents', 'cropInstances'], 'readwrite')
-          for (const instance of instances) tx.objectStore('cropInstances').put(instance)
-          if (withCard || events?.some(event => event.resolvedCropTypeId === 'tomato')) {
-            tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
-            if (problems === undefined) tx.objectStore('cropEvents').put({
-              id: 'problem', cropInstanceId: 'tomato-instance', date: '2026-06-01',
-              year: 2026, type: 'problem', notes: 'Spotted leaves', resolved: false,
-              linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
-            })
-          }
-          for (const cropType of cropTypes) tx.objectStore('cropTypes').put(cropType)
-          for (const problem of problems ?? []) tx.objectStore('cropEvents').put(problem)
-          tx.objectStore('pendingExtractions').put({
-            entryId,
-            events: events ?? (withCard ? [{
-              id: 'card', status: 'pending', resolvedCropTypeId: 'tomato',
-              resolvedLinkedProblemId: 'problem', resolvedInstanceId: null, resolvedDate: '2026-06-01',
-              extracted: {
-                eventType: 'treatment', matchedRosterName: 'Raw crop', linkedProblemRef: 'P9',
-                notes: 'Removed spotted leaves', eventDate: null, nurseryName: null, variety: null,
-              },
-            }] : []),
-            usage: { inputTokens: 100, outputTokens: 50 },
-            createdAt: new Date().toISOString(),
+    ({ entryId, withCard, events, instances, problems, cropTypes }) => window.__idb(
+      ['pendingExtractions', 'cropTypes', 'cropEvents', 'cropInstances'],
+      'readwrite',
+      (tx) => {
+        for (const instance of instances) tx.objectStore('cropInstances').put(instance)
+        if (withCard || events?.some(event => event.resolvedCropTypeId === 'tomato')) {
+          tx.objectStore('cropTypes').put({ id: 'tomato', name: 'Tomato', lessons: [] })
+          if (problems === undefined) tx.objectStore('cropEvents').put({
+            id: 'problem', cropInstanceId: 'tomato-instance', date: '2026-06-01',
+            year: 2026, type: 'problem', notes: 'Spotted leaves', resolved: false,
+            linkedProblemId: null, photos: [], weatherC: null, weatherIcon: null,
           })
-          tx.oncomplete = () => resolve()
-          tx.onerror = () => reject(tx.error)
         }
-      })
-    },
+        for (const cropType of cropTypes) tx.objectStore('cropTypes').put(cropType)
+        for (const problem of problems ?? []) tx.objectStore('cropEvents').put(problem)
+        tx.objectStore('pendingExtractions').put({
+          entryId,
+          events: events ?? (withCard ? [{
+            id: 'card', status: 'pending', resolvedCropTypeId: 'tomato',
+            resolvedLinkedProblemId: 'problem', resolvedInstanceId: null, resolvedDate: '2026-06-01',
+            extracted: {
+              eventType: 'treatment', matchedRosterName: 'Raw crop', linkedProblemRef: 'P9',
+              notes: 'Removed spotted leaves', eventDate: null, nurseryName: null, variety: null,
+            },
+          }] : []),
+          usage: { inputTokens: 100, outputTokens: 50 },
+          createdAt: new Date().toISOString(),
+        })
+      },
+    ),
     { entryId, withCard, events, instances, problems, cropTypes },
   )
 }
@@ -469,30 +453,20 @@ test('weather icon appears on entry card after sync completes', async ({ page })
   await page.getByTestId('loading').waitFor({ state: 'detached' })
 
   // Seed location settings
-  await page.evaluate(() => {
-    return new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('garden-journal', 1)
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction('settings', 'readwrite')
-        tx.objectStore('settings').put(
-          {
-            locationName: 'Seattle',
-            lastFrostDate: null,
-            latitude: 47.6062,
-            longitude: -122.3321,
-            aiProvider: '',
-            aiModel: '',
-            apiKeys: {},
-          },
-          'settings',
-        )
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
-      }
-      req.onerror = () => reject(req.error)
-    })
-  })
+  await page.evaluate(() => window.__idb('settings', 'readwrite', (tx) => {
+    tx.objectStore('settings').put(
+      {
+        locationName: 'Seattle',
+        lastFrostDate: null,
+        latitude: 47.6062,
+        longitude: -122.3321,
+        aiProvider: '',
+        aiModel: '',
+        apiKeys: {},
+      },
+      'settings',
+    )
+  }))
 
   // Open sync sheet and run sync
   await page.getByRole('button', { name: /Sync/ }).click()
@@ -738,22 +712,21 @@ test('second Sync Now leaves weather-status as ✓ and makes zero new weather re
 })
 
 async function storedReviewData(page: Page) {
-  return page.evaluate(() => new Promise<{ entries: unknown[]; logs: unknown[]; extractions: PendingExtraction[] }>((resolve, reject) => {
-    const request = indexedDB.open('garden-journal', 1)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result
-      const tx = db.transaction(['journalEntries', 'apiUsageLogs', 'pendingExtractions'])
-      const entries = tx.objectStore('journalEntries').getAll()
-      const logs = tx.objectStore('apiUsageLogs').getAll()
-      const extractions = tx.objectStore('pendingExtractions').getAll()
-      tx.oncomplete = () => {
-        db.close()
-        resolve({ entries: entries.result, logs: logs.result, extractions: extractions.result })
-      }
-      tx.onabort = () => reject(tx.error)
-    }
-  }))
+  return page.evaluate(() => {
+    let entries!: IDBRequest<unknown[]>
+    let logs!: IDBRequest<unknown[]>
+    let extractions!: IDBRequest<PendingExtraction[]>
+    return window.__idb(
+      ['journalEntries', 'apiUsageLogs', 'pendingExtractions'],
+      'readonly',
+      (tx) => {
+        entries = tx.objectStore('journalEntries').getAll()
+        logs = tx.objectStore('apiUsageLogs').getAll()
+        extractions = tx.objectStore('pendingExtractions').getAll()
+      },
+      () => ({ entries: entries.result, logs: logs.result, extractions: extractions.result }),
+    )
+  })
 }
 
 test.describe('Read-only extraction review', () => {
@@ -962,33 +935,25 @@ function reviewCard(
 }
 
 async function storedTimeline(page: Page) {
-  return page.evaluate(() => new Promise<{
-    cropEvents: CropEvent[]
-    generalNotes: unknown[]
-    lessons: Pick<CropType, 'id' | 'lessons'>[]
-  }>((resolve, reject) => {
-    const request = indexedDB.open('garden-journal', 1)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result
-      const tx = db.transaction(['cropEvents', 'generalNotes', 'cropTypes'])
-      const cropEvents = tx.objectStore('cropEvents').getAll()
-      const generalNotes = tx.objectStore('generalNotes').getAll()
-      const cropTypes = tx.objectStore('cropTypes').getAll()
-      tx.oncomplete = () => {
-        db.close()
-        resolve({
-          cropEvents: cropEvents.result,
-          generalNotes: generalNotes.result,
-          lessons: cropTypes.result.map(({ id, lessons }) => ({ id, lessons })),
-        })
-      }
-      tx.onabort = () => {
-        db.close()
-        reject(tx.error)
-      }
-    }
-  }))
+  return page.evaluate(() => {
+    let cropEvents!: IDBRequest<CropEvent[]>
+    let generalNotes!: IDBRequest<unknown[]>
+    let cropTypes!: IDBRequest<CropType[]>
+    return window.__idb(
+      ['cropEvents', 'generalNotes', 'cropTypes'],
+      'readonly',
+      (tx) => {
+        cropEvents = tx.objectStore('cropEvents').getAll()
+        generalNotes = tx.objectStore('generalNotes').getAll()
+        cropTypes = tx.objectStore('cropTypes').getAll()
+      },
+      () => ({
+        cropEvents: cropEvents.result,
+        generalNotes: generalNotes.result,
+        lessons: cropTypes.result.map(({ id, lessons }) => ({ id, lessons })),
+      }),
+    )
+  })
 }
 
 test.describe('Interactive review: card states and Done gate', () => {
@@ -1278,24 +1243,19 @@ test.describe('Interactive review: instance resolution', () => {
   }
 
   async function storedInstanceReview(page: Page) {
-    return page.evaluate((entryId) => new Promise<{ events: EventReview[]; instances: CropInstance[] }>((resolve, reject) => {
-      const request = indexedDB.open('garden-journal', 1)
-      request.onerror = () => reject(request.error)
-      request.onsuccess = () => {
-        const db = request.result
-        const tx = db.transaction(['pendingExtractions', 'cropInstances'])
-        const extraction: IDBRequest<PendingExtraction> = tx.objectStore('pendingExtractions').get(entryId)
-        const instances: IDBRequest<CropInstance[]> = tx.objectStore('cropInstances').getAll()
-        tx.oncomplete = () => {
-          db.close()
-          resolve({ events: extraction.result.events, instances: instances.result })
-        }
-        tx.onabort = () => {
-          db.close()
-          reject(tx.error)
-        }
-      }
-    }), id)
+    return page.evaluate((entryId) => {
+      let extraction!: IDBRequest<PendingExtraction>
+      let instances!: IDBRequest<CropInstance[]>
+      return window.__idb(
+        ['pendingExtractions', 'cropInstances'],
+        'readonly',
+        (tx) => {
+          extraction = tx.objectStore('pendingExtractions').get(entryId)
+          instances = tx.objectStore('cropInstances').getAll()
+        },
+        () => ({ events: extraction.result.events, instances: instances.result }),
+      )
+    }, id)
   }
 
   async function openQuickCreate(page: Page, event: ExtractedReviewCard = card) {
@@ -2251,23 +2211,15 @@ test.describe('Interactive review: crop picker', () => {
   }
 
   async function storedCrops(page: Page) {
-    return page.evaluate(() => new Promise<CropType[]>((resolve, reject) => {
-      const request = indexedDB.open('garden-journal', 1)
-      request.onerror = () => reject(request.error)
-      request.onsuccess = () => {
-        const db = request.result
-        const tx = db.transaction('cropTypes')
-        const crops: IDBRequest<CropType[]> = tx.objectStore('cropTypes').getAll()
-        tx.oncomplete = () => {
-          db.close()
-          resolve(crops.result)
-        }
-        tx.onabort = () => {
-          db.close()
-          reject(tx.error)
-        }
-      }
-    }))
+    return page.evaluate(() => {
+      let crops!: IDBRequest<CropType[]>
+      return window.__idb(
+        'cropTypes',
+        'readonly',
+        (tx) => { crops = tx.objectStore('cropTypes').getAll() },
+        () => crops.result,
+      )
+    })
   }
 
   test('legacy general edits start with Save disabled despite a stale crop', async ({ page }) => {

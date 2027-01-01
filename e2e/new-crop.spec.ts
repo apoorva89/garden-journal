@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from './seed-db'
+import type { Page } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 function labelInput(page: Page) {
@@ -98,17 +99,13 @@ test('label is required and variety is optional', async ({ page }) => {
   await expect(save).toBeEnabled()
   await save.click()
   await expect(page).toHaveURL(new RegExp(`${BASE}/crops/detail`))
-  const instances = await page.evaluate(() => new Promise<import('../lib/db').CropInstance[]>((resolve, reject) => {
-    const req = indexedDB.open('garden-journal', 1)
-    req.onerror = () => reject(req.error)
-    req.onsuccess = () => {
-      const db = req.result
-      const rows = db.transaction('cropInstances').objectStore('cropInstances').getAll()
-      rows.onsuccess = () => resolve(rows.result)
-      rows.onerror = () => reject(rows.error)
-      db.close()
-    }
-  }))
+  const instances = await page.evaluate(() => {
+    let rows!: IDBRequest<import('../lib/db').CropInstance[]>
+    return window.__idb('cropInstances', 'readonly',
+      (tx) => { rows = tx.objectStore('cropInstances').getAll() },
+      () => rows.result,
+    )
+  })
   expect(instances).toHaveLength(1)
   expect(instances[0].label).toBe('North bed')
   expect(instances[0].variety).toBeUndefined()

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from './seed-db'
+import type { Page } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
 
 function labelInput(page: Page) {
@@ -19,23 +20,15 @@ async function seedCrop(page: Page, opts: SeedCropOptions) {
   const year = opts.year ?? new Date().getFullYear()
   const source = opts.source ?? { type: 'seed' }
   await page.evaluate(
-    (o) => new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('garden-journal', 1)
-      req.onerror = () => reject(req.error)
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction(['cropTypes', 'cropInstances'], 'readwrite')
-        tx.objectStore('cropTypes').put({ id: o.cropTypeId, name: o.cropTypeName, lessons: [] })
-        const instance: Record<string, unknown> = {
-          id: o.instanceId, cropTypeId: o.cropTypeId, label: o.label,
-          varietyKey: o.variety ?? '', year: o.year, source: o.source,
-          createdAt: new Date().toISOString(),
-        }
-        if (o.variety) instance.variety = o.variety
-        tx.objectStore('cropInstances').put(instance)
-        tx.oncomplete = () => { db.close(); resolve() }
-        tx.onabort = () => { db.close(); reject(tx.error) }
+    (o) => window.__idb(['cropTypes', 'cropInstances'], 'readwrite', (tx) => {
+      tx.objectStore('cropTypes').put({ id: o.cropTypeId, name: o.cropTypeName, lessons: [] })
+      const instance: Record<string, unknown> = {
+        id: o.instanceId, cropTypeId: o.cropTypeId, label: o.label,
+        varietyKey: o.variety ?? '', year: o.year, source: o.source,
+        createdAt: new Date().toISOString(),
       }
+      if (o.variety) instance.variety = o.variety
+      tx.objectStore('cropInstances').put(instance)
     }),
     { ...opts, year, source },
   )
