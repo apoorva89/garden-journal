@@ -42,6 +42,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# playwright export copies and archived flow builds
+.serve/
+.flow/*-serve-*/
+
 # flow runtime outputs
 .flow/combined/
 .flow/logs/
