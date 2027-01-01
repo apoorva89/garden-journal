@@ -1,42 +1,12 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
+import { seedEntry } from './seed-db'
 
 // Minimal 1×1 PNG — valid image for file input tests
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
-
-async function seedEntry(
-  page: Page,
-  entry: { id: string; date: string; text: string; nextSeasonNote?: string },
-) {
-  await page.evaluate((e) => {
-    return new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('garden-journal', 1)
-      req.onerror = () => reject(req.error)
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction('journalEntries', 'readwrite')
-        tx.objectStore('journalEntries').put({
-          id: e.id,
-          date: e.date,
-          yearMonth: e.date.slice(0, 7),
-          text: e.text,
-          nextSeasonNote: e.nextSeasonNote ?? '',
-          weatherC: null,
-          weatherIcon: null,
-          photoIds: [],
-          needsSync: 1,
-          createdAt: e.date + 'T10:00:00Z',
-          updatedAt: e.date + 'T10:00:00Z',
-        })
-        tx.oncomplete = () => { db.close(); resolve() }
-        tx.onabort = () => { db.close(); reject(tx.error) }
-      }
-    })
-  }, entry)
-}
 
 test('creates a journal entry and it appears in the feed', async ({ page }) => {
   await page.goto(`${BASE}/journal/new/`)

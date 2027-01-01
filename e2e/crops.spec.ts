@@ -1,44 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { BASE_PATH as BASE } from '../base-path.mjs'
+import { seedCrop } from './seed-db'
 
 function labelInput(page: Page) {
   return page.getByLabel(/label/i).or(page.locator('label').filter({ hasText: /label/i }).locator('..').locator('input'))
-}
-
-interface SeedCropOptions {
-  cropTypeId: string
-  cropTypeName: string
-  instanceId: string
-  label: string
-  variety?: string
-  year?: number
-  source?: { type: 'seed' } | { type: 'nursery'; name: string }
-}
-
-async function seedCrop(page: Page, opts: SeedCropOptions) {
-  const year = opts.year ?? new Date().getFullYear()
-  const source = opts.source ?? { type: 'seed' }
-  await page.evaluate(
-    (o) => new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('garden-journal', 1)
-      req.onerror = () => reject(req.error)
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction(['cropTypes', 'cropInstances'], 'readwrite')
-        tx.objectStore('cropTypes').put({ id: o.cropTypeId, name: o.cropTypeName, lessons: [] })
-        const instance: Record<string, unknown> = {
-          id: o.instanceId, cropTypeId: o.cropTypeId, label: o.label,
-          varietyKey: o.variety ?? '', year: o.year, source: o.source,
-          createdAt: new Date().toISOString(),
-        }
-        if (o.variety) instance.variety = o.variety
-        tx.objectStore('cropInstances').put(instance)
-        tx.oncomplete = () => { db.close(); resolve() }
-        tx.onabort = () => { db.close(); reject(tx.error) }
-      }
-    }),
-    { ...opts, year, source },
-  )
 }
 
 test('shows empty state when no crops exist', async ({ page }) => {
